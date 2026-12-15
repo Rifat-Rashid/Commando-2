@@ -85,6 +85,7 @@ final class Battle {
         int targetPart=-1;
         boolean enemy,submerged;
         int nextSplash,born;
+        float scale(){return weapon==36?.75f:1;}
         float rotation(){
             if(id==2735)return age*15;
             if(id==3791)return age*60;
@@ -1030,7 +1031,11 @@ final class Battle {
         for(int i=0;i<shots.size();i++){
             Shot b=shots.get(i);
             if(b instanceof Lob)art.lob((Lob)b,camX,camY);
-            else art.draw(b.id,b.frame,b.age,b.x-camX,b.y-camY,1,1,b.rotation(),b.submerged);
+            else {
+                float scale=b.scale();
+                boolean flip=(b.weapon==35||b.weapon==36||b.weapon==53)&&b.vx<0;
+                art.draw(b.id,b.frame,b.age,b.x-camX,b.y-camY,scale,flip?-scale:scale,b.rotation(),b.submerged);
+            }
         }
         for(int i=0;i<effects.size();i++){
             Effect e=effects.get(i);
