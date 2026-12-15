@@ -534,8 +534,9 @@ final class Battle {
             if(abs(a.x-camX-295)>580||abs(a.y-camY-200)>520||a.stun==2)continue;
             if(journey!=null&&journey.drawActor(a))continue;
             art.boss=a.dead==0?a.bossState:null;
+            art.beamFrame=fortress==null?0:fortress.beamFrame(a);
             art.draw(a.id,a.frame,a.time,a.originX()-camX,a.originY()-camY,a.face,1,0);
-            art.boss=null;
+            art.boss=null;art.beamFrame=0;
 
         }
         if(fortress!=null)fortress.draw();
