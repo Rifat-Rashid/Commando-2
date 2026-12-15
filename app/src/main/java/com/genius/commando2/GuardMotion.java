@@ -2,7 +2,7 @@ package com.genius.commando2;
 
 /** Shared footing and movement for guards. Positions are stored in twentieths of a pixel. */
 final class GuardMotion {
-    private static float advance(float pos,double step){
+    static float advance(float pos,double step){
         return (int)((Math.round(pos*20)/20.0+step)*20)/20f;
     }
 
