@@ -325,7 +325,7 @@ final class Fortress {
         b.camY=scroll;
         b.camX=590;
         if(!landing){
-            float dx=b.stepDir*(b.duck?3:6);
+            float dx=b.vx;
             if(liftX+dx>650&&liftX+dx<885)liftX+=dx/2;
             limit(liftX-45,liftX+45);
         }else if(!aboard){
@@ -377,7 +377,7 @@ final class Fortress {
         int n=beam/2;
         int[] bounds=BEAM[n<=6?n-1:n<22?6+(n-7)%3:n<=23?9:n-14];
         float x=b.x-a.x+(a.id==6629?134:53),y=b.y-a.y+(a.id==6629?147:-57);
-        if(x+13>=bounds[0]&&x-13<=bounds[1]&&y>=bounds[2]&&y-(b.duck?32:55)<=bounds[3])
+        if(x+13>=bounds[0]&&x-13<=bounds[1]&&y>=bounds[2]&&y-b.bodyHeight()<=bounds[3])
             b.hurt((a.id==6629?15:12)+b.game.difficulty*3);
     }
 

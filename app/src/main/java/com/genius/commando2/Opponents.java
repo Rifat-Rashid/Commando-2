@@ -145,7 +145,7 @@ final class Opponents {
     /** Action-frame killer rectangle after applying both sprite translations. */
     private boolean strike(int left,int top,int width,int height,int power) {
         float x=(b.x-a.x)*a.face;
-        if(x<left-13||x>left+width+13||b.y<a.y+top||b.y-(b.duck?32:55)>a.y+top+height||b.hit>0)return false;
+        if(x<left-13||x>left+width+13||b.y<a.y+top||b.y-b.bodyHeight()>a.y+top+height||b.hit>0)return false;
         b.hurt(round((power+3*d)*(d+1)*.5f));
         b.audio.play(power==12?55:99+b.random.nextInt(2));
         return true;

@@ -196,7 +196,7 @@ final class Rifleman {
             case 38:
                 if(frame==15) {
                     float reach=(a.x-b.x)*a.face;
-                    if(reach>=-3&&reach<=83&&a.y-28<=b.y&&a.y-18>=b.y-(b.duck?32:55)&&b.hit==0) {
+                    if(reach>=-3&&reach<=83&&a.y-28<=b.y&&a.y-18>=b.y-b.bodyHeight()&&b.hit==0) {
                         b.hurt(round((5+3*b.game.difficulty)*(b.game.difficulty+1)*.5f));
                         b.audio.play(99+b.random.nextInt(2));
                     }

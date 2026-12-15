@@ -18,7 +18,9 @@ final class Battle {
     Fortress fortress;
     Journey journey;
     City city;
-    int mission,section,time,score,hp,lives,weapon,cycle,hit,death,passed,intro,face,walk,stepDir;
+    int mission,section,time,score,hp,lives,weapon,cycle,hit,death,passed,intro,face;
+    int legs=1,legTime,legFace=1;
+    float vx;
     boolean duck,grounded;
     float x,y,vy,camX,camY,angle,shift;
     final com.badlogic.gdx.math.Matrix4 world=new com.badlogic.gdx.math.Matrix4();
@@ -71,7 +73,7 @@ final class Battle {
         for(Levels.Tile t:map.tiles)t.active=false;
         x=n==1?X[mission]:map.sx;y=n==1?Y[mission]:map.sy;
         vy=camX=camY=angle=0;face=map.dir==-1?-1:1;
-        electric=0;shakeX=shakeY=0;
+        electric=0;shakeX=shakeY=vx=0;legs=1;legTime=0;legFace=face;
         time=cycle=hit=death=passed=intro=warning=arrow=0;water=false;grounded=true;duck=false;
         audio.stageFrame(mission,map.tiles.get(0).frame);
         activate();
@@ -169,9 +171,11 @@ final class Battle {
         if(grounded&&material!=-1)water=false;
         duck=down&&grounded;
         if(jump&&grounded&&!duck){grounded=false;vy=-15;audio.play(57);}
-        stepDir=move;
-        if(move!=0)walk++;
-        float nx=MathUtils.clamp(x+move*(duck?3:6)*(water?.5f:1),map.minX+6,map.maxX+584);
+        if(move!=0){
+            legFace=move;
+            vx=move*(duck?1.5f:6)*(water?.5f:1);
+        }else vx=grounded?0:round(vx*95)/100f;
+        float nx=MathUtils.clamp(x+vx,map.minX+6,map.maxX+584);
         float f=floor(nx,y-(grounded?10:0));
         if(grounded&&f==y-10&&floor(nx,y-30)<y-10)nx=x;
         x=nx;
@@ -203,6 +207,23 @@ final class Battle {
         camera();activate();
         if(fortress!=null){if(fortress.step())passed=1;}
         else {journey.step();if(city!=null)city.step();exit();}
+        int pose=grounded?(duck?15:1)+(move==0?0:7):vy>0?37:29;
+        // Jump and fall share the same nested clip across the apex.
+        if(pose==legs||pose>=29&&legs>=29)legTime++;
+        else legTime=0;
+        legs=pose;
+    }
+    float bodyHeight(){return duck?40.5f:54;}
+    // Y offsets from the nested leg clips, sampled every 6, 2 or 4 frames.
+    private static final int[] IDLE={0,1,2,1}, RUN={1,0,-1,0}, CROUCH_RUN={11,10,9,10};
+    int torsoOffset(){
+        switch(legs){
+            case 1:return IDLE[legTime/6%4];
+            case 8:return RUN[legTime/2%4];
+            case 15:return 10;
+            case 22:return CROUCH_RUN[legTime/4%4];
+            default:return 0;
+        }
     }
     void camera(){
         float target=Levels.clampX(map,x-295);
@@ -247,7 +268,7 @@ final class Battle {
         if(vy<0)vy=3;
         if(death==0){
             // Play the 64-frame injury, then the 51-tick recovery.
-            hit=electric=115;
+            hit=electric=115;vx=0;
             cycle=0;
         }
     }
@@ -318,7 +339,7 @@ final class Battle {
             int steps=1+(int)(max(abs(b.vx),abs(b.vy))/10);
             for(int s=0;s<steps&&!remove;s++){
                 b.x+=b.vx/steps;b.y+=b.vy/steps;
-                if(abs(x-b.x)<13&&b.y<=y&&b.y>=y-(duck?32:55)){
+                if(abs(x-b.x)<=12&&b.y<=y&&b.y>=y-bodyHeight()){
                     hurt(round(b.power*(game.difficulty+1)*.5f));remove=true;
                 }
                 if(!remove&&levels.floor(mission,map,b.x,b.y)==b.y)remove=true;
@@ -445,10 +466,9 @@ final class Battle {
         }else if(electric>0||hit%4<3){
             float alpha=electric>0&&(51-electric)%10<5?.6f:1;
             art.weapon=w;art.aim=90+angle;art.fire=cycle;
-            int legs=grounded?(duck?15:1)+(stepDir==0?0:7):vy>0?37:29;
-            art.player(game.sex==0?663:1468,legs,walk,px-face,py-24,stepDir==0?face:stepDir,alpha,false);
+            art.player(game.sex==0?663:1468,legs,legTime,px-(game.sex==0?1:2),py-24,legFace,alpha,false);
             int pose=min(10,(int)(art.aim/20)+1)+(cycle>0?10:0);
-            art.player(game.sex==0?879:1680,pose,time,px,py-(duck?10:24),face,alpha,false);
+            art.player(game.sex==0?879:1680,pose,time,px,py-24+torsoOffset(),face,alpha,false);
         }
         for(int i=0;i<shots.size();i++){
             Shot b=shots.get(i);art.draw(b.id,b.frame,b.age,b.x-camX,b.y-camY,1,1,b.id==2735?b.age*15:MathUtils.atan2Deg(b.vy,b.vx));
