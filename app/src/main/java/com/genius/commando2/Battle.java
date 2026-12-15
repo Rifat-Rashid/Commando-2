@@ -160,6 +160,7 @@ final class Battle {
             Levels.Tile t=map.tiles.get(i);
             if(t.active||t.x<camX-750||t.x>camX+750||t.y>camY+520||t.y+t.height<camY-120)continue;
             // The previous panel must be within 50 px of the left edge.
+            if(mission==4&&section==6&&t.frame>=51&&(fortress==null||!fortress.roadOpen()))continue;
             if(mission==4&&t.frame==140&&t.x-camX>=640)continue;
             if(mission==3&&section==16&&t.frame>=109&&(journey==null||!journey.ready(t)))continue;
             t.active=true;
@@ -175,6 +176,7 @@ final class Battle {
             }
             Rolling waiting=null;
             for(Levels.Spawn p:t.actors){
+                if(p.id==6122)continue; // Created by boarding the carrier.
                 if(mission==1&&(t.frame==11&&p.id==1887||t.frame==27&&p.id!=3386||t.frame==33&&p.id==3093))continue;
                 if(p.mode!=min(1,game.difficulty)||p.id==6580||p.id==6629||p.id==6674||p.id==6763)continue;
                 spawn(p.id,p.x,p.y,p.dir,p.label,p.drop);
@@ -208,6 +210,7 @@ final class Battle {
     void spawn(int id,float px,float py,int dir,String label,String drop){
         Actor a;
         if(id==4909)a=elephant=new Elephant();
+        else if(id==6122)a=new Robot();
         else if(id==1806)a=new Truck();
         else if(id==4237)a=new Transport();
         else if(Breakable.accepts(id))a=new Breakable();
@@ -222,6 +225,7 @@ final class Battle {
         a.frame=art.label(id,label);a.cooldown=18+random.nextInt(35);
         a.width=id==3386?120:id==4266||id==4273?66:id==1843?11:a.boss?75:id==1806?74:a.block?19:16;
         a.height=id==3386?190:id==4266||id==4273?48:id==1843?14:a.boss?116:id==1806?58:a.block?36:label.equals("grovel")?20:label.equals("crouch")?37:56;
+        if(a instanceof Robot){a.width=66;a.height=72;}
         if(a.armored()){a.frame=43;a.width=70;a.height=64;}
         if(id==3298){a.width=46;a.height=170;a.drop="none";}
         if(id==1843){a.hp=a.max=5;a.width=15;a.height=15;}
@@ -660,6 +664,7 @@ final class Battle {
         if(journey!=null&&journey.damage(a,damage))return;
         a.flashTick=time;
         a.flash=hitColor(a,damage);
+        if(a instanceof Robot){((Robot)a).hit(this,damage);return;}
         if(a.id==4581){
             if(a.opponent==null)a.opponent=new Opponents(this,a);
             a.opponent.jeepHit(damage,cause);
@@ -841,6 +846,11 @@ final class Battle {
             Actor a=actors.get(i);
             if(a==gate||a.dead>0&&a.boss&&passed>0)continue;
             if(a==elephant){elephant.step(this);continue;}
+            if(a.id==6518)continue;
+            if(a instanceof Robot){
+                if(((Robot)a).step(this))actors.remove(i);
+                continue;
+            }
             if(a instanceof Truck){
                 if(((Truck)a).step(this))actors.remove(i);
                 continue;
@@ -975,6 +985,7 @@ final class Battle {
             if(t.x+800+shift<camX-side||t.x+shift>camX+590+side||t.y>camY+400||t.y+t.height<camY)continue;
             if(mission==3&&section==16&&t.frame>=117)continue;
             int frame=city==null?t.frame:city.scenery(t.frame);
+            if(mission==4&&section==6)frame=fortress.roadFrame(frame);
             art.draw(Levels.BG[mission],frame,time,t.x-camX,t.y-camY);
         }
         if(journey!=null)journey.draw();

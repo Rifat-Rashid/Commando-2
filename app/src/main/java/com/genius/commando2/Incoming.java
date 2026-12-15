@@ -58,7 +58,7 @@ final class Incoming extends Battle.Actor {
         a.speed=speed+b.game.difficulty;
         a.turn=id==6465?5:3;
         a.rotation=angle;
-        b.audio.play(40);
+        b.audio.play(b.mission==4&&b.section==6?38:40);
         if(id==5566)b.effect(1228,0,x,y,23).angle=angle;
         return a;
     }

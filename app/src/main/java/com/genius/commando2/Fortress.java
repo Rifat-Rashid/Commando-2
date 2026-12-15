@@ -9,7 +9,9 @@ final class Fortress {
     private final int section;
     private final Levels.Tile[] tiles;
     private final boolean[] initialized = new boolean[147];
-    private Battle.Actor vehicle, robot, boss;
+    private Battle.Actor vehicle,boss;
+    private Robot robot;
+    private boolean repeating,wrapped;
     private int bridge=1, door=1, launch=1, lift, beam;
     private boolean arrived, riding, landing, aboard, released;
     private int collapse,liftStart;
@@ -49,9 +51,6 @@ final class Fortress {
                     a.hp=a.max;
                 }
                 if(a.id==6518||a.id==489)vehicle=a;
-                if(frame==48&&a.id==6122){
-                    robot=a;robot.x=145;robot.y=-30;robot.enemy=false;
-                }
                 if(a.id==6560||a.id==6568||a.id==6510||a.id==6534)a.block=true;
                 if(frame==31)a.enemy=false; // Wait for the bridge ambush trigger.
             }
@@ -184,7 +183,7 @@ final class Fortress {
             }
             break;
         case 6:
-            if(vehicle!=null&&vehicle.x<=2730&&abs(x-vehicle.x)<=195)
+            if(vehicle!=null&&!released&&abs(x-vehicle.x)<=195)
                 top=vehicle.y-(x-vehicle.x<88?38.1f:108);
             break;
         case 8:
@@ -247,28 +246,58 @@ final class Fortress {
         vehicle.y-=3;b.y-=3;
     }
 
+    boolean roadOpen(){
+        return robot!=null&&robot.dead!=0&&!repeating;
+    }
+    int roadFrame(int frame){
+        if(frame==48&&wrapped)return 50;
+        if(frame>=51&&!roadOpen())return frame-2;
+        return frame;
+    }
     private void truck(){
         if(vehicle==null)return;
         if(!riding){
+            hold(0);
             if(!b.grounded||abs(b.y-floor(b.x,b.y-1))>1)return;
             riding=true;b.audio.play(82);
-            if(robot!=null)robot.enemy=true;
+            b.spawn(6122,vehicle.x-225,vehicle.y-400,1,"move","none");
+            robot=(Robot)b.actors.get(b.actors.size()-1);
+            return;
         }
         speed=min(10,speed+1);
-        vehicle.x+=speed;
-        if(vehicle.x<=2730){
-            b.x+=speed;limit(vehicle.x-185,vehicle.x+185);
-            if(robot!=null&&robot.dead==0){
-                robot.x=vehicle.x-225;robot.y=min(370,robot.y+7);
-            }
-            b.camX=min(vehicle.x-370,2360);
-        }else{
-            if(vehicle.x-speed<=2730)b.audio.play(83);
-            if(vehicle.x-b.camX>800){
-                b.audio.play(56);b.actors.remove(vehicle);vehicle=null;
-            }
+        vehicle.time++;
+        if(!released&&vehicle.x+speed>=2730){
+            released=true;vehicle.width=0;b.audio.play(83);
+            return;
         }
+        vehicle.x+=speed;
+        if(released){
+            if(vehicle.x-b.camX>800){
+                b.audio.play(56);b.shakeTicks=8;b.actors.remove(vehicle);vehicle=null;
+            }
+            return;
+        }
+        b.x+=speed;limit(vehicle.x-185,vehicle.x+185);
+        b.camX=vehicle.x-370;
+        if(robot.carried)robot.x+=speed;
+        if(b.camX>1130&&robot.dead==0)repeating=true;
+        // Reuse the two road panels until the guard falls. Shift the whole
+        // scene together so the next pair has the same screen coordinates.
+        int shift=0;
+        if(repeating&&b.camX>=1770){
+            repeating=false;wrapped=true;
+            shift=-1180;b.x+=shift;b.camX+=shift;
+            b.rewards.carry(shift);
+        }
+        for(int i=0;i<b.actors.size();i++){
+            Battle.Actor a=b.actors.get(i);
+            a.x+=shift;
+            if(a instanceof Incoming)a.x+=speed;
+        }
+        for(int i=0;i<b.shots.size();i++)b.shots.get(i).x+=shift+speed;
+        if(shift!=0)for(int i=0;i<b.effects.size();i++)b.effects.get(i).x+=shift;
     }
+
 
     // Shape 6676 under the last boss, sampled every ten pixels.
     private static final float[] CROWN={67.9f,56.2f,45,34.5f,25.7f,18.1f,11.7f,6.7f,

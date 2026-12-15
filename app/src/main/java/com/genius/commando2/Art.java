@@ -524,6 +524,7 @@ final class Art {
                 if(frame!=1||time>=60)continue;
                 f=1+time;
             }
+            if(id==6518&&p.id==6515)child.rotate(-40*(time%9));
             if(id==1806&&frame==1&&truck!=null){
                 if(p.id==1735&&!truck.cargo)continue;
                 if(p.id==1732)f=truck.bodyFrame();
