@@ -112,6 +112,11 @@ final class Art {
     boolean checkHints,menuSound,menuMusic,emptyProfiles;
     int portrait,boxFrame;
     private static final float[] IDENTITY={1,0,0,0, 0,1,0,0, 0,0,1,0};
+    private static final float[] FIGHTER_RED={
+        1.6242778f,.3127945f,-.9370723f,0,
+        -.35937047f,1.1459928f,.21337773f,0,
+        .5241295f,-1.0457056f,1.5215759f,0
+    };
     private static final float[] STRONG={
         .8246972f,.7837558f,-.608453f,-50f/255,
         .0007476954f,.7727934f,.22645888f,-50f/255,
@@ -223,6 +228,10 @@ final class Art {
         stack[0].setToTrnRotScl(x,y,deg,sx,sy);
         render(id,frame,time,0,1,1,1,1,0,0,0,0,null);
     }
+    Part part(int id,int frame,String name){
+        for(Part p:clips[id].frames[frame-1])if(name.equals(p.name))return p;
+        return null;
+    }
     Part body(Battle.Actor a){
         Part[][] frames=clips[a.id].frames;
         if(frames==null||a.frame<1||a.frame>frames.length)return null;
@@ -251,7 +260,7 @@ final class Art {
             case Battle.YELLOW:scale=0;dr=dg=1;break;
         }
         stack[0].setToTrnRotScl(x,y,tilt,a.face,1);
-        float[] filter=a.strong?STRONG:null;
+        float[] filter=boss!=null&&boss.red?FIGHTER_RED:a.strong?STRONG:null;
         gear=Defeat.gear(a);
         crew=a.crew;
         jeep=a.id==4581?a.opponent:null;
@@ -491,10 +500,11 @@ final class Art {
                     f=jeep.manFrame;t=jeep.manAge;
                 }
             }
+            if(p.id==3923)t=Math.min(t,35);
             if(id==3269&&boss!=null){
                 if(p.id==3193){f=boss.manFrame;t=boss.manTime;}
                 if(p.id==3206)t=boss.stoneTime;
-                if(p.id==3215&&!boss.rolling)t=0;
+                if(p.id==3215)t=boss.wheelTime;
             }
             // Parent transforms act on the child's result, including signed offsets.
             short[] add=p.offset;

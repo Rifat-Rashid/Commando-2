@@ -5,19 +5,17 @@ import static java.lang.Math.*;
 /** Stage boss controllers. All timers count source frames at 35 Hz. */
 final class Bosses {
     int manFrame=8, manTime, stoneTime;
-    boolean rolling;
+    boolean red;
+    int wheelTime;
     private int mode, anger, sword, manWait, stoneWait, moveCount, repeats;
     private boolean laughed;
     private float home, vx, vy, targetX, targetY;
     private static final String[] MOVES={"stand1","attack1","run","jump","attack2","attack4_1",
             "attack3","attack4_2","laugh","come","run"};
-    // 5257 timeline frame, direction, and point placement (relative to parent).
+    // Frame and direction. The original point placements supply the offsets.
     private static final int[] BURSTS={
-        61,90,-13,156, 63,110,-38,152, 65,135,-62,143, 67,155,-77,125,
-        76,135,-62,143, 78,110,-39,152, 80,90,-13,156, 82,65,7,152,
-        84,45,32,142, 86,25,47,124, 95,45,33,142, 97,65,7,152,
-        99,90,-12,156, 101,110,-39,151, 103,135,-62,144, 105,155,-77,125,
-        114,135,-62,143, 116,110,-40,153, 118,90,-13,156
+        61,90,63,110,65,135,67,155,76,135,78,110,80,90,82,65,84,45,86,25,
+        95,45,97,65,99,90,101,110,103,135,105,155,114,135,116,110,118,90
     };
     static void victory(Battle b,Battle.Actor a){
         if(a.id==3269&&a.time<80){
@@ -51,17 +49,17 @@ final class Bosses {
     private void cart(Battle b,Battle.Actor a){
         if(mode==0){
             if(hypot(a.x-b.x,a.y-b.y)>=520)return;
-            rolling=true;mode=1;
+            mode=1;return;
         }
         if(mode==1){
-            a.x-=5;
+            a.x-=5;wheelTime++;
             b.x=min(b.x,a.x-85);
-            if(a.x-b.camX<475){mode=2;rolling=false;}
+            if(a.x-b.camX<475){mode=2;wheelTime=0;}
             return;
         }
         if(a.hp<a.max/2){
             if(++anger>250)anger=0;
-            rolling=anger>0&&anger<100||anger>=150&&anger<200;
+            wheelTime=anger>0&&anger<100?anger-1:anger>=150&&anger<200?anger-150:0;
             if(anger>50&&anger<100)a.x-=5;
             if(anger>150&&anger<200)a.x+=5;
         }
@@ -69,7 +67,7 @@ final class Bosses {
         int delay=40-b.game.difficulty*10;
         if(++sword>=delay/2){
             sword=0;
-            if(a.x-b.x<186&&a.y-b.y<92&&a.y-b.y> -44)b.enemyHit(12);
+            if(b.strike(b.art.part(a.id,1,"sword"),a.x,a.y,1,12,false))b.shakeTicks=8;
         }
         manTime++;
         if(manFrame==8){
@@ -80,11 +78,15 @@ final class Bosses {
         }else if(manFrame==28){
             if(manTime>=4&&manTime<=22&&(manTime-4)%6==0){
                 b.audio.play(25);
-                b.shot(2728,1,a.x-126,a.y-137,-10,0,5,0,0,true);
+                b.shot(2728,1,a.x-126,a.y-136,-10-b.game.difficulty,0,5,0,0,true);
             }
             if(manTime>=27){manFrame=8;manTime=0;}
         }else{
-            if(manTime==12&&abs(b.x-a.x+104)<45&&abs(b.y-a.y+120)<48)b.enemyHit(10);
+            if(manTime==12){
+                Art.Part man=b.art.part(a.id,1,"man"),mc=b.art.part(man.id,manFrame,"mc");
+                b.strike(b.art.part(mc.id,13,"killer"),a.x+man.m.m02+mc.m.m02,
+                        a.y+man.m.m12+mc.m.m12,1,10,false);
+            }
             if(manTime>=34){manFrame=8;manTime=0;}
         }
         if(stoneTime==0){
@@ -106,7 +108,10 @@ final class Bosses {
         if(next==3)vy=-13;
         if(next==4)b.audio.play(71);
         if(next==5){b.audio.play(74);vy=a.hp<a.max/2?-10-b.random.nextInt(5):0;}
-        if(next==6){b.audio.play(73);vy=0;}
+        if(next==5||next==6)b.shakeTicks=8;
+        if(next==6){b.audio.play(73);vy=0;rising(b,a);}
+        if(next==7)b.audio.play(49);
+        if(next==8)red=true;
     }
     private boolean shift(Battle b,Battle.Actor a,float speed){
         a.x-=speed*a.face;
@@ -119,11 +124,20 @@ final class Bosses {
         a.y+=vy;return false;
     }
     private void blow(Battle b,Battle.Actor a){
-        if(abs(a.x-b.x)<60&&abs(a.y-b.y)<67)b.enemyHit(15);
+        Art.Part mc=b.art.part(a.id,a.frame,"mc");
+        Art.Part box=b.art.part(mc.id,a.time+1,"killer");
+        if(b.strike(box,a.x+a.face*mc.m.m02,a.y+mc.m.m12,a.face,15,true))b.shakeTicks=8;
     }
-    private void wave(Battle b,Battle.Actor a,int degrees,int offset){
+    private void wave(Battle b,Battle.Actor a,int degrees){
+        Art.Part mc=b.art.part(a.id,a.frame,"mc");
+        Art.Part point=b.art.part(mc.id,a.time+1,"point");
         b.audio.play(49);
-        Incoming.aimed(b,3983,a.x+offset*a.face,a.y-35,a.face==1?180-degrees:degrees);
+        Incoming.aimed(b,3983,a.x+(mc.m.m02+point.m.m02)*a.face,a.y+mc.m.m12+point.m.m12,
+                a.face==1?180-degrees:degrees);
+    }
+    private void rising(Battle b,Battle.Actor a){
+        if(a.hp<a.max/2)wave(b,a,0);
+        blow(b,a);
     }
     private void fighter(Battle b,Battle.Actor a){
         boolean angry=a.hp<a.max/2;
@@ -136,6 +150,7 @@ final class Bosses {
                 if(a.x-b.camX>460){a.time=0;return;}
                 if(frame==73)b.audio.play(72);
                 if(frame==152)b.audio.play(49);
+                if(frame==168)b.shakeTicks=8;
                 if(frame>=167&&frame<=176&&(frame-167)%3==0)b.audio.play(55);
                 if(frame>=168&&frame<=177&&(frame-168)%3==0)b.audio.play(frame<174?61:62);
                 if(frame>=201)pose(b,a,0);
@@ -174,9 +189,9 @@ final class Bosses {
                 break;
             case 4:
                 if(frame==10){
-                    if(angry)wave(b,a,15,-48);
-                    wave(b,a,0,-48);
-                    if(angry)wave(b,a,-15,-48);
+                    if(angry)wave(b,a,15);
+                    wave(b,a,0);
+                    if(angry)wave(b,a,-15);
                 }
                 if(frame>=38)pose(b,a,0);
                 break;
@@ -191,12 +206,9 @@ final class Bosses {
                 }
                 break;
             case 6:
-                if(frame<=25&&frame%3==1){
-                    if(angry)wave(b,a,0,-32);
-                    blow(b,a);
-                }
                 if(frame==8)vy=-15;
                 if(frame>7&&shift(b,a,2*speed))pose(b,a,0);
+                else if(frame<=25&&frame%3==1)rising(b,a);
                 break;
         }
     }
@@ -226,27 +238,8 @@ final class Bosses {
     }
     private void aircraft(Battle b,Battle.Actor a){
         boolean angry=a.hp<a.max*.375f;
+        if(a.time>0)a.frame++;
         int f=a.frame;
-        if(f==13||f==28||f==44||f==56||f==71||f==83||f==95||f==110||f==138||f==153||f==178||f==196)b.audio.play(69);
-        if(angry&&(f==7||f==9||f==11||f==13)){
-            int sign=f%4==3?-1:1;
-            b.audio.play(39);
-            Incoming.ball(b,a.x+(sign<0?-70:21),a.y-131,sign*(1+b.random.nextInt(4)));
-        }
-        if(angry&&f==28){
-            b.audio.play(92);
-            for(int d=70;d<=110;d+=20)roundShot(b,3358,a.x+56,a.y-56,d,4,8+b.random.nextInt(5));
-        }
-        if(f>=61&&f<=118){
-            for(int i=0;i<BURSTS.length;i+=4)if(BURSTS[i]==f){
-                b.audio.play(25);
-                for(int j=-1;j<=1;j++)roundShot(b,2728,a.x+BURSTS[i+2],a.y+BURSTS[i+3],BURSTS[i+1]+4*j,j==0?6:5,5);
-            }
-        }
-        if(f==149||f==189){
-            b.audio.play(50);
-            if(abs(b.x-a.x+(f==149?90:-90))<68&&abs(b.y-a.y-125)<90)b.enemyHit(15);
-        }
         if(f==30&&mode==1){
             int side=a.x>b.x?4:5;
             flight(b,a,a.hp>a.max*.375f?(b.random.nextBoolean()?2:side):
@@ -261,9 +254,39 @@ final class Bosses {
         a.x+=vx;
         a.y+=vy;
         if(++moveCount==50){moveCount=0;target(b,a);}
-        a.frame=f==30?1:f+1;
+        if(f==30)a.frame=1;
+        if(f==13||f==28||f==44||f==56||f==71||f==83||f==95||f==110||f==138||f==153||f==178||f==196)b.audio.play(69);
+        if(angry&&(f==7||f==9||f==11||f==13)){
+            int sign=f%4==3?-1:1;
+            b.audio.play(39);
+            Art.Part point=b.art.part(a.id,f,"point");
+            Incoming ball=Incoming.ball(b,a.x+point.m.m02,a.y+point.m.m12,sign*(1+b.random.nextInt(4)));
+            Battle.Effect smoke=b.effect(1228,0,ball.x,ball.y,22);
+            smoke.impact=true;smoke.face=sign;
+        }
+        if(angry&&f==28){
+            b.audio.play(92);
+            Art.Part point=b.art.part(a.id,f,"point");
+            float x=a.x+point.m.m02,y=a.y+point.m.m12;
+            for(int d=70;d<=110;d+=20)roundShot(b,3358,x,y,d,4,8+b.random.nextInt(5));
+            Battle.Effect smoke=b.effect(1228,0,x,y,22);
+            smoke.impact=true;smoke.angle=90;
+        }
+        if(f>=61&&f<=118){
+            for(int i=0;i<BURSTS.length;i+=2)if(BURSTS[i]==f){
+                b.audio.play(25);
+                Art.Part point=b.art.part(a.id,f,"point");
+                for(int j=-1;j<=1;j++)roundShot(b,2728,a.x+point.m.m02,a.y+point.m.m12,
+                        BURSTS[i+1]+4*j,j==0?6:5,5);
+            }
+        }
+        if(f==149||f==189){
+            b.strike(b.art.part(a.id,f,"killer"),a.x,a.y,1,15,true);
+            b.audio.play(50);b.shakeTicks=8;
+        }
     }
     private void roundShot(Battle b,int id,float x,float y,int degrees,int speed,int power){
+        speed+=b.game.difficulty;
         double angle=toRadians(degrees);
         b.shot(id,1,x,y,(float)(speed*cos(angle)),(float)(speed*sin(angle)),power,0,0,true);
     }
