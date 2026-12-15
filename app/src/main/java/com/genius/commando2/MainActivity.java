@@ -1,5 +1,6 @@
 package com.genius.commando2;
 
+import android.content.Context;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
@@ -8,6 +9,7 @@ import android.os.Bundle;
 import android.view.WindowManager;
 import com.badlogic.gdx.backends.android.AndroidApplication;
 import com.badlogic.gdx.backends.android.AndroidApplicationConfiguration;
+import com.badlogic.gdx.backends.android.AndroidAudio;
 
 public final class MainActivity extends AndroidApplication {
     private final CommandoGame game = new CommandoGame();
@@ -17,6 +19,11 @@ public final class MainActivity extends AndroidApplication {
     private final AudioManager.OnAudioFocusChangeListener focus = change -> {
         if (active) postRunnable(() -> game.audioFocus(change == AudioManager.AUDIOFOCUS_GAIN));
     };
+
+    @Override public AndroidAudio createAudio(
+            Context context, AndroidApplicationConfiguration config) {
+        return new MusicAudio(context, config);
+    }
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
