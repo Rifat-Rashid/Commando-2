@@ -10,7 +10,7 @@ import java.util.zip.InflaterInputStream;
 /** C2 display lists. All coordinates are stage pixels, Y down. */
 final class Art {
     static final class Part {
-        int id, start, span=-1;
+        int id, start, span=-1, shadow;
         String name="";
         Affine2 m=new Affine2();
         float r=1,g=1,b=1,a=1;
@@ -20,6 +20,7 @@ final class Art {
             id=in.readUnsignedShort();
             if(!fill)start=in.readUnsignedShort();
             int flags=fill?1:in.readUnsignedByte();
+            shadow=flags>>>5;
             if((flags&1)!=0){
                 m.m00=in.readFloat();m.m10=in.readFloat();m.m01=in.readFloat();m.m11=in.readFloat();
             }
@@ -79,6 +80,7 @@ final class Art {
         boolean opaque;
         byte[] data;
         TextureRegion region;
+        TextureRegion[] shadows;
 
         int childAge(int parent,int frame,int age,Part child){
             // 6645 advances continuously through its label. Each child starts at placement.
@@ -136,6 +138,9 @@ final class Art {
     private Truck truck;
     private int actorTick;
     private Pixmap photo;
+    private final Affine2 shadePosition=new Affine2();
+    private int shadow;
+    int hover,finalScore;
     void setPhoto(Pixmap pixels){
         Clip slot=clips[429];
         if(slot.region!=null)free(slot);
@@ -234,11 +239,26 @@ final class Art {
     void contextLost(){
         // These unmanaged handles belonged to the old context. Deleting them
         // here could delete new textures that reused the same handle numbers.
-        for(Clip s:clips)if(s!=null)s.region=null;
+        for(Clip s:clips)if(s!=null){s.region=null;s.shadows=null;}
         for(Mask mask:masks.values())mask.texture=null;
         bytes=0;
     }
-    void free(Clip s){s.region.getTexture().dispose();s.region=null;bytes-=s.w*s.h*4;}
+    void free(Clip s){
+        s.region.getTexture().dispose();s.region=null;bytes-=s.w*s.h*4;
+        if(s.shadows!=null){
+            for(TextureRegion shade:s.shadows)if(shade!=null){
+                shade.getTexture().dispose();
+                bytes-=shade.getRegionWidth()*shade.getRegionHeight();
+            }
+            s.shadows=null;
+        }
+    }
+    private void shade(int id,int frame,int time,int depth,float alpha,int width){
+        // Draw the entire shadow behind the group, including secondary fills.
+        shadow=width;
+        render(id,frame,time,depth,1,1,1,alpha,0,0,0,0,null);
+        shadow=0;
+    }
     void next(){
         clock++;
         if(bytes>36*1024*1024)for(Clip s:clips)if(s!=null&&s.region!=null&&clock-s.last>45)free(s);
@@ -249,6 +269,9 @@ final class Art {
     }
     void draw(int id,int frame,int time,float x,float y,float sx,float sy,float deg,boolean submerged){
         stack[0].setToTrnRotScl(x,y,deg,sx,sy);
+        // The picker and score fields are laid out by the live UI.
+        if(id==237||id==262||id==367||id==196)
+            shade(id,frame,time,0,1,id==237?2:id==262?3:5);
         if(submerged)blue(id,frame,time,1);
         else render(id,frame,time,0,1,1,1,1,0,0,0,0,null);
     }
@@ -271,6 +294,7 @@ final class Art {
     void item(int w,float x,float y,boolean locked,boolean flash){
         stack[0].setToTranslation(x,y);
         float scale=locked?.25f:flash?0:1,add=!locked&&flash?1:0;
+        shade(367,w,0,0,locked?.5f:1,3);
         render(367,w,0,0,scale,scale,scale,locked?.5f:1,add,add,add,0,null);
     }
     void lob(Battle.Lob shot,float camX,float camY){
@@ -357,14 +381,33 @@ final class Art {
                 s.region=new TextureRegion(texture);
                 bytes+=4*s.w*s.h;
             }
-            if(s.region==null){
+            if(s.region==null||shadow!=0&&(s.shadows==null||s.shadows[shadow]==null)){
+                Pixmap p=null;
                 try{
-                    Pixmap p=s.decode();Texture tex=new Texture(p);p.dispose();
-                    filter(s,tex);
-                    s.region=new TextureRegion(tex);s.region.flip(false,true);bytes+=4*s.w*s.h;
+                    p=s.decode();
+                    if(s.region==null){
+                        Texture tex=new Texture(p);filter(s,tex);
+                        s.region=new TextureRegion(tex);s.region.flip(false,true);bytes+=4*s.w*s.h;
+                    }
+                    if(shadow!=0){
+                        if(s.shadows==null)s.shadows=new TextureRegion[6];
+                        TextureRegion shade=s.shadows[shadow]=SoftMask.shadow(p,shadow);
+                        bytes+=shade.getRegionWidth()*shade.getRegionHeight();
+                    }
                 }catch(IOException e){throw new RuntimeException("Bitmap "+id,e);}
+                finally{if(p!=null)p.dispose();}
             }
             s.last=clock;
+            if(shadow!=0){
+                TextureRegion region=s.shadows[shadow];
+                float pad=1+shadow/2;
+                shadePosition.set(m).translate(-pad,-pad);
+                // The menu shadows all have a 45 degree stage-space offset.
+                shadePosition.m02+=shadow*.707107f;shadePosition.m12+=shadow*.707107f;
+                batch.setColor(0,0,0,clamp(alpha));
+                batch.draw(region,region.getRegionWidth(),region.getRegionHeight(),shadePosition);
+                return;
+            }
             if(active!=null||matrix!=null||dr!=0||dg!=0||db!=0||da!=0||r>1||g>1||b>1||alpha>1){
                 ShaderProgram shader=colorShader();
                 batch.setShader(shader);
@@ -429,7 +472,7 @@ final class Art {
             if(p.name.equals("l_arm")){if(weapon==3)continue;child.rotate(aim*1.15f);f=1;}
             if(id==850||id==1652)f=Math.max(1,fire);
             if(id==2037&&p.id!=126&&p.id!=588)f=1;
-            if(id==2037&&p.id==136)f=2;
+            if(id==2037&&p.id==hover)f=2;
             if(id==619){if(p.id==618&&!checkHints)continue;f=1;}
             if(p.id==415)f=sex+1;
             if(p.id==3486){child.m02-=worldOffset;f=Math.min(80,time+1);}
@@ -443,7 +486,12 @@ final class Art {
             if(p.id==588)f=endClock<0?1:Math.min(16,endClock+1);
             if(p.id==416)f=boxFrame;
             if(p.id==587)f=Math.min(140,time+1);
-            if(id==451||id==454)f=1;
+            if(id==454)f=1;
+            if(id==451){
+                int value=finalScore;
+                for(int j=1;j<p.name.length()-3;j++)value/=10;
+                f=1+value%10;
+            }
             if(id==202||id==269||id==378||id==181||id==180||id==268||id==290||id==374||id==367)f=1;
             if(id==1194&&p.id==1169){f=rewardItem;t=Math.max(0,time-6);}
             if(id==1191&&p.id==1190){
@@ -570,6 +618,7 @@ final class Art {
             short[] add=p.offset;
             // Filtered placements in this display list never nest.
             float[] color=p.filter!=null?p.filter:inactive(id,p)?MONO:matrix;
+            if(p.shadow!=0&&shadow==0)shade(p.id,f,t,depth+1,alpha*p.a,p.shadow);
             if(add==null)render(p.id,f,t,depth+1,r*p.r,g*p.g,b*p.b,alpha*p.a,dr,dg,db,da,color);
             else render(p.id,f,t,depth+1,r*p.r,g*p.g,b*p.b,alpha*p.a,
                 dr+r*add[0]/255f,dg+g*add[1]/255f,db+b*add[2]/255f,da+alpha*add[3]/255f,color);

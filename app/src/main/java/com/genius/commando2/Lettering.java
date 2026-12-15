@@ -15,14 +15,14 @@ import java.io.IOException;
 final class Lettering {
     private static final Color EMPTY=new Color(0xd9a269ff), SAVED=new Color(0x3c1c11ff),
         GOLD=new Color(0xffcc00ff), INK=new Color(0x35291cff), CREDIT=new Color(0x241102ff);
-    private static final Color SHADE=new Color(0x00000072);
+    private static final Color GLOW=new Color(0xac9a7bff);
     final Face impact,keys,inventory;
 
     Lettering(){
         try(DataInputStream in=new DataInputStream(new BufferedInputStream(Gdx.files.internal("letters.bin").read()))){
-            impact=new Face(in);
-            keys=new Face(in);
-            inventory=new Face(in);
+            impact=new Face(in,5,false);
+            keys=new Face(in,5,true);
+            inventory=new Face(in,3,false);
         }catch(IOException e){throw new RuntimeException(e);}
     }
     void upload(){
@@ -41,24 +41,27 @@ final class Lettering {
         impact.shadowed(batch,name,322,254,20,181,.5f,GOLD);
     }
     void key(SpriteBatch batch,String name,int row){
-        keys.draw(batch,name,266,88+40*row,14,94,.5f,INK);
+        keys.shadowed(batch,name,266,88+40*row,14,94,.5f,INK);
     }
     void credit(SpriteBatch batch){
         impact.draw(batch,"\u00a9 Copyright 2008 Miniclip Ltd",411.95f,377.3f,11,141,0,CREDIT);
     }
     private static final class Glyph {
-        int x,y,dx,dy,w,h,advance;
+        int x,y,dx,dy,w,h,advance,xSoft,ySoft;
         short[] pairs;
-        TextureRegion region;
+        TextureRegion region,soft;
     }
     static final class Face {
         private final Glyph[] glyphs=new Glyph[160];
         private final String extra;
-        private final int width,height,em;
+        private final int width,height,em,widthPx;
+        private final boolean glow;
         private byte[] alpha;
-        private Texture texture;
+        private Texture texture,softTexture;
+        private int border;
 
-        Face(DataInputStream in)throws IOException{
+        Face(DataInputStream in,int widthPx,boolean glow)throws IOException{
+            this.widthPx=widthPx;this.glow=glow;
             width=in.readUnsignedShort();height=in.readUnsignedShort();em=in.readUnsignedByte();
             int count=in.readUnsignedByte();
             extra=in.readUTF();
@@ -83,7 +86,6 @@ final class Lettering {
             java.nio.ByteBuffer pixels=map.getPixels();
             for(byte a:alpha)pixels.put((byte)255).put(a);
             pixels.rewind();
-            alpha=null;
             texture=CommandoGame.managed(map);
             if(!pixel)texture.setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
             for(Glyph g:glyphs)if(g!=null&&g.w>0){
@@ -91,7 +93,41 @@ final class Lettering {
                 g.region.flip(false,true);
             }
         }
-        void dispose(){CommandoGame.release(texture);}
+        // The source atlas has just a one-pixel gutter. Give filtered glyphs
+        // separate padded cells so the blur cannot sample a neighboring letter.
+        private void soften(float size){
+            int kernel=Math.round(widthPx*em/size)|1;
+            border=kernel/2+1;
+            int x=0,y=0,row=0;
+            for(Glyph g:glyphs)if(g!=null&&g.w>0){
+                int w=g.w+2*border,h=g.h+2*border;
+                if(x+w>512){x=0;y+=row;row=0;}
+                g.xSoft=x;g.ySoft=y;
+                x+=w;row=Math.max(row,h);
+            }
+            int height=y+row;
+            byte[] pixels=new byte[512*height];
+            for(Glyph g:glyphs)if(g!=null&&g.w>0)
+                for(int i=0;i<g.h;i++)
+                    System.arraycopy(alpha,(g.y+i)*width+g.x,pixels,(g.ySoft+border+i)*512+g.xSoft+border,g.w);
+            alpha=null;
+            SoftMask.blur(pixels,512,height,kernel,glow?3:1);
+            Pixmap map=new Pixmap(512,height,glow?Pixmap.Format.LuminanceAlpha:Pixmap.Format.Alpha);
+            java.nio.ByteBuffer data=map.getPixels();
+            if(glow)for(byte a:pixels)data.put((byte)255).put(a);
+            else data.put(pixels);
+            data.rewind();
+            softTexture=CommandoGame.managed(map);
+            softTexture.setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
+            for(Glyph g:glyphs)if(g!=null&&g.w>0){
+                g.soft=new TextureRegion(softTexture,g.xSoft,g.ySoft,g.w+2*border,g.h+2*border);
+                g.soft.flip(false,true);
+            }
+        }
+        void dispose(){
+            CommandoGame.release(texture);
+            if(softTexture!=null)CommandoGame.release(softTexture);
+        }
 
         // Printable ASCII has direct indices. Additional characters follow it.
         private int code(char c){
@@ -120,10 +156,16 @@ final class Lettering {
             return total*size/20480f;
         }
         void shadowed(SpriteBatch batch,String text,float x,float baseline,float size,float limit,float align,Color color){
-            draw(batch,text,x+1.5f,baseline+1.5f,size,limit,align,SHADE);
+            if(text.isEmpty())return;
+            if(softTexture==null)soften(size);
+            float offset=glow?0:widthPx*.707107f;
+            draw(batch,text,x+offset,baseline+offset,size,limit,align,glow?GLOW:Color.BLACK,true);
             draw(batch,text,x,baseline,size,limit,align,color);
         }
         void draw(SpriteBatch batch,String text,float x,float baseline,float size,float limit,float align,Color color){
+            draw(batch,text,x,baseline,size,limit,align,color,false);
+        }
+        private void draw(SpriteBatch batch,String text,float x,float baseline,float size,float limit,float align,Color color,boolean soft){
             float length=width(text,size);
             float horizontal=length>limit?size*limit/length:size;
             float sx=horizontal/em,sy=size/em;
@@ -131,7 +173,11 @@ final class Lettering {
             batch.setColor(color);
             for(int i=0;i<text.length();i++){
                 Glyph g=glyphs[index(text.charAt(i))];
-                if(g.region!=null)batch.draw(g.region,pen+g.dx*sx,baseline+g.dy*sy,g.w*sx,g.h*sy);
+                if(g.region!=null){
+                    int pad=soft?border:0;
+                    batch.draw(soft?g.soft:g.region,pen+(g.dx-pad)*sx,baseline+(g.dy-pad)*sy,
+                            (g.w+2*pad)*sx,(g.h+2*pad)*sy);
+                }
                 pen+=advance(g,text,i)*horizontal/20480f;
             }
         }
