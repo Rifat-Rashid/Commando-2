@@ -7,7 +7,7 @@ final class Hazards {
     boolean visible;
     private int state, count, wait, speed;
     private float vx,vy,homeX,homeY;
-    private boolean water,rolling;
+    private boolean water;
 
     private Hazards(Battle b,Battle.Actor a){
         homeX=a.x;homeY=a.y;
@@ -19,11 +19,6 @@ final class Hazards {
                 if(a.source!=null)a.y+=b.random.nextInt(50)-25;
                 wait=590+b.random.nextInt(50);vy=2;break;
             case 4249:a.width=21;a.height=14;break;
-            case 4573:
-                boolean large="rock1".equals(a.stance);
-                a.width=large?85:42;a.height=large?170:65;
-                if(!large||a.x>1000)a.hp=a.max=99999;
-                break;
             case 4985:
                 water="water".equals(a.stance);
                 a.width=60;a.height=35;
@@ -43,7 +38,7 @@ final class Hazards {
             case 6121:a.hazard.track(b,a);return true;
             case 6628:a.hazard.shellStep(b,a);return true;
             case 6669:case 6670:missileStep(b,a);return true;
-            case 1887:case 6128:case 4249:case 4573:case 4985:case 5620:case 5644:
+            case 1887:case 6128:case 4249:case 4985:case 5620:case 5644:
             case 5664:case 5747:case 5761:break;
             default:return false;
         }
@@ -63,13 +58,6 @@ final class Hazards {
                 // The painted 41 x 18 layer starts at (-21,-14).
                 float dx=(b.x-a.x)*a.face;
                 if(b.hasBody()&&dx>=-33&&dx<=32&&b.y>=a.y-14&&b.y-b.bodyHeight()<=a.y+4)mine(b,a);
-                break;
-            case 4573:
-                if(h.rolling){
-                    h.vx+=.15f;a.x+=h.vx;
-                    h.fall(b,a);
-                    if(sx< -300||sx>690)a.dead=28;
-                }
                 break;
             case 4985:h.crocodile(b,a);break;
             case 5620:h.plant(b,a);break;
@@ -95,20 +83,6 @@ final class Hazards {
         if(a.airborneShot()){
             a.hp-=amount;
             if(a.hp<=0)intercept(b,a);
-            return true;
-        }
-        if(a.id==4573){
-            if(a.hazard==null)a.hazard=new Hazards(b,a);
-            Hazards h=a.hazard;
-            if(h.rolling)return true;
-            h.vx=copySign(2*amount,a.x-b.x+.005f);
-            a.hp-=amount;
-            if(a.hp<=0){h.rolling=true;h.vx%=5;}
-            else{
-                a.x+=h.vx;
-                if(h.homeX>1000&&"rock1".equals(a.stance))a.x=max(h.homeX-35,min(h.homeX+235,a.x));
-                h.fall(b,a);
-            }
             return true;
         }
         if(a.hp>amount)return false;

@@ -93,6 +93,10 @@ final class Projectiles {
     // registration point and mirror both edges when the actor turns.
     boolean intersects(Battle.Actor a,float left,float top,float right,float bottom) {
         if(a.width<=0||a.height<=0)return false;
+        if(a instanceof Boulder&&a.frame==1){
+            if(left==right&&top==bottom)return Landing.contains(4570,left-a.x+85,top-a.y+170);
+            return left<=a.x+85&&right>=a.x-85&&top<=a.y&&bottom>=a.y-170;
+        }
         if(a instanceof Truck){
             if(left==right&&top==bottom)return Landing.contains(1737,(left-a.x)*a.face+83,top-a.y+63);
             return left<=a.x+76&&right>=a.x-83&&top<=a.y+2.15f&&bottom>=a.y-63;

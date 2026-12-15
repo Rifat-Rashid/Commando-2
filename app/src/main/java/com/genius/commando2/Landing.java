@@ -35,14 +35,18 @@ final class Landing {
         float feet=b.y+(b.grounded?10:b.vy);
         for(int i=b.actors.size()-1;i>=0;i--){
             Battle.Actor a=b.actors.get(i);
-            if(a.dead!=0||!spring(a)||Math.abs(a.x-b.x)>180||Math.abs(a.y-feet)>240)continue;
+            if(a.dead!=0||!spring(a)&&!(a instanceof Boulder)||Math.abs(a.x-b.x)>180||Math.abs(a.y-feet)>240)continue;
             if(injured&&(b.grounded||a.id!=3269&&a.id!=6474))continue;
             if(a.rifle!=null&&a.rifle.hidden())continue;
             Art.Part p=mask(b.art,a);
             if(p==null||!solid(a,p,b.x,feet)||solid(a,p,b.x,b.y-54))continue;
-            if(b.grounded){
+            if(b.grounded||a instanceof Boulder){
                 for(int j=0;j<5&&!inside(a,p,b.x,b.y+1);j++)b.y++;
                 for(int j=0;j<5&&inside(a,p,b.x,b.y-1);j++)b.y--;
+                if(a instanceof Boulder){
+                    b.grounded=true;b.vy=0;
+                    return true;
+                }
             }else{
                 if(a.rifle!=null)a.rifle.startle(b,a);
                 if(a.id==4985&&a.hazard!=null)a.hazard.wake(b,a);
@@ -81,6 +85,13 @@ final class Landing {
     static boolean contains(int id,float x,float y){
         if(x<=0||y<0)return false;
         switch(id){
+            case 4570:
+                // Eight mirrored quadratic edges with a diagonal vertex at 60.1.
+                float u=Math.abs(x-85),v=Math.abs(y-85);
+                float d=Math.min(u,v);
+                if(d>60.1f)return false;
+                double t=2*d/(70.4+Math.sqrt(70.4*70.4-41.2*d));
+                return Math.max(u,v)<=85-24.9*t*t;
             case 1851:return x<=21&&y<58;
             case 1019:return x<=35&&y<35;
             case 6517:return x<=390&&y<110&&(x>283||y>=69.9f);

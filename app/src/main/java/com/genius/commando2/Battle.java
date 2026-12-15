@@ -189,10 +189,15 @@ final class Battle {
                 if(p.id==6122)continue; // Created by boarding the carrier.
                 if(mission==1&&(t.frame==11&&p.id==1887||t.frame==27&&p.id!=3386||t.frame==33&&p.id==3093))continue;
                 if(p.mode!=min(1,game.difficulty)||p.id==6580||p.id==6629||p.id==6674||p.id==6763)continue;
+                if(p.id==4573&&t.frame==34){
+                    if(city==null||!city.rockReady)continue;
+                    city.rockReady=false;
+                }
                 int spawnX=p.id==5644?p.x+random.nextInt(p.typ):p.x;
                 spawn(p.id,spawnX,p.y,p.dir,p.label,p.drop);
                 Actor actor=actors.get(actors.size()-1);
                 actor.source=p;
+                if(actor instanceof Boulder)((Boulder)actor).place(p);
                 if(p.id==3386)actor.drop="none";
                 if(actor.armored()&&p.moves==-1)actor.frame=1;
                 if(actor instanceof Truck)((Truck)actor).place(mission,t.frame);
@@ -221,6 +226,7 @@ final class Battle {
     void spawn(int id,float px,float py,int dir,String label,String drop){
         Actor a;
         if(id==4909)a=elephant=new Elephant();
+        else if(id==4573)a=new Boulder();
         else if(id==6122)a=new Robot();
         else if(id==1806)a=new Truck();
         else if(id==4237)a=new Transport();
@@ -678,6 +684,7 @@ final class Battle {
     void damage(Actor a,float damage,int points,Defeat.Cause cause){
         if(a.dead!=0||a.id==1809||a.aircraft()&&a.hp<=0||a.id==6474&&!a.enemy)return;
         if(a.crew!=null&&a.crew.left>0)return;
+        if(a instanceof Boulder){((Boulder)a).push(this,damage);return;}
         if(a instanceof Incoming){((Incoming)a).damage(this,damage);return;}
         if(!a.noScore)score+=points;
         if(journey!=null&&journey.damage(a,damage))return;
@@ -906,6 +913,7 @@ final class Battle {
                 }
                 continue;
             }
+            if(a instanceof Boulder){((Boulder)a).tick(this);continue;}
             if(a instanceof Incoming){((Incoming)a).step(this);continue;}
             if(a.id==6474){Opponents.tick(this,a);continue;}
             if(a.id==3269||a.id==3984||a.id==5257){Bosses.tick(this,a);continue;}

@@ -10,6 +10,7 @@ final class City {
     private final boolean[] seen=new boolean[57];
     private final ArrayList<Wave> waves=new ArrayList<>();
     private final ArrayList<House> houses=new ArrayList<>();
+    boolean rockReady;
     private Actor horse,barrel,sniper;
     private boolean riding,finished,jeepsDone,exitOpen;
     private float speed;
