@@ -77,7 +77,8 @@ final class Battle {
     private final Random recovery=new Random(0);
     float shakeX,shakeY;
     int shakeTicks;
-    private final Random shake=new Random(0),flashes=new Random();
+    private final Random shake=new Random(0);
+    final Random flashes=new Random();
     boolean water;
     private int splashUp,splashDown;
     static class Actor {
@@ -354,6 +355,7 @@ final class Battle {
         Actor a;
         if(id==4909)a=elephant=new Elephant();
         else if(id==4573)a=new Boulder();
+        else if(id==4565)a=new Lookout();
         else if(id==5720)a=new Airship();
         else if(id==6122)a=new Robot();
         else if(id==1806)a=new Truck();
@@ -381,6 +383,7 @@ final class Battle {
         if(a instanceof Breakable)((Breakable)a).init(art);
         // Emitter artwork starts at the corner. Projectiles use a bottom-center anchor.
         if(a.emitter()){a.width=17.5f;a.height=35;a.x+=a.face*a.width;a.y+=a.height;}
+        if(id==4565){a.frame=1;a.width=label.equals("grovel")?30:16;a.height=label.equals("grovel")?25:41;}
         if(id==5720){a.enemy=false;a.width=90;a.height=80;}
         if(id==6474){a.enemy=false;a.width=104;a.height=120;a.limit=1770;}
         if(id==6474||a.boss&&(mission!=4||id==6763)){
@@ -814,7 +817,7 @@ final class Battle {
             }else shakeX=shakeY=0;
         }
     }
-    private void updateEffects(){
+    void updateEffects(){
         for(int i=effects.size()-1;i>=0;i--){
             Effect e=effects.get(i);
             // A secondary blast can create another effect during this loop.
@@ -1144,6 +1147,10 @@ final class Battle {
             }
             return;
         }
+        if(a instanceof Lookout){
+            if(a.hp>0)return;
+            ((Lookout)a).detach(this);
+        }
         a.stun=3;
         if(a.hp>0){audio.play(34);return;}
         a.dead=1;a.time=0;
@@ -1306,6 +1313,10 @@ final class Battle {
             if(a.id==5664){
                 if(a.frame==27)actors.remove(i);
                 else a.time++;
+                continue;
+            }
+            if(a instanceof Lookout&&a.dead==0){
+                if(((Lookout)a).step(this))actors.remove(i);
                 continue;
             }
             if(a instanceof Airship){

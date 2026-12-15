@@ -14,14 +14,13 @@ final class Opponents {
     private float screen;
     private double distance;
     private Battle.Actor[] reinforcements;
-    private Battle.Effect reticle;
     private int interval;
     private boolean fleeing;
     Rolling load;
 
     static boolean tick(Battle b,Battle.Actor a) {
         switch(a.id) {
-            case 3472:case 3792:case 4252:case 4565:
+            case 3472:case 3792:case 4252:
             case 6245:case 6314:case 6415:case 6474:case 5775:
             case 2869:case 3093:case 3193:case 3359:case 4232:case 5589:case 6435:
             case 3388:case 3463:case 4339:case 4508:case 4581:
@@ -40,7 +39,6 @@ final class Opponents {
             case 3472: a.width=19;a.height=38;show(1);break;
             case 3792: show(src.come==1?34:1);break;
             case 4252: interval=60+b.random.nextInt(20)-20*d;show(1);break;
-            case 4565: a.width=prone?30:16;a.height=prone?25:41;show(prone?45:1);break;
             case 6245:case 6314:
                 a.height=41;show(moves<0?(a.id==6245?9:8):1);
                 break;
@@ -70,7 +68,6 @@ final class Opponents {
             case 3472: barrel();break;
             case 3792: runner();break;
             case 4252: airborne();break;
-            case 4565: scope();break;
             case 6245:case 6314: forest();break;
             case 6415: elder();break;
             case 6474: heavy();break;
@@ -555,30 +552,6 @@ final class Opponents {
         if(a.face==1?screen>0:screen<590)a.x-=3*a.face;
         else a.face=-a.face;
         if(++burst>=interval){burst=0;fire(2728,14,-7,150,5,5,25);}
-    }
-
-    // Action 31's sight follows each axis independently and triggers the child cycle.
-    private void scope() {
-        turn();move(0);
-        double direction=atan2(b.y-a.y,b.x-a.x)/.01745;
-        if(direction>90)direction=180-direction;
-        a.frame=prone?45:direction<15?1:direction<45?12:direction<75?23:34;
-        if(burst>0){
-            if(++burst==6){b.audio.play(26);b.impact(5);}
-            if(burst>=16)burst=0;
-        }
-        a.time=max(0,burst-1);
-        if(reticle==null) {
-            b.effect(4564,1,a.x,a.y,3);
-            reticle=b.effects.get(b.effects.size()-1);
-        }
-        reticle.life=reticle.age+3;
-        float dx=b.x-reticle.x,dy=b.y-reticle.y;
-        if(abs(dx)>5)reticle.x+=dx/(30-5*d);
-        if(abs(dy)>5)reticle.y+=dy/(30-5*d);
-        if(abs(dx)<=5&&abs(dy)<=5) {
-            reticle.frame=5;reticle.age=0;reticle.life=6;reticle=null;burst=1;a.time=0;
-        }
     }
 
     // Actions 42 and 43
