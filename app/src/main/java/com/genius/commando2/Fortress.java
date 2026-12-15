@@ -50,6 +50,8 @@ final class Fortress {
                     a.max*=20;
                     a.hp=a.max;
                 }
+                // The bridge guard team holds the scroll until its last member falls.
+                if(frame==30&&(a.id==3193||a.id==4232))a.limit=b.game.difficulty==0?1700:1230;
                 if(a.id==6518||a.id==489)vehicle=a;
                 if(a.id==6560||a.id==6568||a.id==6510||a.id==6534)a.block=true;
             }
@@ -156,25 +158,44 @@ final class Fortress {
             && (map.low<0||v<=map.low||v>=map.high);
     }
 
-    // Samples in local stage pixels from the upper fill edges of 6477, 6494 and 6503.
+    // Shape 6477 inside the bridge. The g instance scales y by 65486/65536.
+    private static final short[] DECK={0,0,2146,595,5000,586,8270,639,9980,48};
+    private static final short[] UNDERSIDE={0,886,5066,1756,9980,886};
+    private static float spanEdge(short[] path,int u){
+        double h=curve(path,u);
+        // At the shared apex vertex the first covered twip is just below the path.
+        int local=path==DECK&&u==DECK[4]?DECK[5]+1:(int)ceil(h);
+        // The inverse transform rounds the translated origin to whole twips.
+        return round((local+round(6680*65536.0/65486))*65486.0/65536)/20f;
+    }
+    float landingSurface(float x,float probe){
+        if(section==24&&boss!=null&&boss.id==6763&&crownHit(boss,x,probe))return crown(x);
+        if(section!=3)return 9999;
+        int u=round((x-2385)*20);
+        if(bridge>=40||u<=0||u>9980)return 9999;
+        float top=spanEdge(DECK,u);
+        return probe>=top&&probe<spanEdge(UNDERSIDE,u)?top:9999;
+    }
+
+    // Samples in local stage pixels from the upper fill edges of the vines.
     private static final float[][] CURVES={
-        {13,19.3f,24.7f,29.3f,33.1f,36.1f,38.5f,40.3f,41.5f,42.1f,42.3f,42.5f,42.3f,41.6f,40.5f,38.7f,36.2f,32.8f,28.4f,22.6f,15},
         {15.9f,30.1f,41.9f,51.9f,60.1f,66.9f,72.4f,76.6f,79.4f,80.8f,80.7f,79.3f,76.9f,73.5f,69,63.1f,55.7f,46.9f,35.3f,20.7f,3},
         {89.6f,105.3f,119,130.9f,140.8f,148.9f,155,159.3f,161.9f,162.9f,162.4f,160.3f,156.4f,150.5f,141.6f,129.5f,113.2f,92.5f,68.2f,42.1f,11.2f,0}
     };
     private static final int[] VINE_Y={840,966,1222,1246,1602,1619};
     private float surface(int shape,float x,float y){
-        float u=(x-(shape==0?2385:shape==1?2394:2384))/25;
+        float u=(x-(shape==1?2394:2384))/25;
         if(u<0||u>=(shape==2?20.32f:19.96f))return 9999;
         int i=(int)u;
-        return y+MathUtils.lerp(CURVES[shape][i],CURVES[shape][i+1],u-i);
+        return y+MathUtils.lerp(CURVES[shape-1][i],CURVES[shape-1][i+1],u-i);
     }
 
     float floor(float x,float y){
         float top=9999;
         switch(section){
         case 3:
-            if(bridge<40)top=surface(0,x,321);
+            int u=round((x-2385)*20);
+            if(bridge<40&&u>0&&u<=9980)top=spanEdge(DECK,u);
             if(top<y)top=9999;
             for(int i=0;i<6;i++)if(vines[i]==1){
                 float h=surface(1+i%2,x,VINE_Y[i]);
@@ -203,7 +224,6 @@ final class Fortress {
     }
 
     private boolean bridge(){
-        if(live(30,3193)||live(30,4232)){hold(1700);return false;}
         if(b.camX<2360)return false;
         if(bridge==1){
             limit(2410,2870);
@@ -302,15 +322,18 @@ final class Fortress {
     private static int edge(short[] path,int x){
         if(x>=4353)return path[25]+(int)ceil((x-4353)*(path==TOP?213:212)/207.0);
         if(path==BASE&&x<=8)return 1358+(int)ceil(1703*x/8.0);
+        double height=curve(path,x);
+        // At exact vertices, fill includes the right edge and excludes the left.
+        return x>=2095?(int)Math.floor(height)+1:(int)ceil(height);
+    }
+    private static double curve(short[] path,int x){
         int i=0;
         while(x>path[i+4])i+=4;
         // Invert the monotone x component without subtracting near-equal roots.
         int dx=x-path[i],u=path[i+2]-path[i],v=path[i+4]-path[i]-2*u;
         double t=dx/(u+sqrt(u*u+v*dx));
         int y=path[i+1],dy=path[i+3]-y;
-        double height=y+t*(2*dy+t*(path[i+5]-y-2*dy));
-        // At exact vertices, fill includes the right edge and excludes the left.
-        return x>=2095?(int)Math.floor(height)+1:(int)ceil(height);
+        return y+t*(2*dy+t*(path[i+5]-y-2*dy));
     }
     static boolean crownHit(Battle.Actor boss,float px,float py){
         int x=round((px-boss.x+100)*20),y=round((py-boss.y+83)*20);
