@@ -78,7 +78,7 @@ final class ProfileBevel {
         Art.Clip shape=art.clips[art.clips[179].frames[sex][0].id];
         for(Art.Part p:shape.frames[0]){
             Pixmap image;
-            try{image=art.clips[p.id].decode();}catch(IOException e){throw new IllegalStateException(e);}
+            try{image=art.decode(art.clips[p.id]);}catch(IOException e){throw new IllegalStateException(e);}
             try{
                 Affine2 m=p.m;
                 for(int v=0;v<image.getHeight();v++)for(int u=0;u<image.getWidth();u++){
