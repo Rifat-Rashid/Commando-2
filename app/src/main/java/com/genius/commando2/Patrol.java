@@ -5,7 +5,7 @@ import static java.lang.Math.*;
 /** AVM1 enemysAction01 (5567) and enemysAction05 (5080 and captain 5177). */
 final class Patrol {
     private static final int STAND=0, RUN=1, WALK=2, FALL=3, IDLE=4, ALERT=5,
-            RETREAT=6, FLEE=7, STRIKE=8, FIRE=9;
+            RETREAT=6, FLEE=7, STRIKE=8, FIRE=9, BLOCKED=10;
     // These are one-based frame actions inside the mc child, not the parent frame.
     // Offsets are the sum of mc and point placements on the indicated firing frame.
     private static final String[] LABELS={"shoot1_1","shoot1_2","shoot2_1","shoot2_2",
@@ -21,7 +21,6 @@ final class Patrol {
     private final int type;
     private final float left,right;
     private int mode, moves, attacks, stance, animation;
-    private float vy;
 
     private Patrol(Battle b,Battle.Actor a){
         Levels.Spawn s=a.source;
@@ -100,21 +99,9 @@ final class Patrol {
     }
     private boolean move(Battle b,Battle.Actor a,float step){
         boolean floating=a.source!=null&&a.source.inAir;
-        float ground=floating?a.y:b.floor(a.x,a.y-8);
-        boolean onFloor=vy>=0&&ground<=a.y+10;
-        a.travel(onFloor?step:step*.5f,mode==FLEE);
-        if(floating)return true;
-        if(onFloor&&mode==WALK){
-            a.y+=Battle.footAdjustment(a.y,ground);
-            vy=0;
-            return true;
-        }
-        vy=mode==FALL?2:min(15,vy+.85f);
-        if(a.y+vy>=ground){
-            a.y=ground;vy=0;return true;
-        }
-        a.y+=vy;
-        return false;
+        boolean ground=GuardMotion.step(b,a,step,floating,mode==FALL,mode==FLEE);
+        if(a.blocked)enter(b,a,BLOCKED,soldier?"blocked":"stand");
+        return ground;
     }
     private void update(Battle b,Battle.Actor a){
         float sx=a.x-b.camX,dx=a.x-b.x,dy=a.y-b.y;
@@ -123,6 +110,9 @@ final class Patrol {
             if(abs(sx-295)<345)move(b,a,0);
         }
         switch(mode){
+            case BLOCKED:
+                if(b.random.nextInt(50)==0)stand(b,a);
+                break;
             case STAND:
                 turn(b,a);
                 if(distance>=590)run(b,a);
