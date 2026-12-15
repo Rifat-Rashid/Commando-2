@@ -8,7 +8,7 @@ final class Journey {
     final Battle b;
     final boolean tower;
     boolean climbing;
-    private boolean summit,exitShown;
+    private boolean summit;
     final ArrayList<int[]> steps=new ArrayList<>();
     final ArrayList<int[]> camera=new ArrayList<>();
     private static final int[] HOMES={450,455,465,470,475,477,482,488};
@@ -17,7 +17,6 @@ final class Journey {
     float rooster=435,roostY=295,target;
     int face=-1,roostTime,roostPose=1,standing,pig1,pig2;
     boolean boarded,bridgeDown,shaftClear,doorOpen,spikes;
-    int doorArrow;
     final ArrayList<Device> devices=new ArrayList<>();
     static final class Device {
         Battle.Actor actor;
@@ -214,10 +213,7 @@ final class Journey {
     boolean track(){
         if(tower){
             if(!shaftClear)b.camX=min(590,b.camX);
-            else{
-                b.camY=pan(b.camY,-1600);
-                if(!exitShown&&b.camX==b.map.maxX){exitShown=true;b.arrow=61;}
-            }
+            else b.camY=pan(b.camY,-1600);
             return true;
         }
         if(b.mission==3){
@@ -273,6 +269,8 @@ final class Journey {
             }
             b.arrow=0;
         }
+        if(b.mission==1&&b.section==1&&a.id==3359&&b.levels.tiles[1][15].actors.contains(a.source))
+            b.guide(1,480,270);
         if(tower&&a.armored())shaftClear=true;
         if(b.mission==3&&b.section==9&&a.id==1806){
             shaftClear=true;b.arrow=61;
@@ -378,8 +376,8 @@ final class Journey {
         return (t.frame==69||t.frame==75)&&p.x<t.x;
     }
     private void openDoor(){
-        doorOpen=true;b.arrow=61;
-        doorArrow=b.section==9?407:b.section==11?143:282;
+        doorOpen=true;
+        b.guide(2,b.section==9?407:b.section==11?143:282,108);
         if(b.section==13)return;
         Levels.Tile tile=b.levels.tiles[3][b.section==9?69:75];
         for(Levels.Spawn p:tile.actors){

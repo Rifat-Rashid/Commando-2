@@ -52,6 +52,8 @@ final class Battle {
     double vy;
     final com.badlogic.gdx.math.Matrix4 world=new com.badlogic.gdx.math.Matrix4();
     int warning,arrow,meterPixels,meterFlash;
+    int guideFrame,guideDirection,guideX,guideY;
+    private int[] endGuide;
     private Actor meter;
     private int meterGoal;
     static final int START_HP=99_999_999, START_LIVES=999_999;
@@ -211,6 +213,10 @@ final class Battle {
         // start or a checkpoint recovery clears the injury timers.
         if(!keepMeter||n==section)hit=electric=damageFlash=0;
         section=n;map=levels.maps[mission][n];
+        guideFrame=0;endGuide=null;
+        int last=map.tiles.get(map.tiles.size()-1).frame;
+        for(int[] cue:Cues.EXITS)if(cue[0]==mission&&cue[1]==last)endGuide=cue;
+        if(mission==3&&n==7)guide(2,435,200);
         actors.clear();shots.clear();effects.clear();rewards.clear();slotFlash=ammoFlash=recoilX=recoilY=0;
         for(Levels.Tile t:map.tiles)t.active=false;
         x=n==1?X[mission]:map.sx;y=n==1?Y[mission]:map.sy;
@@ -462,6 +468,7 @@ final class Battle {
         if(captor!=null){move=0;jump=down=false;}
         if(hit>PROTECTION){move=0;jump=down=false;}
         if(arrow>0)arrow--;
+        advanceGuide();
         // Input reads the previous standing probe. The new crouch clip's mask
         // takes effect after this horizontal move, even if the speed changed.
         float oldHeight=bodyHeight();
@@ -520,6 +527,7 @@ final class Battle {
         activate();
         if(fortress!=null){if(fortress.step()&&!wiping)passed=1;}
         else {journey.step();if(city!=null)city.step();if(!wiping)exit();}
+        checkGuide();
         if(passed==25)passed=0;
     }
     // start_shoot installs a frame handler. After release, stop_shoot keeps
@@ -1311,6 +1319,27 @@ final class Battle {
             }
         }
     }
+    // scene_end_arrow is a one-shot callback on the last background panel.
+    void checkGuide(){
+        if(endGuide==null)return;
+        Levels.Tile panel=levels.tiles[mission][endGuide[1]];
+        if(panel.active&&camX==panel.x){
+            guide(endGuide[2],endGuide[3],endGuide[4]);
+            endGuide=null;
+        }
+    }
+    void guide(int direction,int px,int py){
+        guideFrame=1;guideDirection=direction;guideX=px;guideY=py;
+    }
+    void advanceGuide(){
+        if(guideFrame>0&&++guideFrame>61)guideFrame=0;
+    }
+    private void drawGuide(){
+        // The fork displays both directions. Each icon follows the widescreen shift.
+        if(guideDirection==0)art.draw(1899,guideFrame,guideFrame-1,47+shift,200,-1,1,0);
+        int angle=abs(guideDirection)==2?guideDirection*45:0;
+        art.draw(1899,guideFrame,guideFrame-1,guideX+shift,guideY,guideDirection==-1?-1:1,1,angle);
+    }
     void advanceMeter(){
         if(meter==null)return;
         if(warning>0){
@@ -1439,11 +1468,8 @@ final class Battle {
         game.batch.setTransformMatrix(world.idt());
         if(warning>0)art.draw(1924,81-warning,80-warning,165,180);
         else if(meter!=null)art.bossHealth(meter.id==6763?5:mission,meterPixels,meterFlash>0);
-        if(arrow>0){
-            // A door marker points into the scene, including its widescreen offset.
-            if(journey!=null&&journey.doorOpen)art.draw(1899,62-arrow,61-arrow,journey.doorArrow+shift,108,1,1,90);
-            else art.draw(1899,62-arrow,61-arrow,map.dir==-1?47:544,200,map.dir==-1?-1:1,1,0);
-        }
+        if(arrow>0)art.draw(1899,62-arrow,61-arrow,map.dir==-1?47:544,200,map.dir==-1?-1:1,1,0);
+        if(guideFrame>0&&guideFrame<61)drawGuide();
         if(section>1&&time<=116&&warning==0&&!bossInView())art.draw(1902,time,time,5,374);
         art.health(lives,min(200,frontBar),min(200,backBar),damageFlash>0);
         game.digits(score,143,9,12,1977);

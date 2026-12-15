@@ -12,7 +12,7 @@ final class City {
     private final ArrayList<House> houses=new ArrayList<>();
     boolean rockReady;
     private Actor horse,barrel,sniper;
-    private boolean riding,finished,jeepsDone,exitOpen;
+    private boolean riding,finished,jeepsDone;
     private float speed;
     private double drift;
     private boolean boarded,following;
@@ -231,7 +231,7 @@ final class City {
             int f=a.source==null?13:1;
             for(Levels.Tile t:b.map.tiles)if(t.actors.contains(a.source))f=style(t.frame,a.source.x-t.x);
             a.frame=f+17;
-            if(f==11)exitOpen=true;
+            if(f==11)b.guide(2,530,270);
         }
         if(a.id==4273||a.id==4335){
             for(Actor npc:b.actors)if(civilian(npc.id)&&abs(npc.x-a.x)<210&&npc.stance.equals("stand")){
@@ -396,7 +396,6 @@ final class City {
             float x=i*590+113-b.camX;
             if(abs(x-295)<600)b.art.draw(4363,1,b.time,x,65-b.camY);
         }
-        if(exitOpen)b.art.draw(1899,1,b.time,530-b.camX,270-b.camY,1,1,90);
         if(barrel!=null&&!boarded&&barrel.time<60)
             b.art.draw(1899,1+barrel.time,barrel.time,barrel.x-1-b.camX,661-b.camY,1,1,90);
         if(barrelTime>0&&barrel==null)b.art.draw(3626,barrelTime,b.time,5660-b.camX,750-b.camY);
