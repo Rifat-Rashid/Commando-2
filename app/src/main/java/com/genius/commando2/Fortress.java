@@ -104,7 +104,7 @@ final class Fortress {
                 int radius=i==1?340:318;
                 if(age%55==0){
                     if(abs(b.x-dx)<=radius+13&&b.y>(i==1?105:125)&&b.hit==0){
-                        b.audio.play(110);b.enemyHit(3);
+                        if(b.enemyHit(3,Battle.Hit.CUT))b.audio.play(110);
                     }
                     if(dx+radius<b.camX)gas[i]=-1;
                 }
