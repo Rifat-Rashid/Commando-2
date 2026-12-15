@@ -112,14 +112,14 @@ final class Hazards {
             default:return false;
         }
         a.dead=1;a.time=0;a.frame=frame;a.hp=0;
-        b.score+=Actors.score(a.id);b.audio.play(sound);
+        b.audio.play(sound);
         if(a.id==1887||a.id==6128)b.effect(973,0,a.x,a.y,12);
-        if(!a.drop.isEmpty())b.effect(1169,a.drop.equals("food")?10:1,a.x,a.y-16,360);
+        b.rewards.drop(a);
         if(b.journey!=null)b.journey.killed(a);
         return true;
     }
     private static void mine(Battle b,Battle.Actor a){
-        a.dead=28;a.hp=0;
+        a.dead=28;a.hp=0;b.rewards.drop(a);
         b.effect(4249,9,a.x,a.y,36);
         b.effect(973,0,a.x,a.y,10);
         b.audio.play(56);

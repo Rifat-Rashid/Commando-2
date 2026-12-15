@@ -215,6 +215,18 @@ final class Art {
         stack[0].setToTrnRotScl(x,y,deg,sx,sy);
         render(id,frame,time,0,1,1,1,1,0,0,0,0,null);
     }
+    private int rewardItem,rewardValue,ammunition;
+    void reward(int frame,int time,float x,float y,int item,int value,boolean blue,float alpha){
+        rewardItem=item;rewardValue=value;
+        stack[0].setToTranslation(x,y);
+        render(1194,frame,time,0,blue?.6f:1,blue?.8f:1,1,alpha,0,0,blue?128f/255:0,0,null);
+    }
+    void ammo(int id,float x,int amount,boolean flash){
+        ammunition=amount;
+        stack[0].setToTranslation(x,28);
+        float scale=flash?0:1,add=flash?1:0;
+        render(id,amount>999?8:1,0,0,scale,scale,scale,1,add,add,add,0,null);
+    }
     private int lives,frontBar,backBar;
     void health(int count,int front,int back,boolean red){
         lives=Math.min(10,count);frontBar=front;backBar=back;
@@ -327,6 +339,20 @@ final class Art {
             if(p.id==587)f=Math.min(140,time+1);
             if(id==451||id==454)f=1;
             if(id==202||id==269||id==378||id==181||id==180||id==268||id==290||id==374||id==367)f=1;
+            if(id==1194&&p.id==1169){f=rewardItem;t=Math.max(0,time-6);}
+            if(id==1191&&p.id==1190){
+                int place=p.name.charAt(3)-'1';
+                int num=rewardValue;
+                for(int k=0;k<place;k++)num/=10;
+                if(num==0)continue;
+                f=1+num%10;
+            }
+            if(id==2002||id==2026){
+                if(p.id==1999||p.id==2023){
+                    int divisor=p.name.equals("amr1")?1:p.name.equals("amr10")?10:100;
+                    f=1+ammunition/divisor%10;
+                }
+            }
             if(id==1956){
                 if(p.id==1929)f=sex+1;
                 if(p.id==1950)f=lives;

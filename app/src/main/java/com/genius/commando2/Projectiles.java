@@ -58,6 +58,8 @@ final class Projectiles {
         return a.dead==0&&(a.enemy||a.block)&&a.width>0&&a.height>0;
     }
     private boolean contains(Battle.Actor a,float x,float y) {
+        if(a.id==4804)return x>=a.x-10&&x<=a.x+45&&y>=a.y-232&&y<=a.y+13;
+        if(a.id==1843)return abs(x-a.x)<=15&&abs(y-a.y)<=15;
         if(a.id==4252)return x>=a.x-14&&x<=a.x+16&&y>=a.y-16&&y<=a.y+14;
         if(a.emitter())return abs(a.x-x)<=a.width&&y<=a.y&&y>=a.originY();
         if(a.id==5257)return abs(a.x-x)<91&&abs(a.y-y)<55;
@@ -67,9 +69,7 @@ final class Projectiles {
         return b.levels.floor(b.mission,b.map,x,y)==y;
     }
     private void apply(Battle.Shot s,Battle.Actor a,int points) {
-        // Battle.damage supplies the generic actor award. Replace only that award.
-        b.damage(a,s.power);
-        b.score+=points-(a.id==4573||a.id==4249?0:Actors.score(a.id));
+        b.damage(a,s.power,points);
     }
 
     private void trace(Battle.Shot s) {
