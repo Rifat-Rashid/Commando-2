@@ -61,6 +61,17 @@ final class Projectiles {
     // registration point and mirror both edges when the actor turns.
     boolean intersects(Battle.Actor a,float left,float top,float right,float bottom) {
         if(a.width<=0||a.height<=0)return false;
+        if(a.id==3269){
+            // Clip 3097 is the cart's stepped silhouette. Flash uses its whole
+            // bounding box for area attacks and shape 3096 for point tests.
+            float x=left-a.x+152,y=top-a.y+208;
+            if(x>263||right<a.x-152||y>224||bottom<a.y-208)return false;
+            if(left!=right||top!=bottom)return true;
+            if(x<38)return y>=115.15f+x*13.65f/38;
+            if(x<83.8f)return y>=107.75f;
+            if(x<=226.05f)return true;
+            return y>=(x<=246.05f?132:157);
+        }
         if(a.id==6763){
             if(left==right&&top==bottom){
                 float edge=Fortress.crown(a,left);

@@ -385,6 +385,16 @@ final class Battle {
         audio.play(44);
         if(death==0){electric=hit;shakeTicks=8;}
     }
+    // enemy_killAction tests the two clips' transformed bounds. The boss
+    // attack markers all use the axis-aligned 21 by 58 rectangle, symbol 1851.
+    boolean strike(Art.Part p,float originX,float originY,int face,int power,boolean metal){
+        float dx=(x-originX)*face-p.m.m02,dy=y-originY-p.m.m12;
+        float w=round(420*p.m.m00)*.05f,h=round(1160*p.m.m11)*.05f;
+        if(dx< -12||dx>w+12||dy<0||dy>h+bodyHeight()||!enemyHit(power))return false;
+        audio.play(metal?55:99+flashes.nextInt(2));
+        effect(metal?1393:1205,0,x,y-30,metal?4:10).impact=true;
+        return true;
+    }
     boolean enemyHit(float base){
         return impact(base+3*game.difficulty);
     }
