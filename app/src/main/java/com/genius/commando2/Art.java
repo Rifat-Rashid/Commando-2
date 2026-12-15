@@ -126,6 +126,7 @@ final class Art {
     int beamFrame,launchFrame=1,cannonFrame=1;
     private RocketCrew crew;
     private Opponents jeep;
+    private Truck truck;
     private int actorTick;
     private Pixmap photo;
     void setPhoto(Pixmap pixels){
@@ -271,11 +272,12 @@ final class Art {
         float[] filter=boss!=null&&boss.red?FIGHTER_RED:a.strong?STRONG:null;
         gear=Defeat.gear(a);
         crew=a.crew;
+        truck=a instanceof Truck?(Truck)a:null;
         jeep=a.id==4581?a.opponent:null;
         actorTick=tick;
         if(a.submerged&&flash==0)blue(a.id,a.frame,a.time,alpha);
         else render(a.id,a.frame,a.time,0,scale,scale,scale,alpha,dr,dg,db,0,filter);
-        gear=4;crew=null;jeep=null;
+        gear=4;crew=null;jeep=null;truck=null;
         int age=tick-a.contactTick;
         if(age>=0&&age<11){
             stack[0].translate(0,-a.contactHeight*.5f);
@@ -503,6 +505,12 @@ final class Art {
             if(id==3794&&p.id==1899){
                 if(frame!=1||time>=60)continue;
                 f=1+time;
+            }
+            if(id==1806&&frame==1&&truck!=null){
+                if(p.id==1735&&!truck.cargo)continue;
+                if(p.id==1732)f=truck.bodyFrame();
+                // The wheel placements already reflect the horizontal axis.
+                if(p.id==1729&&!truck.block)child.rotate(60*(truck.time%6));
             }
             if(id==4581&&jeep!=null){
                 if(p.id==4580)child.rotate(jeep.wheel);

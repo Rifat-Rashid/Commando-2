@@ -48,12 +48,8 @@ final class Transport extends Battle.Actor {
         // The stationary trucks have a raised cab and a lower cargo bed.
         for(int i=0;i<b.actors.size();i++){
             Battle.Actor truck=b.actors.get(i);
-            if(truck.id!=1806||truck.dead!=0||!truck.block||y>truck.y+2)continue;
-            float dx=(x-truck.x)*truck.face;
-            if(dx>=-83&&dx<=76){
-                float roof=dx< -62?34:dx< -26?62+(dx+62)/36:36;
-                ground=min(ground,truck.y-roof);
-            }
+            if(truck instanceof Truck&&truck.dead==0&&truck.block&&y<=truck.y+2)
+                ground=min(ground,((Truck)truck).roof(x));
         }
         boolean landed=vy>=0&&ground<=y+10;
         if(b.levels.material(b.mission,b.map,x-2*face,y-15)==0)x-=(landed?2:1)*face;

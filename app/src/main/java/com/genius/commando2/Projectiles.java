@@ -92,6 +92,10 @@ final class Projectiles {
     // registration point and mirror both edges when the actor turns.
     boolean intersects(Battle.Actor a,float left,float top,float right,float bottom) {
         if(a.width<=0||a.height<=0)return false;
+        if(a instanceof Truck){
+            if(left==right&&top==bottom)return Landing.contains(1737,(left-a.x)*a.face+83,top-a.y+63);
+            return left<=a.x+76&&right>=a.x-83&&top<=a.y+2.15f&&bottom>=a.y-63;
+        }
         if(a.id==3372)return rotated(a,-4,-32.5f,left,top,right,bottom);
         if(a.id==3269){
             // Clip 3097 is the cart's stepped silhouette. Flash uses its whole
