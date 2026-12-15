@@ -15,7 +15,6 @@ final class Opponents {
     private double distance;
     private Battle.Actor[] reinforcements;
     private Battle.Effect reticle;
-    private Battle.Shot tracer;
     private int interval;
     private boolean fleeing;
 
@@ -656,15 +655,6 @@ final class Opponents {
 
     // Action 09
     private void heavy() {
-        if(tracer!=null){
-            if(!b.shots.contains(tracer))tracer=null;
-            else {
-                double delta=atan2(b.y-35-tracer.y,b.x-tracer.x)-atan2(tracer.vy,tracer.vx);
-                double rate=max(-5,min(5,toDegrees(atan2(sin(delta),cos(delta)))));
-                double heading=atan2(tracer.vy,tracer.vx)+toRadians(rate);
-                tracer.vx=(7+d)*(float)cos(heading);tracer.vy=(7+d)*(float)sin(heading);
-            }
-        }
         if(a.frame==10) {
             move(-3);
             if(screen<=460){b.audio.stop(93);show(1);}
@@ -683,10 +673,7 @@ final class Opponents {
             b.shot(6473,1,a.x-83,a.y-120,vx,-8,15,.4f,0,true);
         }
         if(n==82)show(a.hp>400*(d+1)?1:84);
-        if(n==118) {
-            fire(6465,-47,182,-103,7,45,40);
-            tracer=b.shots.get(b.shots.size()-1);
-        }
+        if(n==118)Incoming.homing(b,6465,a.x+47*a.face,a.y-182,-103,7,45);
         if(n==142)show(a.hp>200*(d+1)?1:b.random.nextBoolean()?18:b.random.nextBoolean()?52:84);
     }
 
@@ -697,7 +684,7 @@ final class Opponents {
         } else if(++burst>=50-d*10) {
             burst=0;a.time=0;
             b.audio.play(39);
-            b.shot(5773,1,a.x-38*a.face,a.y-15,-2*a.face,0,12,0,0,true);
+            Incoming.roller(b,a.x-37.5f*a.face,a.y-15,a.face);
         } else a.time=min(29,a.time);
     }
 }

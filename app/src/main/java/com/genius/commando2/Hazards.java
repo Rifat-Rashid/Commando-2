@@ -289,13 +289,7 @@ final class Hazards {
         if(tracking){
             // The script tests the previous point and turns at most two degrees.
             boolean hit=abs(a.x-b.x)<=12&&a.y<=b.y&&a.y>=b.y-b.bodyHeight();
-            if(a.time<150){
-                double goal=atan2(b.y-35-a.y,b.x-a.x)/.01745;
-                double diff=(goal-a.rotation+540)%360-180;
-                a.rotation+=copySign((float)min(2,max(0,ceil(abs(diff))-1)),(float)diff);
-                if(a.rotation>180)a.rotation-=360;
-                if(a.rotation< -180)a.rotation+=360;
-            }
+            if(a.time<150)Incoming.steer(b,a,2);
             a.x+=speed*cos(a.rotation*.01745);
             a.y+=speed*sin(a.rotation*.01745);
             if(!hit)return;

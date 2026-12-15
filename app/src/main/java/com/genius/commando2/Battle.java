@@ -54,7 +54,7 @@ final class Battle {
         Levels.Spawn source;
         boolean enemy,boss,block,noScore,strong;
         int flash,flashTick=-1,contactTick=-11;
-        boolean airborneShot(){return id==6121||id==6628||id==6669||id==6670;}
+        boolean airborneShot(){return this instanceof Incoming||id==6121||id==6628||id==6669||id==6670;}
         boolean aircraft(){return id==1887||id==6128;}
         boolean emitter(){return id==5747||id==5761;}
         float originX(){return id==6121?x+9.5f:emitter()?x-face*width:x;}
@@ -66,13 +66,11 @@ final class Battle {
         float remaining,speed;
         Actor target;
         int targetPart=-1;
-        boolean enemy,tracer;
+        boolean enemy;
         float rotation(){
             if(id==2735)return age*15;
             if(id==3791)return age*60;
-            if(enemy){
-                if(id==5774||id==3268||id==1856)return 0;
-            }
+            if(enemy&&id==1856)return 0;
             return vx==0&&vy==0?0:MathUtils.atan2Deg(vy,vx);
         }
     }
@@ -391,7 +389,6 @@ final class Battle {
         }
     }
     Shot shot(int id,int frame,float px,float py,float vx,float vy,float power,float g,float accel,boolean enemy){
-        if(id==3268)frame=1+flashes.nextInt(5);
         Shot b=new Shot();b.id=id;b.frame=frame;b.x=px;b.y=py;b.vx=vx;b.vy=vy;b.power=power;b.gravity=g;b.accel=accel;b.enemy=enemy;shots.add(b);return b;
     }
     Effect effect(int id,int frame,float px,float py,int life){
@@ -402,6 +399,7 @@ final class Battle {
     void damage(Actor a,float damage,int points,int weapon){
         if(a.dead!=0||a.id==1809||a.aircraft()&&a.hp<=0)return;
         if(a.crew!=null&&a.crew.left>0)return;
+        if(a instanceof Incoming){((Incoming)a).damage(this,damage);return;}
         if(!a.noScore)score+=points;
         if(journey!=null&&journey.damage(a,damage))return;
         a.flashTick=time;
@@ -475,21 +473,7 @@ final class Battle {
         }
     }
     private boolean touches(Shot s){
-        // Symbols without a named hit area and tracking shots use a point.
-        if(!s.tracer)switch(s.id){
-            case 3268:case 3983:return overlaps(s,0,0,15,15);
-            case 5566:return overlaps(s,.5f,-1,17.5f,10);
-            case 5719:return overlaps(s,.5f,-.5f,12.5f,12.5f);
-            case 5773:return overlaps(s,0,0,11,11);
-            case 5774:return overlaps(s,0,-11,11,11);
-        }
         return abs(x-s.x)<=12&&s.y<=y&&s.y>=y-bodyHeight();
-    }
-    private boolean overlaps(Shot s,float cx,float cy,float halfW,float halfH){
-        float angle=s.rotation(),c=MathUtils.cosDeg(angle),v=MathUtils.sinDeg(angle);
-        float dx=s.x+cx*c-cy*v-x,dy=s.y+cx*v+cy*c-y;
-        float w=abs(c)*halfW+abs(v)*halfH,h=abs(v)*halfW+abs(c)*halfH;
-        return abs(dx)<=12+w&&dy<=h&&dy>=-bodyHeight()-h;
     }
     private void shotImpact(Shot s){
         // The hit labels stop the parent while a nested clip runs to its removal action.
@@ -497,24 +481,19 @@ final class Battle {
         boolean angled=false;
         switch(s.id){
             case 2728:life=11;sound=33+flashes.nextInt(2);break;
-            case 2735:case 5774:frame=8;break;
+            case 2735:frame=8;break;
             case 3092:frame=6;break;
-            case 3268:life=10;sound=55;break;
             case 3358:case 6473:break;
             case 3791:case 6313:life=10;sound=102;angled=true;break;
-            case 3983:life=7;angled=true;break;
-            case 5566:if(s.tracer)sound=59;break;
-            case 5719:life=27;sound=56;break;
             case 6244:life=5;sound=102;break;
             case 6414:sound=59;break;
-            case 6465:life=27;sound=59;break;
             case 6673:frame=9;break;
             default:effect(973,0,s.x,s.y,10);return;
         }
         Effect e=effect(s.id,frame,s.x,s.y,life);
         e.impact=true;
         if(angled)e.angle=s.rotation();
-        if(s.tracer||abs(s.vx)+abs(s.vy)>2)audio.play(sound);
+        if(abs(s.vx)+abs(s.vy)>2)audio.play(sound);
     }
     void updateShots(){
         for(int i=shots.size()-1;i>=0;i--){
@@ -549,8 +528,7 @@ final class Battle {
             for(int s=0;s<steps&&!remove;s++){
                 b.x+=b.vx/steps;b.y+=b.vy/steps;
                 if(touches(b)){
-                    if(b.id==5773)impact(b.power);
-                    else enemyHit(b.power);
+                    enemyHit(b.power);
                     remove=true;
                 }
                 if(!remove&&levels.floor(mission,map,b.x,b.y)==b.y)remove=true;
@@ -579,6 +557,7 @@ final class Battle {
                 }
                 continue;
             }
+            if(a instanceof Incoming){((Incoming)a).step(this);continue;}
             if(a.id==3269||a.id==3984||a.id==5257){Bosses.tick(this,a);continue;}
             if(a.boss&&mission==4||a.id==5720||a.id==4838)continue;
             if(city!=null&&city.tick(a))continue;
@@ -664,6 +643,10 @@ final class Battle {
             if(a.rifle!=null&&a.rifle.hidden())continue;
             if(abs(a.x-camX-295)>580||abs(a.y-camY-200)>520)continue;
             if(journey!=null&&journey.drawActor(a))continue;
+            if(a.id==5774&&a instanceof Incoming&&((Incoming)a).rolling()){
+                art.draw(5773,1,a.time,a.x-camX,a.y-camY,1,1,a.rotation);
+                continue;
+            }
             art.boss=a.dead==0?a.bossState:null;
             art.beamFrame=fortress==null?0:fortress.beamFrame(a);
             if(a.id==6580)art.launchFrame=fortress.launchFrame;

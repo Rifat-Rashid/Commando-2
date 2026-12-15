@@ -68,16 +68,10 @@ final class Projectiles {
             }
             return left<=a.x+128&&right>=a.x-100&&top<=a.y+85&&bottom>=a.y-83;
         }
+        if(a instanceof Incoming)return ((Incoming)a).intersects(left,top,right,bottom);
         if(a.id==6628||a.id==6669||a.id==6670){
-            double angle=toRadians(a.rotation);
-            float c=(float)cos(angle),s=(float)sin(angle);
             float dx=a.id==6628?0:a.id==6669?-4.5f:-3,dy=a.id==6628?0:-.5f;
-            float w=a.width,h=a.height*.5f;
-            float x=a.x+c*dx-s*dy,y=a.y+s*dx+c*dy;
-            if(left==right&&top==bottom)
-                return abs((left-x)*c+(top-y)*s)<=w&&abs((top-y)*c-(left-x)*s)<=h;
-            float sx=w*abs(c)+h*abs(s),sy=h*abs(c)+w*abs(s);
-            return left<=x+sx&&right>=x-sx&&top<=y+sy&&bottom>=y-sy;
+            return rotated(a,dx,dy,left,top,right,bottom);
         }
         if(a.crew!=null&&a.crew.left>0)return a.crew.hits(b,a,left,top,right,bottom)!=0;
         Art.Part p=a.id==6121||a.id==5806?null:b.art.body(a);
@@ -97,6 +91,17 @@ final class Projectiles {
             case 6121:return left<=a.x+a.width&&right>=a.x-a.width&&top<=a.y&&bottom>=a.y-a.height;
         }
         return left<=a.x+a.width&&right>=a.x-a.width&&top<=a.y+3&&bottom>=a.y-a.height;
+    }
+    // Point attacks test the local shape. Area attacks use its transformed bounds.
+    static boolean rotated(Battle.Actor a,float dx,float dy,float left,float top,float right,float bottom){
+        double angle=toRadians(a.rotation);
+        float c=(float)cos(angle),s=(float)sin(angle);
+        float w=a.width,h=a.height*.5f;
+        float x=a.x+c*dx-s*dy,y=a.y+s*dx+c*dy;
+        if(left==right&&top==bottom)
+            return abs((left-x)*c+(top-y)*s)<=w&&abs((top-y)*c-(left-x)*s)<=h;
+        float sx=w*abs(c)+h*abs(s),sy=h*abs(c)+w*abs(s);
+        return left<=x+sx&&right>=x-sx&&top<=y+sy&&bottom>=y-sy;
     }
     private boolean solid(float x,float y) {
         return b.levels.floor(b.mission,b.map,x,y)==y;
