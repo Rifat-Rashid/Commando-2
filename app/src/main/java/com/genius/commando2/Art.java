@@ -343,11 +343,18 @@ final class Art {
         if(blue)blue(1194,frame,time,alpha);
         else render(1194,frame,time,0,1,1,1,alpha,0,0,0,0,null);
     }
-    void ammo(int id,float x,int amount,boolean flash){
+    void equipment(int item,int amount,int capacity,boolean changed,boolean refilled){
+        hudPart(2029,item,506,31,changed);
         ammunition=amount;
-        stack[0].setToTranslation(x,28);
+        hudPart(2002,amount>999?8:1,523,28,changed||refilled);
+        ammunition=capacity;
+        hudPart(2026,capacity>999?8:1,562,30,changed||refilled);
+        draw(2028,1,0,0,0);
+    }
+    private void hudPart(int id,int frame,int x,int y,boolean flash){
+        stack[0].setToTranslation(x,y);
         float scale=flash?0:1,add=flash?1:0;
-        render(id,amount>999?8:1,0,0,scale,scale,scale,1,add,add,add,0,null);
+        render(id,frame,0,0,scale,scale,scale,1,add,add,add,0,null);
     }
     private int bossName,bossPixels;
     void bossHealth(int name,int pixels,boolean flash){
