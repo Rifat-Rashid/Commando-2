@@ -77,6 +77,7 @@ final class Projectiles {
         }
         s.x+=side*dy*b.face;s.y-=side*dx*b.face;
         if(w>=37&&w<=45||w==52||w==54||w==58)smoke(s);
+        if(w==35||w==36)s.frame=1;
         if(w==53)s.frame=1+b.random.nextInt(4);
     }
 
@@ -167,7 +168,7 @@ final class Projectiles {
     int hit(Battle.Actor a,float l,float t,float r,float d,float power,int points,Defeat.Cause cause) {
         if(a.crew!=null&&a.crew.left>0){
             int mask=a.crew.hits(b,a,l,t,r,d);
-            if(l==r&&t==d)mask=Integer.highestOneBit(mask);
+            if(l==r&&t==d&&cause!=Defeat.Cause.ELECTRIC)mask=Integer.highestOneBit(mask);
             a.crew.damage(b,a,mask,power,points);
             return Integer.bitCount(mask);
         }
@@ -232,6 +233,11 @@ final class Projectiles {
             return n>=-s.bounce;
         }
         int w=s.weapon;
+        if(w==35||w==36||w==53){
+            if(++s.frame>=(w==53?6:23))return true;
+            // A hit removes the movement callback while the remaining frames play.
+            if(s.bounce!=0){s.age++;return false;}
+        }
         if(abs(s.x-b.camX+b.shift-295)>=295+b.art.side||abs(s.y-b.camY-175)>=275||++s.age>300)return true;
         if(w==38)trace(s);
         boolean thrown=w==3||w==4;
@@ -289,23 +295,36 @@ final class Projectiles {
 
     private boolean sweep(Battle.Shot s) {
         boolean electric=s.weapon==53;
-        s.frame++;
-        if(s.frame>=(electric?6:23))return true;
-        if(s.bounce!=0)return false;
-        int points=electric?24:6;
-        for(int i=0;i<points&&s.remaining>0;i++) {
-            float x=s.x+s.vx*i*(electric?30:10);
-            float y=s.y+s.vy*i*(electric?30:10);
-            if(abs(x-b.camX-295)>295||abs(y-b.camY-200)>200)break;
-            for(int j=b.actors.size()-1;j>=0;j--){
-                Battle.Actor a=b.actors.get(j);
-                if(active(a)&&hit(a,x,y,x,y,s.power,50,Defeat.cause(s.weapon))>0){
-                    s.remaining-=s.power;
-                    if(electric)b.audio.play(44);
-                    s.bounce=1;
-                    return false;
+        // Clip 1046 uses the rotated bounds of its 180 x 44 marker for both sizes.
+        float dx=s.vx/s.speed,dy=s.vy/s.speed;
+        float scale=s.scale(),cx=s.x+89*scale*dx,cy=s.y+89*scale*dy;
+        float rx=scale*(90*abs(dx)+22*abs(dy)),ry=scale*(90*abs(dy)+22*abs(dx));
+        boolean struck=false;
+        for(int j=b.actors.size()-1;j>=0;j--){
+            Battle.Actor a=b.actors.get(j);
+            if(!active(a))continue;
+            int count=0;
+            if(!electric){
+                count=hit(a,cx-rx,cy-ry,cx+rx,cy+ry,s.power,50,Defeat.Cause.FLY);
+            }else{
+                // The scan is per enemy. After contact later enemies only test the origin.
+                for(int i=0;i<24;i++){
+                    float x=s.x+dx*30*i,y=s.y+dy*30*i;
+                    if(x<=b.camX||x>=b.camX+590||y<=b.camY||y>=b.camY+400){
+                        s.remaining=0;
+                        break;
+                    }
+                    count=hit(a,x,y,x,y,s.power,50,Defeat.Cause.ELECTRIC);
+                    if(struck||count>0)break;
                 }
             }
+            struck|=count>0;
+            s.remaining-=count*s.power;
+            if(s.remaining<=0)break;
+        }
+        if(struck){
+            if(electric)b.audio.play(44);
+            s.bounce=1;
         }
         return false;
     }
