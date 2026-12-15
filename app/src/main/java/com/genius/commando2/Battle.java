@@ -176,10 +176,16 @@ final class Battle {
         if(mission==4)fortress=new Fortress(this);else journey=new Journey(this);
         if(mission==2)city=new City(this);
     }
+    private boolean cliff(){return mission==4&&section==1;}
     void activate(){
         for(int i=0;i<map.tiles.size();i++){
             Levels.Tile t=map.tiles.get(i);
-            if(t.active||t.x<camX-750||t.x>camX+750||t.y>camY+520||t.y+t.height<camY-120)continue;
+            if(t.active)continue;
+            if(cliff()){
+                // Only the cell at the viewport origin and its three neighbors spawn actors.
+                int left=(int)camX/590*590,top=map.minY+(int)(camY-map.minY)/400*400;
+                if(t.x<left||t.x>left+590||t.y<top||t.y>top+400)continue;
+            }else if(t.x<camX-750||t.x>camX+750||t.y>camY+520||t.y+t.height<camY-120)continue;
             // The bridge team appears together when the camera reaches the span.
             if(mission==4&&t.frame==31&&camX<t.x)continue;
             // The previous panel must be within 50 px of the left edge.
@@ -362,6 +368,7 @@ final class Battle {
         float nx=x+vx;
         if(!grounded&&move==0&&vx!=0)nx=(int)((round(x*20)/20.0+round(vx*100)/100.0)*20)/20f;
         nx=MathUtils.clamp(nx,map.minX+6,map.maxX+584);
+        if(cliff()&&(vx<0&&(x+vx<=130||x+vx<=camX+10)||vx>0&&x+vx>=camX+580))nx=x;
         if(elephant!=null)nx=elephant.limit(x,nx);
         if(gate!=null&&gate.time==0&&nx>=550)nx=x;
         if(fortress!=null)nx=fortress.platformLimit(nx);
@@ -379,6 +386,8 @@ final class Battle {
         boolean standing=grounded&&!water&&!fallen;
         if(standing)verticalMotion();
         x=nx;
+        // The cliff camera runs before the jumper moves or resets speed on landing.
+        if(cliff())camera();
         if(water&&mission==3&&x>levels.tiles[3][43].x+300)water=false;
         boolean steppedOff=standing&&!grounded&&vy>0;
         if(!fallen&&(!standing||steppedOff))verticalMotion();
@@ -419,7 +428,8 @@ final class Battle {
         updateEffects();
         if(death>0)return;
         wildlife.step(this,fire&&w>=15&&cycle!=0);
-        camera();activate();
+        if(!cliff())camera();
+        activate();
         if(fortress!=null){if(fortress.step())passed=1;}
         else {journey.step();if(city!=null)city.step();exit();}
     }
@@ -613,7 +623,18 @@ final class Battle {
             default:return 0;
         }
     }
+    private static float follow(float origin,float offset,double speed){
+        int twips=round(offset*20);
+        if(twips==0||twips*speed<0)return origin;
+        int correction=(abs(twips)+100)/200;
+        return (int)(round(origin*20)+20*(speed+(twips>0?correction:-correction)))/20f;
+    }
     void camera(){
+        if(cliff()){
+            camX=Levels.clampX(map,follow(camX,x-camX-295,round(vx*100)/100.0));
+            if(grounded)camY=MathUtils.clamp(follow(camY-map.minY,y-camY-200,vy)+map.minY,map.minY,0);
+            return;
+        }
         float focus=elephant!=null&&elephant.mounted?elephant.x:city!=null?city.focus():x;
         float target=Levels.clampX(map,focus-295);
         if(mission==3&&section==7&&!journey.boarded){target=0;x=MathUtils.clamp(x,35,575);}
