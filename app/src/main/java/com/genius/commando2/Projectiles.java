@@ -138,7 +138,7 @@ final class Projectiles {
             return min(x,x2)<=right&&max(x,x2)>=left&&min(y,y2)<=bottom&&max(y,y2)>=top;
         }
         switch(a.id){
-            case 2741:case 5567:case 5080:case 5177:case 3984:
+            case 2741:case 5567:case 5080:case 5177:case 3984:case 5620:
                 // Several entrances and evasive poses have no live body.
                 return false;
             case 1843:return left<=a.x+15&&right>=a.x-15&&top<=a.y+15&&bottom>=a.y-15;
