@@ -78,15 +78,9 @@ final class Inventory {
             a.item(w,left+30,top+22,locked,age<2);
             if(g.weapons.level[w]==level)a.draw(372,0,age,left+5,top+5);
             String name=locked?"LOCKED":g.weapons.name[w];
-            // Leave room for the wider icons in the later tabs.
-            float label=w==59?124:w>=24?104:62;
-            g.text(name,left+label,top+6,name.length()>22?.77f:.86f,locked?LOCKED:NAME);
-            if(locked)g.text("??? / ???",left+153,top+25,.8f,LOCKED);
-            else{
-                a.draw(2001,1,0,left+150,top+26);
-                g.text("/",left+179,top+25,.85f,AMMO);
-                a.draw(2001,1,0,left+183,top+26);
-            }
+            g.letters.inventory.shadowed(g.batch,name,left+214,top+16,12,154,1,locked?LOCKED:NAME);
+            g.letters.inventory.shadowed(g.batch,locked?"??? / ???":"\u221e / \u221e",
+                left+214,top+36,12,65,1,locked?LOCKED:AMMO);
         }
         for(Art.Part p:a.clips[378].frames[0])if(p.id==367){
             int w=g.loadout[p.name.charAt(5)-'0'];
