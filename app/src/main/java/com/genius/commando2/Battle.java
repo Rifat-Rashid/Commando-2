@@ -438,7 +438,8 @@ final class Battle {
         if(fire&&cycle==0&&ammo[weapon]>0){
             cycle=1;ammo[weapon]--;audio.weapon(w);
         }
-        if(fire){pointerX=aimX;pointerY=aimY;}
+        boolean hover=game.hoverAim&&!wiping&&hit<=PROTECTION;
+        if(fire||hover){pointerX=aimX;pointerY=aimY;}
         if(fire||cycle!=0){
             float dx=pointerX+camX-x;
             face=dx>=0?1:-1;
@@ -453,7 +454,15 @@ final class Battle {
             angle=MathUtils.atan2Deg(dy+recoilY,(dx+recoilX)*face);
         }else{
             recoilX=recoilY=0;
-            if(move!=0){face=move;angle=0;}
+            if(hover){
+                // The cursor turns the torso independently of the legs.
+                // The movie uses 0.01745 and wraps the mirrored clip rotation.
+                float dx=pointerX+camX-x,dy=pointerY+camY-y+30;
+                face=dx>0?1:-1;
+                double arm=face*(90+Math.atan2(dy,dx)/.01745);
+                if(arm< -180)arm+=360;
+                angle=(float)(arm-90);
+            }else if(move!=0){face=move;angle=0;}
         }
         if(cycle==(game.sex==0?weapons.start[w]:weapons.altStart[w]))attack(w);
         rewards.step();

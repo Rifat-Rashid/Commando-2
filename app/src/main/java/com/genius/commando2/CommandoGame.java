@@ -38,7 +38,7 @@ public final class CommandoGame extends ApplicationAdapter {
         prefs.flush();
     }
     float mx,my,tx,ty;
-    boolean jump;
+    boolean jump,hoverAim;
     final RunKeys runKeys=new RunKeys();
 
     // Keep key transitions until the simulation consumes them. Some keyboards
@@ -117,7 +117,7 @@ public final class CommandoGame extends ApplicationAdapter {
         java.util.Arrays.fill(held,false);
         java.util.Arrays.fill(tapped,false);
         jumping=previous=next=false;
-        runKeys.clear();movement=shoot=-1;jump=false;
+        runKeys.clear();movement=shoot=-1;jump=hoverAim=false;
     }
     Battle battle;
     Weapons weapons;
@@ -193,6 +193,10 @@ public final class CommandoGame extends ApplicationAdapter {
                 return true;
             }
             public boolean mouseMoved(int x,int y){
+                if(screen==0&&!paused&&shoot==-1){
+                    hoverAim=true;tx=(x-left)/scale;ty=(y-top)/scale;
+                    return true;
+                }
                 if(screen!=1)return false;
                 art.hover=titleButton((x-left)/scale,(y-top)/scale);
                 return true;
@@ -200,6 +204,7 @@ public final class CommandoGame extends ApplicationAdapter {
             public boolean touchDown(int x,int y,int id,int btn){
                 float u=(x-left)/scale,v=(y-top)/scale;
                 if(screen!=0){tap(u,v);return true;}
+                hoverAim=false;
                 if(paused){
                     if(v>235&&v<290){audio.resume();paused=false;go(40);audio.music(9);}
                     else back();
