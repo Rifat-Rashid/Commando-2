@@ -403,7 +403,11 @@ final class Battle {
 
         }
         if(fortress!=null)fortress.draw();
-        if(intro>0){art.draw(INTRO[mission],art.clips[INTRO[mission]].frames.length-intro+1,time,0,0);game.batch.setTransformMatrix(world.idt());return;}
+        if(intro>0){
+            art.worldOffset=shift;
+            art.draw(INTRO[mission],art.clips[INTRO[mission]].frames.length-intro+1,time,0,0);
+            art.worldOffset=0;
+            game.batch.setTransformMatrix(world.idt());return;}
         float px=x-camX,py=y-camY;
         int w=game.loadout[weapon];
         if(death>0)art.draw(game.sex==0?1428:1726,14,death,px,py,face,1,0);

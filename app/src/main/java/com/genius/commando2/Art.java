@@ -65,7 +65,8 @@ final class Art {
     final Affine2[] stack=new Affine2[40];
     final SpriteBatch batch;
     int clock,bytes,weapon=15,fire,sex,slot=1,mission=1,difficulty;
-    float aim,side;
+    float aim,side,worldOffset;
+    boolean checkHints;
     int quality=2,endClock=-1;
     void quality(int value){
         quality=value;
@@ -158,9 +159,9 @@ final class Art {
             if(id==850||id==1652)f=1+fire;
             if(id==2037&&p.id!=126&&p.id!=588)f=1;
             if(id==2037&&p.id==136)f=2;
-            if(id==619)f=1;
+            if(id==619){if(p.id==618&&!checkHints)continue;f=1;}
             if(p.id==415)f=sex+1;
-            if(p.id==3486)f=Math.min(80,time+1);
+            if(p.id==3486){child.m02-=worldOffset;f=Math.min(80,time+1);}
             if(p.id==3485)f=mission+20;
             if(p.id==521||p.id==558){
                 if(id==3498)f=Math.max(1,frame-56);
