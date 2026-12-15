@@ -164,7 +164,7 @@ public final class CommandoGame extends ApplicationAdapter {
     }
     void go(int state){
         if(screen==74&&state!=74)art.setPhoto(null);
-        if(screen==0){audio.stop(109);audio.stop(77);}
+        if(screen==0){audio.stop(109);audio.stop(77);audio.stop(93);}
         clock=0;binding=advance=-1;art.endClock=-1;screen=state;dialog=0;clearControls();
         if(state==11){java.util.Arrays.fill(slotFrame,1);chooseProfile();}
         if(state==40)equipment.open(0);

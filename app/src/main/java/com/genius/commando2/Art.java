@@ -254,6 +254,13 @@ final class Art {
         float scale=locked?.25f:flash?0:1,add=!locked&&flash?1:0;
         render(367,w,0,0,scale,scale,scale,locked?.5f:1,add,add,add,0,null);
     }
+    void lob(Battle.Lob shot,float camX,float camY){
+        for(int i=shot.copies()-1;i>=0;i--){
+            stack[0].setToTranslation(shot.trail[i*2]-camX,shot.trail[i*2+1]-camY);
+            render(6473,1,i,0,1,1,1,shot.opacity(i),0,0,0,0,null);
+        }
+        if(shot.fade==0)draw(6473,1,shot.age,shot.x-camX,shot.y-camY);
+    }
     void dropped(Battle.Effect e,float x,float y){
         stack[0].setToTrnRotScl(x,y+e.age,e.age*20,e.face,1);
         float alpha=e.age>=6&&e.age<10?.2f:1;
@@ -296,6 +303,13 @@ final class Art {
         stack[0].setToTranslation(x,28);
         float scale=flash?0:1,add=flash?1:0;
         render(id,amount>999?8:1,0,0,scale,scale,scale,1,add,add,add,0,null);
+    }
+    private int bossName,bossPixels;
+    void bossHealth(int name,int pixels,boolean flash){
+        bossName=name;bossPixels=pixels;
+        stack[0].setToTranslation(5,374);
+        float scale=flash?0:1,add=flash?1:0;
+        render(1920,1,0,0,scale,scale,scale,1,add,add,add,0,null);
     }
     private int lives,frontBar,backBar;
     void health(int count,int front,int back,boolean red){
@@ -424,6 +438,10 @@ final class Art {
                     int divisor=p.name.equals("amr1")?1:p.name.equals("amr10")?10:100;
                     f=1+ammunition/divisor%10;
                 }
+            }
+            if(id==1920){
+                if(p.id==1919)f=bossName;
+                if(p.id==1908)child.m02+=bossPixels-200;
             }
             if(id==1956){
                 if(p.id==1929)f=sex+1;
