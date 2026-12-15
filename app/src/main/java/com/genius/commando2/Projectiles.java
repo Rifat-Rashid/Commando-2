@@ -61,6 +61,13 @@ final class Projectiles {
     // registration point and mirror both edges when the actor turns.
     boolean intersects(Battle.Actor a,float left,float top,float right,float bottom) {
         if(a.width<=0||a.height<=0)return false;
+        if(a.id==6763){
+            if(left==right&&top==bottom){
+                float edge=Fortress.crown(a,left);
+                return top>=edge&&top<=edge+85.6f;
+            }
+            return left<=a.x+128&&right>=a.x-100&&top<=a.y+85&&bottom>=a.y-83;
+        }
         if(a.id==6628||a.id==6669||a.id==6670){
             double angle=toRadians(a.rotation);
             float c=(float)cos(angle),s=(float)sin(angle);

@@ -180,6 +180,7 @@ final class Battle {
             if(move==0&&!jump&&!fire){intro--;return;}
             intro=0;
         }
+        if(passed>0&&mission==4&&section==24){shots.clear();effects.clear();game.finish(true);return;}
         if(passed>0){if(++passed>=40){if(section==LAST[mission])game.finish(true);else enter(fortress!=null?fortress.next:section+1);}return;}
         if(death>0){
             death++;
@@ -215,6 +216,7 @@ final class Battle {
             vx=move*(duck?1.5f:6)*(water?.5f:1);
         }else vx=grounded?0:round(vx*95)/100f;
         float nx=MathUtils.clamp(x+vx,map.minX+6,map.maxX+584);
+        if(fortress!=null)nx=fortress.platformLimit(nx);
         float f=floor(nx,y-(grounded?10:0));
         if(grounded&&f==y-10&&floor(nx,y-30)<y-10)nx=x;
         x=nx;
@@ -401,6 +403,10 @@ final class Battle {
         if(a.hp>0){audio.play(34);return;}
         a.dead=1;a.time=0;
         a.frame=art.label(a.id,a.id==2741||a.id==5567?"die1":a.id==1806||a.id==3269?"explode":"die");
+        if(a.id==6763){
+            passed=1;cycle=0;legs=1;duck=false;
+            return;
+        }
         audio.play(a.block?88:a.boss?56:60+random.nextInt(4));
         rewards.drop(a);
         unlock(a);
@@ -467,13 +473,18 @@ final class Battle {
     void updateShots(){
         for(int i=shots.size()-1;i>=0;i--){
             Shot b=shots.get(i);
-            if(!b.enemy){if(projectiles.update(b))shots.remove(i);continue;}
-            if(b.id==6673){
+            if(!b.enemy){
+                boolean remove=projectiles.update(b);
+                if(passed>0)return;
+                if(remove)shots.remove(i);
+                continue;
+            }
+            if(b.id==6673||b.id==3358&&mission==4&&section==24){
                 if(abs(b.x-camX-295)>=295||abs(b.y-camY-150)>=250){shots.remove(i);continue;}
                 b.x+=b.vx;b.y+=b.vy;b.age++;
                 if(touches(b)){
                     enemyHit(b.power);
-                    effect(6673,9,b.x,b.y,31);
+                    effect(b.id,b.id==6673?9:7,b.x,b.y,31);
                     audio.play(90);
                     shots.remove(i);
                 }
@@ -570,6 +581,8 @@ final class Battle {
         float side=game.left/game.scale;
         // Widen the view without moving the logical 590 px camera or changing enemy triggers.
         shift=map.maxX-map.minX>=2*side?MathUtils.clamp(0,side+camX-map.maxX,camX-map.minX-side):0;
+        // Center the ascent so the outer mounts stay clear of the right-hand controls.
+        if(mission==4&&section==24)shift*=MathUtils.clamp(1+camY/400,0,1);
         game.batch.setTransformMatrix(world.setToTranslation(shift+shakeX,shakeY,0));
         // Fill uncovered edges of single-panel rooms and vertical turns with their own scenery.
         for(int i=0;i<map.tiles.size();i++){
@@ -607,6 +620,7 @@ final class Battle {
             art.boss=a.dead==0?a.bossState:null;
             art.beamFrame=fortress==null?0:fortress.beamFrame(a);
             if(a.id==6580)art.launchFrame=fortress.launchFrame;
+            if(a.id==6763)art.cannonFrame=fortress.cannon;
             float alpha=a.id==4249?.5f:a.id==3298&&a.dead>31&&a.dead%2==1?.4f:1;
             float tilt=a.id==6121?180:a.aircraft()&&a.hp==0&&a.dead==0?2*a.face*a.time:a.rotation;
             art.actor(a,time,a.originX()-camX,a.originY()-camY,tilt,alpha);
@@ -664,6 +678,6 @@ final class Battle {
         game.digits(score,143,9,12,1977);
         art.draw(2029,w,0,506,31);art.ammo(2002,523,ammo[weapon],ammoFlash>0);art.ammo(2026,562,CAPACITY,ammoFlash>0);
         art.draw(2028,1,0,0,0);
-        if(passed>0)art.draw(388,min(25,passed),passed,0,0);
+        if(passed>0&&!(mission==4&&section==24))art.draw(388,min(25,passed),passed,0,0);
     }
 }

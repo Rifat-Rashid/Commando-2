@@ -11,7 +11,10 @@ final class Fortress {
     private final boolean[] initialized = new boolean[147];
     private Battle.Actor vehicle, robot, boss;
     private int bridge=1, door=1, launch=1, lift, beam;
-    private boolean arrived, riding, landing, aboard;
+    private boolean arrived, riding, landing, aboard, released;
+    private int collapse;
+    private float dropSpeed;
+    int cannon=1;
     private float speed, liftX=761, liftY=322, rocketSpeed, scroll;
     private final int[] vines={1,1,1,1,1,1};
     private final int[] gas={-1,-1,-1};
@@ -68,6 +71,10 @@ final class Fortress {
         return false;
     }
 
+    float platformLimit(float x){
+        if(section==24&&riding&&!released)return MathUtils.clamp(x,liftX-45,liftX+45);
+        return x;
+    }
     private void limit(float left,float right){b.x=MathUtils.clamp(b.x,left,right);}
     private void hold(float x){b.camX=min(b.camX,x);b.x=min(b.x,x+575);}
     private boolean exit(int frame,int x,int y,int w,int h,int target){
@@ -199,7 +206,7 @@ final class Fortress {
             if(x>=590&&x<800)top=b.levels.ground.floor(4,b.map.tiles.get(0).frame,x,y);
             break;
         case 24:
-            if(lift>=19&&!aboard&&abs(x-liftX)<=50)top=liftY+25;
+            if(lift>=19&&collapse<118&&!aboard&&abs(x-liftX)<=50)top=liftY+25;
             if(boss!=null&&boss.id==6763){
                 float h=crown(x);
                 if(h>=y)top=min(top,h);
@@ -278,9 +285,10 @@ final class Fortress {
     // Shape 6676 under the last boss, sampled every ten pixels.
     private static final float[] CROWN={67.9f,56.2f,45,34.5f,25.7f,18.1f,11.7f,6.7f,
         3.2f,1,.1f,.3f,1.6f,4.2f,8.3f,13.8f,20.4f,27.9f,36,45,54.3f,64.1f,74.2f,84};
-    private float crown(float x){
+    private float crown(float x){return crown(boss,x);}
+    static float crown(Battle.Actor boss,float x){
         float u=(x-boss.x+100)/10;
-        if(u<0||u>=22.8f)return 9999;
+        if(u<0||u>22.8f)return 9999;
         int i=(int)u;
         return boss.y-83+MathUtils.lerp(CROWN[i],CROWN[i+1],u-i);
     }
@@ -313,7 +321,7 @@ final class Fortress {
         scroll+=speed;
         for(int i=0;i<b.shots.size();i++){
             Battle.Shot s=b.shots.get(i);
-            if(!s.enemy||s.id==6673)s.y+=speed;
+            if(!s.enemy||s.id==6673||s.id==3358)s.y+=speed;
         }
         for(int i=0;i<b.actors.size();i++){
             Battle.Actor a=b.actors.get(i);
@@ -328,15 +336,26 @@ final class Fortress {
         }
         b.camY=scroll;
         b.camX=590;
+        if(collapse>0&&collapse<175){
+            switch(++collapse){
+                case 30:landing=true;b.audio.play(48);break;
+                case 65:case 103:b.audio.play(48);break;
+                case 118:case 131:case 141:b.audio.play(56);break;
+                case 175:lift=0;break;
+            }
+        }
         if(!landing){
             float dx=b.vx;
             if(liftX+dx>650&&liftX+dx<885)liftX+=dx/2;
             limit(liftX-45,liftX+45);
-        }else if(!aboard){
-            float dx=(950-liftX)/20,dy=(scroll+150-liftY)/20;
+        }else if(!released){
+            float dx=(950-liftX)/20,dy=(scroll-speed+150-liftY)/20;
             liftX+=dx;liftY+=dy;b.x+=dx;b.y+=dy;
             if(abs(dx)>=5)limit(liftX-45,liftX+45);
-            lift=min(26,lift+1);
+            else released=true;
+        }else if(aboard){
+            liftY+=dropSpeed;
+            dropSpeed+=.5f;
         }
         liftY+=speed;
         b.y+=speed;
@@ -354,15 +373,15 @@ final class Fortress {
             }
             if(a.dead!=0){a.y+=speed;return;}
             if(a.stun>0)a.stun--;
-            if(!arrived&&a.y-scroll>(a.id==6763?185:290)){
+            boolean approach=!arrived;
+            if(approach&&a.y-scroll>(a.id==6763?185:290)){
                 a.enemy=true;arrived=true;a.flash=Battle.YELLOW;a.flashTick=b.time;
-                if(a.id==6763){beam=1;b.audio.play(79);}
+                if(a.id==6763){beam=1;b.shakeTicks=8;b.audio.play(79);}
             }
-            if(arrived)rocketSpeed=max(-10,rocketSpeed-.5f);
+            if(!approach)rocketSpeed=max(-10,rocketSpeed-.5f);
             a.y+=rocketSpeed;
             if(arrived)attacks(a);
-            if(landing&&b.grounded&&abs(b.y-crown(b.x))<1)aboard=true;
-            if(aboard)liftY+=.5f*a.time;
+            if(released&&b.grounded&&abs(b.y-crown(b.x))<1)aboard=true;
             return;
         }
     }
@@ -383,7 +402,7 @@ final class Fortress {
         int[] bounds=BEAM[n<=6?n-1:n<22?6+(n-7)%3:n<=23?9:n-14];
         float x=b.x-a.x+(a.id==6629?134:53),y=b.y-a.y+(a.id==6629?147:-57);
         if(x+13>=bounds[0]&&x-13<=bounds[1]&&y>=bounds[2]&&y-b.bodyHeight()<=bounds[3])
-            b.enemyHit(a.id==6629?15:12);
+            if(b.enemyHit(a.id==6629?15:12)){b.audio.play(55);b.shakeTicks=8;}
     }
 
     // enemysAction45 through 48. All stage-relative shots inherit the ascent speed.
@@ -392,7 +411,7 @@ final class Fortress {
         if(beam>0){
             beam++;
             laser(a);
-            if(beam==15&&a.id==6763){landing=true;lift=b.art.label(6776,"die");}
+            if(beam==15&&a.id==6763){collapse=1;lift=b.art.label(6776,"die");b.audio.play(56);}
             if(beam>=53)beam=0;
         }
         switch(a.id){
@@ -406,16 +425,30 @@ final class Fortress {
             a.crew.core(b,a);
             break;
         case 6763:
-            if(roll(40-d*10)){
-                int start=b.random.nextInt(360);
-                for(int i=0;i<12;i++){
-                    int angle=start+30*i;
-                    b.shot(3358,1,a.x-50,a.y+60,6*MathUtils.cosDeg(angle),speed+6*MathUtils.sinDeg(angle),12,0,0,true);
-                }
-                b.audio.play(92);
-            }
+            if(cannon>1||roll(40-d*10))advanceCannon(a);
             break;
         }
+    }
+
+    void advanceCannon(Battle.Actor a){
+        if(++cannon>65)cannon=1;
+        if(cannon!=39)return;
+        b.shakeTicks=8;
+        int start=b.random.nextInt(360),v=6+b.game.difficulty;
+        for(int i=1;i<=12;i++){
+            int angle=start+30*i;
+            b.shot(3358,1,a.x-50,a.y+60,v*MathUtils.cosDeg(angle),v*MathUtils.sinDeg(angle),12,0,0,true);
+        }
+        b.audio.play(92);
+    }
+
+    void victory(int tick){
+        if(boss==null||boss.id!=6763||boss.dead==0)return;
+        b.time++;boss.time=tick;
+        if(tick==1||tick==17||tick==33)b.audio.play(56);
+        if(tick==39)b.audio.play(72);
+        b.shakeX=tick<122?(tick%2==0?-1:1):0;
+        b.shakeY=tick<122?(tick%4<2?-1:1):0;
     }
 
     void advanceLauncher(Battle.Actor a){
@@ -459,7 +492,8 @@ final class Fortress {
             break;
         case 24:
             if(!riding)show(6069,launch,887,.5f);
-            if(lift>0)show(6776,lift,liftX,liftY);
+            if(collapse>0&&lift>0)b.art.draw(6776,lift,collapse-1,liftX-b.camX,liftY-b.camY);
+            else if(lift>0)show(6776,lift,liftX,liftY);
             if(lift>0&&!riding)b.art.draw(1899,0,b.time,170,300,1,1,90);
             if(landing&&!aboard)b.art.draw(1899,0,b.time,450,65,1,1,90);
             break;

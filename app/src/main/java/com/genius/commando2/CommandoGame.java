@@ -286,6 +286,7 @@ public final class CommandoGame extends ApplicationAdapter {
                     }
                 }break;
             case 62:
+                if(mission==4){if(advance<0)advance=0;break;}
                 if(clock<133){clock=133;break;}
                 if(advance<0)advance=0;
                 break;
@@ -332,9 +333,20 @@ public final class CommandoGame extends ApplicationAdapter {
         art.draw(235,1,0,-side,0,(590+side*2)/590,1,0);
     }
     void menu(){
-        backdrop();
-        rect(-left/scale,0,590+2*left/scale,400,.06f,.035f,.02f,.73f);
-        if(screen!=1){batch.flush();Gdx.gl.glEnable(GL20.GL_SCISSOR_TEST);
+        if(screen==62&&mission==4)battle.draw();
+        else{
+            backdrop();
+            rect(-left/scale,0,590+2*left/scale,400,.06f,.035f,.02f,.73f);
+        }
+        if(screen==87&&art.side>0){
+            // Only reflect the outer scenery or fabric, keeping the lettering inside the stage.
+            boolean escape=art.endClock<15;
+            int sky=escape?477:469;
+            float edge=escape?1:Math.max(1,art.side/67);
+            art.draw(sky,1,clock,0,0,-edge,1,0);
+            art.draw(sky,1,clock,590*(1+edge),0,-edge,1,0);
+        }
+        if(screen!=1&&!(screen==62&&mission==4)){batch.flush();Gdx.gl.glEnable(GL20.GL_SCISSOR_TEST);
         Gdx.gl.glScissor(Math.round(left),Math.round(top),Math.round(590*scale),Math.round(400*scale));}
         art.portrait=sex;art.menuMusic=music;art.menuSound=sound;
         art.emptyProfiles=true;
@@ -364,7 +376,7 @@ public final class CommandoGame extends ApplicationAdapter {
         else if(screen==62){
             int frame=advance<0?Math.min(133,clock+1):Math.min(195,142+advance);
             art.draw(425,frame,clock,0,0);
-            if(frame>=120&&advance<0){
+            if(frame>=120&&advance<0&&mission!=4){
                 float dx=40-Math.max(0,138-clock)*23.88f;
                 art.draw(271,1,0,dx,9);
                 int row=0;
@@ -451,6 +463,23 @@ public final class CommandoGame extends ApplicationAdapter {
             center("PAUSED",295,132,2);center("RESUME",295,200,1.25f);center("SELECT MISSION",295,250,1.15f);
         }
     }
+    void ending(){
+        if(art.endClock>=0)art.endClock++;
+        else if(clock>=139)art.endClock=0;
+    }
+    void missionEnd(){
+        if(mission==4){
+            battle.fortress.victory(clock);
+            // Frame 120 jumps to the exit label at 142 on the final mission.
+            if(clock==119&&advance<0){advance=0;return;}
+        }
+        if(advance<0||++advance<54)return;
+        if(mission==4)go(87);
+        else{
+            int oldScore=battle.score,oldLives=battle.lives;
+            mission++;go(0);battle.start();battle.score=oldScore;battle.lives=oldLives;
+        }
+    }
     @Override public void render(){
         elapsed+=Math.min(.14f,Gdx.graphics.getDeltaTime());
         while(elapsed>=1f/35){
@@ -463,14 +492,8 @@ public final class CommandoGame extends ApplicationAdapter {
                         else slotFrame[i]=Math.max(1,slotFrame[i]-1);
                     }
                 }
-                if(screen==87&&art.endClock>=0)art.endClock++;
-                if(screen==62&&advance>=0&&++advance>=54){
-                    if(mission==4)go(87);
-                    else{
-                        int oldScore=battle.score,oldLives=battle.lives;
-                        mission++;go(0);battle.start();battle.score=oldScore;battle.lives=oldLives;
-                    }
-                }
+                if(screen==87)ending();
+                if(screen==62)missionEnd();
                 if(screen==0){
                 int move=movement==-1?0:mx<75-margin?-1:1;
                 boolean down=my>365&&movement!=-1;
