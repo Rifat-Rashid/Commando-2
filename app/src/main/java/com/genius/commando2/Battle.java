@@ -109,6 +109,7 @@ final class Battle {
         for(int i=0;i<map.tiles.size();i++){
             Levels.Tile t=map.tiles.get(i);
             if(t.active||t.x<camX-750||t.x>camX+750||t.y>camY+520||t.y+t.height<camY-120)continue;
+            if(mission==3&&section==16&&t.frame>=109&&(journey==null||!journey.ready(t)))continue;
             t.active=true;
             Art.Part[] decor=art.clips[Levels.BG[mission]].frames[t.frame-1];
             for(Art.Part p:decor){
@@ -125,6 +126,8 @@ final class Battle {
                 spawn(p.id,p.x,p.y,p.dir,p.label,p.drop);
                 Actor actor=actors.get(actors.size()-1);
                 actor.source=p;
+                if(mission==3&&section==16&&p.id==5567&&(t.frame==110||t.frame==113))
+                    actor.y=t.y-random.nextInt(100);
                 for(int[] gate:Cues.LOCKS)
                     if(gate[0]==mission&&gate[1]==t.frame&&gate[2]==p.mode&&gate[3]==p.id&&gate[4]+t.x==p.x&&gate[5]+t.y==p.y)actor.limit=gate[6];
             }
@@ -217,6 +220,7 @@ final class Battle {
         }else vx=grounded?0:round(vx*95)/100f;
         float nx=MathUtils.clamp(x+vx,map.minX+6,map.maxX+584);
         if(fortress!=null)nx=fortress.platformLimit(nx);
+        if(journey!=null&&journey.onTrain())nx=journey.trainLimit(nx);
         float f=floor(nx,y-(grounded?10:0));
         if(grounded&&f==y-10&&floor(nx,y-30)<y-10)nx=x;
         x=nx;
@@ -284,7 +288,7 @@ final class Battle {
             if(a.dead!=0||a.limit==Integer.MIN_VALUE)continue;
             target=map.dir==-1?max(a.limit,target):min(a.limit,target);
         }
-        camX=target;
+        if(journey==null||!journey.onTrain())camX=target;
         if(map.dir==1||map.dir==-1||mission==3&&section==7)x=MathUtils.clamp(x,camX+5,camX+585);
         if(journey!=null&&journey.track())return;
         float low=map.minY,high=map.maxY;
@@ -621,6 +625,7 @@ final class Battle {
         for(int i=0;i<map.tiles.size();i++){
             Levels.Tile t=map.tiles.get(i);
             if(t.x+800+shift<camX-side||t.x+shift>camX+590+side||t.y>camY+400||t.y+t.height<camY)continue;
+            if(mission==3&&section==16&&t.frame>=117)continue;
             int frame=city==null?t.frame:city.scenery(t.frame);
             art.draw(Levels.BG[mission],frame,time,t.x-camX,t.y-camY);
         }

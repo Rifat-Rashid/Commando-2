@@ -30,6 +30,26 @@ final class Journey {
         }
     }
     Battle.Actor train;
+    private int railOffset;
+
+    // Shape 4835 is a four-step outline at (-322,-176) inside the train.
+    static float roof(Battle.Actor car,float x){
+        float dx=x-car.x;
+        if(dx< -322||dx>189)return 9999;
+        return car.y-176+(dx< -177?47.95f:dx< -77?28.95f:dx<27?0:25.95f);
+    }
+    boolean onTrain(){return train!=null&&boarded;}
+    float trainLimit(float x){
+        if(!onTrain())return x;
+        x=MathUtils.clamp(x,train.x-290,train.x+189);
+        if(roof(train,x)<b.y-10&&roof(train,x)<roof(train,b.x))return b.x;
+        return x;
+    }
+    boolean ready(Levels.Tile t){
+        if(t.frame==109)return bridgeDown&&b.camY>750;
+        if(t.frame>=110)return boarded&&b.camX>t.x-640;
+        return true;
+    }
     float ascent=-4;
     int burst,gunSide,gunTick,headTick;
     Journey(Battle battle){
@@ -72,7 +92,10 @@ final class Journey {
                     if(x>=left&&x<=left+230&&y<=a.y+22)f=min(f,a.y+11);
                 }
                 if(a.id==5723&&!bridgeDown&&x>=a.x+16&&x<=a.x+372&&y<=a.y+17)f=min(f,a.y+17);
-                if(a.id==4838&&x>=a.x-322&&x<=a.x+189&&y<=a.y-176)f=min(f,a.y-176);
+                if(a.id==4838){
+                    float top=roof(a,x);
+                    if(y<=top)f=min(f,top);
+                }
             }
         }
         return f;
@@ -90,7 +113,14 @@ final class Journey {
                 if(b.section==9&&b.y>400)b.x=max(b.x,anchor+75);
                 if(b.section==8&&b.y<90)b.x=max(b.x,anchor+125);
                 if(b.section==15&&b.y<90)b.x=max(b.x,anchor+155);
-                if(b.section==16&&!bridgeDown){b.camY=0;return true;}
+                if(b.section==16){
+                    if(!bridgeDown)b.camY=0;
+                    else if(b.y-b.camY>=180){
+                        float speed=abs(b.vy)+round((b.y-b.camY-180)/10);
+                        b.camY=min(1200,b.camY+(speed==0?8:speed));
+                    }
+                    return true;
+                }
                 if(b.camX>=anchor){
                     float goal=MathUtils.clamp(b.y-210,b.map.minY,b.map.maxY);
                     b.camY+=MathUtils.clamp(goal-b.camY,-15,15);
@@ -150,20 +180,28 @@ final class Journey {
                 if(a.id==5723&&a.dead>0)a.y+=5+a.dead;
                 if(a.id==4838&&train==null){train=a;b.audio.loop(77);}
             }
-            if(train!=null){
-                if(!boarded&&bridgeDown&&b.y>825&&train.x<2655)train.x+=10;
-                if(!boarded&&b.x>=train.x-322&&b.x<=train.x+189&&abs(b.y-train.y+176)<12){
-                    boarded=true;target=1200;b.audio.play(76);
-                }
-                if(boarded){
-                    float advance=min(10,7965-train.x);
-                    train.x+=advance;
-                    b.x=MathUtils.clamp(b.x+advance,train.x-290,train.x+189);
-                    b.camX=Levels.clampX(b.map,train.x-295);
-                    if(advance>0&&train.x==7965)b.audio.stop(77);
-                }
-            }
+            if(train!=null)rideTrain();
         }
+    }
+
+    private void rideTrain(){
+        if(!boarded){
+            if(!b.grounded||abs(b.y-roof(train,b.x))>1){train.x+=10;return;}
+            boarded=true;target=1200;b.audio.play(76);
+        }
+        // At the repeat point keep local coordinates bounded and scroll the trestle.
+        float dx=min(10,7965-train.x);
+        railOffset=(railOffset+10-(int)dx)%590;
+        if(dx==0)return;
+        train.x+=dx;b.x+=dx;
+        b.camX=max(2360,train.x-295);
+        for(int i=0;i<b.actors.size();i++){
+            Battle.Actor a=b.actors.get(i);
+            if(a.id==5257||a.id==5567&&a.source!=null&&a.source.moves==-3)a.x+=dx;
+        }
+        for(int i=0;i<b.shots.size();i++)b.shots.get(i).x+=dx;
+        for(int i=0;i<b.effects.size();i++)b.effects.get(i).x+=dx;
+        b.rewards.carry(dx);
     }
     // Stage 3 frame 105 and enemysAction04. Gun sprite 5713 fires
     // on frames 13,17,...,37. The second placement mirrors the first.
@@ -263,6 +301,11 @@ final class Journey {
         return true;
     }
     void draw(){
+        if(onTrain()){
+            // Frames 117 and 118 use the same 590 x 670 background.
+            for(float x=7080-b.camX-railOffset;x<590+b.art.side;x+=590)
+                if(x+590> -b.art.side)b.art.draw(4797,1,0,x,930-b.camY);
+        }
         for(int i=0;i<steps.size();i++){
             int[] p=steps.get(i);
             if(abs(p[1]-b.camX-295)<650&&abs(p[2]-b.camY-200)<330)
