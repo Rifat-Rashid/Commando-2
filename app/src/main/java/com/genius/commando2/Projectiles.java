@@ -246,6 +246,11 @@ final class Projectiles {
             s.speed+=s.accel;
         }
         if(w==35||w==36||w==53)return sweep(s);
+        if(b.city!=null&&b.section==6&&w!=45&&b.levels.material(2,b.map,s.x,s.y)==-2){
+            b.splash(s.x,s.y);
+            if(!thrown)b.city.splash(s.x,s.y);
+            return true;
+        }
         if(w!=45)b.crossWater(s);
         // The source tests the new point, once per tick, against stage masks first.
         if(w!=45&&solid(s.x,s.y)) {

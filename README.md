@@ -16,6 +16,12 @@ A landscape Android game built with Java and libGDX. Play four missions offline 
 | --- | --- |
 | ![Parachutists landing on the moving train](screenshots/train.png) | ![Facing the mechanical crab on the trestle](screenshots/trestle.png) |
 
+### Mission 2 river crossing
+
+Splashes push the floating barrel away from the impact. Aim just to its right to bring it close, then jump aboard. Aim into the acid just behind the barrel to move toward the far bank.
+
+![Riding the barrel toward the far bank](screenshots/river.png)
+
 ### Mission 3 elephant ride
 
 Jump onto the elephant when it kneels. You can move along its back, jump and fire as it carries you to the temple.

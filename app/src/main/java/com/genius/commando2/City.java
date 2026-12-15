@@ -12,7 +12,9 @@ final class City {
     private final ArrayList<House> houses=new ArrayList<>();
     private Actor horse,barrel,sniper;
     private boolean riding,finished,jeepsDone,exitOpen;
-    private float speed,drift;
+    private float speed;
+    private double drift;
+    private boolean boarded,following;
     private int barrelTime=-1;
 
     City(Battle battle){
@@ -252,7 +254,8 @@ final class City {
             }
             return true;
         }
-        if(a==horse||a==barrel||a.id==4273||a.id==4335)return true;
+        if(a==barrel){floatStep();return true;}
+        if(a==horse||a.id==4273||a.id==4335)return true;
         if(a.id==4581||a.id==4252||a.id==3463){
             if(a.stun>0)a.stun--;else Opponents.tick(b,a);
             return true;
@@ -294,15 +297,39 @@ final class City {
             barrel.enemy=false;
         }
         if(barrel==null)return;
-        boolean on=b.grounded&&abs(b.x-barrel.x)<30&&abs(b.y-712)<1;
-        // The callback sets both bounds, but not the current speed. Bring the
-        // float within jumping distance before applying its carrying motion.
-        if(drift==0&&!on){barrel.x=max(5500,barrel.x-3);return;}
-        if(on&&drift==0)drift=3;
-        if(barrel.x>=6300)drift=-3;
-        if(barrel.x<=5500)drift=3;
-        barrel.x+=drift;
-        if(on)b.x+=drift;
+        if(!boarded&&onBarrel())boarded=following=true;
+        // A landing on the far bank must also release the camera if the last
+        // splash died out just short of the float's travel limit.
+        if(following&&b.grounded&&b.x>barrel.x+30)following=false;
+    }
+
+    float focus(){return following?barrel.x:b.x;}
+
+    private boolean onBarrel(){
+        return b.grounded&&abs(b.x-barrel.x)<30&&abs(b.y-712)<1;
+    }
+
+    // Splash 985 spans (-28,-31) to (35,8) around the impact. The float's
+    // contact rectangle spans (-30,-38) to (30,7) around its waterline.
+    void splash(float x,float y){
+        if(barrel==null||x<barrel.x-65||x>barrel.x+58||y<704||y>788)return;
+        drift=3*signum(barrel.x-x);
+    }
+
+    private void floatStep(){
+        if(drift==0)return;
+        double screen=barrel.x-b.camX+drift;
+        if(screen<=30||screen>=560){drift=0;return;}
+        double next=round(barrel.x*20)/20.0+drift;
+        if(next>5500&&next<6300){
+            boolean carry=onBarrel()&&b.x-b.camX+drift>10&&b.x-b.camX+drift<580;
+            // Store each move at twip precision, including the asymmetric
+            // rounding of a leftward impulse in positive world coordinates.
+            barrel.x=(int)(next*20)/20f;
+            if(carry)b.x=(int)((round(b.x*20)/20.0+drift)*20)/20f;
+        }else if(next>=6300)following=false;
+        drift*=.95;
+        if(abs(drift)<.25)drift=0;
     }
 
     // Frame 51 requests frame 50 again while the jeep encounter is active.
@@ -368,6 +395,8 @@ final class City {
             if(abs(x-295)<600)b.art.draw(4363,1,b.time,x,65-b.camY);
         }
         if(exitOpen)b.art.draw(1899,1,b.time,530-b.camX,270-b.camY,1,1,90);
+        if(barrel!=null&&!boarded&&barrel.time<60)
+            b.art.draw(1899,1+barrel.time,barrel.time,barrel.x-1-b.camX,661-b.camY,1,1,90);
         if(barrelTime>0&&barrel==null)b.art.draw(3626,barrelTime,b.time,5660-b.camX,750-b.camY);
     }
 }

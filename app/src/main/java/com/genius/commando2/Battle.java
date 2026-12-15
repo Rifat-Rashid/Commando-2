@@ -421,7 +421,7 @@ final class Battle {
             }
         }
     }
-    private int splash(float px,float py){
+    int splash(float px,float py){
         effect(985,0,px,py,14).impact=true;
         audio.play(85);
         return time+14;
@@ -504,7 +504,7 @@ final class Battle {
         }
     }
     void camera(){
-        float focus=elephant!=null&&elephant.mounted?elephant.x:x;
+        float focus=elephant!=null&&elephant.mounted?elephant.x:city!=null?city.focus():x;
         float target=Levels.clampX(map,focus-295);
         if(mission==3&&section==7&&!journey.boarded){target=0;x=MathUtils.clamp(x,35,575);}
         if(map.dir==1)target=max(camX,target);
