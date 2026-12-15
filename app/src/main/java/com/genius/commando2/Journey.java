@@ -74,14 +74,33 @@ final class Journey {
         }
     }
     static final int[] WIDTH={0,146,108,88,66,36,23,146,118,80};
-    float floor(float x,float y){
-        float f=9999;
+    // The deck rises at both ends. Shape 3289 is placed at (-174,-39).
+    private static float deck(float x){
+        if(x<70.95f)return x*18.7f/70.95f;
+        if(x<270.8f)return 18.7f-(x-70.95f)/199.85f;
+        return 17.7f-(x-270.8f)*16.2f/71.2f;
+    }
+    float boatFloor(float x,float y){
         for(int i=0;i<steps.size();i++){
             int[] p=steps.get(i);
-            float top=p[2]+(p[0]==3291?-39:13),left=p[1]+(p[0]==3291?-174:0);
+            if(p[0]!=3291)continue;
+            float dx=x-p[1]+174;
+            if(dx>0&&dx<=342){
+                float top=p[2]-39+deck(dx);
+                if(y<=top)return top;
+            }
+        }
+        return 9999;
+    }
+    float floor(float x,float y){
+        float f=boatFloor(x,y);
+        for(int i=0;i<steps.size();i++){
+            int[] p=steps.get(i);
+            if(p[0]==3291)continue;
+            float top=p[2]+13,left=p[1];
             if(p[0]==5683)left+=p[3]==7?4:p[3]==8?8:p[3]==9?3:0;
             // The foot can overlap the landing strip at the apex of a jump.
-            if(x>=left&&x<=left+(p[0]==3291?342:WIDTH[p[3]])&&y<=top+(p[0]==5683?11:0))f=min(f,top);
+            if(x>=left&&x<=left+WIDTH[p[3]]&&y<=top+(p[0]==5683?11:0))f=min(f,top);
         }
         if(b.mission==3){
             for(int i=0;i<b.actors.size();i++){

@@ -70,6 +70,15 @@ final class Battle {
         Levels.Spawn source;
         boolean enemy,boss,block,noScore,strong,submerged;
         int flash,flashTick=-1,contactTick=-11;
+        boolean hitArea;
+        // Check only the edge in the direction of travel. An entrance may start
+        // outside the interval. Contact cancels the step, including exact ties.
+        void travel(float dx,boolean fleeing){
+            float next=x+dx;
+            hitArea=!fleeing&&source!=null&&
+                    (dx<0&&next<=source.minX||dx>0&&next>=source.maxX);
+            if(!hitArea)x=next;
+        }
         boolean airborneShot(){return this instanceof Incoming||id==6121||id==6628||id==6669||id==6670;}
         boolean armored(){return id==3359||id==4232||id==5589||id==6435;}
         boolean aircraft(){return id==1887||id==6128;}
@@ -180,7 +189,8 @@ final class Battle {
                 if(p.id==6122)continue; // Created by boarding the carrier.
                 if(mission==1&&(t.frame==11&&p.id==1887||t.frame==27&&p.id!=3386||t.frame==33&&p.id==3093))continue;
                 if(p.mode!=min(1,game.difficulty)||p.id==6580||p.id==6629||p.id==6674||p.id==6763)continue;
-                spawn(p.id,p.x,p.y,p.dir,p.label,p.drop);
+                int spawnX=p.id==5644?p.x+random.nextInt(p.typ):p.x;
+                spawn(p.id,spawnX,p.y,p.dir,p.label,p.drop);
                 Actor actor=actors.get(actors.size()-1);
                 actor.source=p;
                 if(p.id==3386)actor.drop="none";
@@ -387,6 +397,11 @@ final class Battle {
     private boolean surface(float px,float py){
         return (mission==1&&section==1||mission==3&&section==7)&&levels.material(mission,map,px,py)==-1;
     }
+    // adjustY probes one pixel in either direction and corrects up to five.
+    static float footAdjustment(float y,float floor){
+        float hi=(float)ceil(floor-y);
+        return MathUtils.clamp(MathUtils.clamp(0f,hi-1,hi),-5,5);
+    }
     // The blue fill is a 30 px surface strip. Water persists all the way
     // down to the floor. Only a rising jumper can leave through the strip.
     void verticalMotion(){
@@ -401,7 +416,10 @@ final class Battle {
         y+=vy;
         if(!grounded&&elephant!=null&&elephant.land(this))return;
         if(!grounded&&vy>=0&&Landing.rebound(this))return;
-        if(vy>=0&&water&&!grounded&&f<=y+vy){
+        if(vy>=0&&!grounded&&f<=y+vy&&journey!=null&&f==journey.boatFloor(x,before)){
+            vy=footAdjustment(y,f);
+            y+=vy;grounded=true;
+        }else if(vy>=0&&water&&!grounded&&f<=y+vy){
             // landAction probes a tick ahead, then adjusts by up to five pixels.
             vy=MathUtils.clamp((float)ceil(f-y-1),-5,5);
             y+=vy;grounded=true;

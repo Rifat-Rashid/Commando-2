@@ -114,10 +114,7 @@ final class Bosses {
         if(next==8)red=true;
     }
     private boolean shift(Battle b,Battle.Actor a,float speed){
-        a.x-=speed*a.face;
-        float lo=a.boss?home-440:b.camX+12;
-        float hi=a.boss?home:b.camX+578;
-        a.x=max(lo,min(hi,a.x));
+        a.travel(-speed*a.face,false);
         vy=min(15,vy+.85f);
         float floor=b.floor(a.x,a.y-8);
         if(vy>=0&&a.y+vy>=floor){a.y=floor;vy=0;return true;}
@@ -155,7 +152,8 @@ final class Bosses {
                 break;
             case 10:
                 if(abs(a.x-b.camX-295)>315)return;
-                if(shift(b,a,speed)&&abs(a.x-b.camX-295)<265){
+                if(shift(b,a,speed)&&(a.hitArea||abs(a.x-b.camX-295)<265)){
+                    if(a.hitArea){pose(b,a,0);break;}
                     if(b.random.nextInt(15)==0||abs(dx)<40)pose(b,a,0);
                     if(abs(dx)>5)a.face=dx>0?1:-1;
                 }

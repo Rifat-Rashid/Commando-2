@@ -89,7 +89,7 @@ final class Rifleman {
             if(grounded&&dx!=0){
                 if(pose==STAND)show(a,305);else stand(b,a);
             }
-        } else a.x+=grounded?dx:dx*.5f;
+        } else a.travel(grounded?dx:dx*.5f,a.frame==281);
         if(!grounded){
             vy=min(15,vy+.85f);
             a.y+=vy;
@@ -154,18 +154,19 @@ final class Rifleman {
                 if(abs(a.x-b.camX-295)>295||abs(a.y-b.camY-200)>200)a.dead=29;
                 return;
             case 27:
-                if(move(b,a,2.5f*a.face)&&(screen>570||screen<20||b.random.nextInt(25)==0))stand(b,a);
+                if(a.hitArea||move(b,a,2.5f*a.face)&&(screen>570||screen<20||b.random.nextInt(25)==0))stand(b,a);
                 return;
             case 8:case 16:case 106:case 146:
                 if(moves>0)turn(b,a);
                 if(!move(b,a,speed*a.face)||a.frame==305)return;
                 screen=a.x-b.camX;
                 if(moves<0) {
-                    if(abs(screen-295)<265) {
+                    if(a.hitArea){moves=-moves;stand(b,a);}
+                    else if(abs(screen-295)<265) {
                         if(b.random.nextInt(15)==0||abs(a.x-b.x)<65){moves=-moves;stand(b,a);}
                         turn(b,a);
                     }
-                } else if(b.random.nextInt(40)==0||a.face<0&&screen>570||a.face>0&&screen<20||abs(a.x-b.x)<65)stand(b,a);
+                } else if(b.random.nextInt(40)==0||a.hitArea||a.face<0&&screen>570||a.face>0&&screen<20||abs(a.x-b.x)<65)stand(b,a);
                 return;
         }
         if(!inAir&&abs(screen-295)<345)move(b,a,0);
