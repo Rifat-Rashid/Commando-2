@@ -250,6 +250,8 @@ final class Battle {
             if(mission==4&&t.frame==31&&camX<t.x)continue;
             // The previous panel must be within 50 px of the left edge.
             if(mission==4&&section==6&&t.frame>=51&&(fortress==null||!fortress.roadOpen()))continue;
+            if(mission==3&&section==15&&t.frame>=97&&
+                    (journey==null||!journey.climbing||t.frame==101&&!journey.shaftClear))continue;
             if(mission==3&&section==16&&t.frame>=109&&(journey==null||!journey.ready(t)))continue;
             t.active=true;
             wildlife.activate(mission,t);
@@ -264,7 +266,7 @@ final class Battle {
             }
             Rolling waiting=null;
             for(Levels.Spawn p:t.actors){
-                if(mission==3&&Journey.afterShutter(t,p))continue;
+                if(mission==3&&(Journey.afterShutter(t,p)||t.frame==100))continue;
                 if(p.id==6122)continue; // Created by boarding the carrier.
                 if(mission==1&&(t.frame==11&&p.id==1887||t.frame==27&&p.id!=3386||t.frame==33&&p.id==3093))continue;
                 if(p.mode!=min(1,game.difficulty)||p.id==6580||p.id==6629||p.id==6674||p.id==6763)continue;
@@ -387,7 +389,7 @@ final class Battle {
         }
         if(city!=null)f=min(f,city.floor(px,py));
         if(fortress!=null)f=min(f,fortress.floor(px,py));
-        if(journey!=null)f=min(f,journey.floor(px,py));
+        if(journey!=null&&(includeProps||!journey.tower))f=min(f,journey.floor(px,py));
         return f;
     }
     void step(int move,boolean jump,boolean down,boolean fire,float aimX,float aimY){
@@ -643,6 +645,7 @@ final class Battle {
                 y+=vy;grounded=true;return;
             }
         }
+        if(journey!=null&&journey.tower&&vy>=0&&journey.towerLanding(grounded?y+10:probe))return;
         if(journey!=null&&journey.train!=null){
             if(journey.trainContact(before,probe))return;
             // The geometric roof alone cannot catch a miss at the front lip.
@@ -790,7 +793,7 @@ final class Battle {
     }
     // Ordinary stages scroll one way. Even a stationary player on the
     // threshold advances the view when both speed and correction are zero.
-    private static float scroll(float origin,float offset,double speed,int direction){
+    static float scroll(float origin,float offset,double speed,int direction){
         int distance=round(offset*20)*direction;
         if(distance<0)return origin;
         double step=abs(speed)+(distance+100)/200;
@@ -798,6 +801,10 @@ final class Battle {
         return (int)(next*20)/20f;
     }
     void camera(float travel){
+        if(journey!=null&&journey.tower&&journey.climbing&&!journey.shaftClear){
+            journey.climb();
+            return;
+        }
         if(cliff()){
             camX=Levels.clampX(map,follow(camX,x-camX-295,round(travel*100)/100.0));
             if(grounded)camY=MathUtils.clamp(follow(camY-map.minY,y-camY-200,vy)+map.minY,map.minY,0);
