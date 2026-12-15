@@ -75,14 +75,18 @@ final class Battle {
         Levels.Spawn source;
         boolean enemy,boss,block,noScore,strong,submerged;
         int flash,flashTick=-1,contactTick=-11;
-        boolean hitArea;
+        double fallSpeed;
+        boolean hitArea,blocked;
         // Check only the edge in the direction of travel. An entrance may start
         // outside the interval. Contact cancels the step, including exact ties.
-        void travel(float dx,boolean fleeing){
+        boolean canTravel(float dx,boolean fleeing){
             float next=x+dx;
             hitArea=!fleeing&&source!=null&&
                     (dx<0&&next<=source.minX||dx>0&&next>=source.maxX);
-            if(!hitArea)x=next;
+            return !hitArea;
+        }
+        void travel(float dx,boolean fleeing){
+            if(canTravel(dx,fleeing))x+=dx;
         }
         boolean airborneShot(){return this instanceof Incoming||id==6121||id==6628||id==6669||id==6670;}
         boolean armored(){return id==3359||id==4232||id==5589||id==6435;}

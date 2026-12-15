@@ -8,7 +8,7 @@ final class Rifleman {
     private static final int STAND=1, CROUCH=98, PRONE=138;
     private static final int[] IDLE_LENGTH={69,12,10,20,42,60,62};
     private int pose, attacks=99, moves=1;
-    private float vy, speed;
+    private float speed;
     private boolean fixed, inAir, concealed;
 
     boolean hidden(){return concealed;}
@@ -81,24 +81,11 @@ final class Rifleman {
     }
 
     private boolean move(Battle b,Battle.Actor a,float dx) {
-        float floor=inAir?a.y:b.floor(a.x,a.y-10);
-        boolean grounded=vy>=0&&floor<=a.y+10;
-        if(grounded){a.y=floor;vy=0;}
-        float side=b.levels.floor(b.mission,b.map,a.x+dx,a.y-15);
-        if(side==a.y-15) {
-            if(grounded&&dx!=0){
-                if(pose==STAND)show(a,305);else stand(b,a);
-            }
-        } else a.travel(grounded?dx:dx*.5f,a.frame==281);
-        if(!grounded){
-            vy=min(15,vy+.85f);
-            a.y+=vy;
-            // A shaft can have another floor below the camera. Only retire a
-            // falling guard past the last tile, before offscreen updates stop.
-            float bottom=abs(b.map.dir)==2?b.map.maxY:b.camY;
-            if(a.y-a.height>bottom+450)a.dead=29;
+        boolean ground=GuardMotion.step(b,a,dx,inAir,false,a.frame==281);
+        if(a.blocked){
+            if(pose==STAND)show(a,305);else stand(b,a);
         }
-        return grounded;
+        return ground;
     }
 
     private void act(Battle b,Battle.Actor a,boolean close) {
@@ -130,7 +117,7 @@ final class Rifleman {
         float screen=a.x-b.camX;
         if(concealed) {
             turn(b,a);
-            if(distance<200) {concealed=false;vy=-8;show(a,193);}
+            if(distance<200) {concealed=false;a.fallSpeed=-8;show(a,193);}
             return;
         }
         switch(a.frame) {
