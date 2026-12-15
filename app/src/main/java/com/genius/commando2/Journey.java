@@ -145,10 +145,15 @@ final class Journey {
             b.arrow=0;
         }
         if(a.id==3386){
-            boolean hut=a.x<9000;
-            b.spawn(hut?3359:3093,a.x,a.y,1,"stand",hut?"weapon":"");
-            Battle.Actor tank=b.actors.get(b.actors.size()-1);
-            tank.limit=a.limit;tank.source=new Levels.Spawn();tank.source.child=1;tank.source.typ=1;tank.source.come=1;
+            // These placements are relative to the destroyed hut, not the map tile.
+            Levels.Tile tile=b.levels.tiles[1][a.limit==6230?27:33];
+            for(Levels.Spawn p:tile.actors){
+                if(p.mode!=a.source.mode||p.id==3386||p.id==3372)continue;
+                b.spawn(p.id,a.x+p.x-tile.x,a.y+p.y-tile.y,p.dir,p.label,p.drop);
+                Battle.Actor next=b.actors.get(b.actors.size()-1);
+                next.limit=a.limit;next.source=p;
+            }
+            b.arrow=0;
         }
         if(b.mission==3&&(b.section==9&&a.id==1806||b.section==15&&(a.id==5589||a.id==6435))){
             shaftClear=true;b.arrow=61;

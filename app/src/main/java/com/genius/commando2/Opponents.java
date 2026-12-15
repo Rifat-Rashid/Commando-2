@@ -52,8 +52,7 @@ final class Opponents {
                 break;
             case 3093: show(src.come==1?1:9);break;
             case 3359:case 4232:case 5589:case 6435:
-                a.width=70;a.height=64;
-                if(src.child==1)reinforcements=new Battle.Actor[3];
+                if(src.child>0)reinforcements=new Battle.Actor[3];
                 show(moves==-1?1:43);break;
             case 3388: show(src.typ==2?31:1);break;
             case 3463: a.height=86;show(1);break;
@@ -106,17 +105,29 @@ final class Opponents {
     private boolean chance(int denominator){return b.random.nextInt(denominator)==0;}
     private boolean visible(){return abs(screen-295)<295&&abs(a.y-b.camY-200)<200;}
 
+    private boolean trackLoaded(float x){
+        for(int i=0;i<b.map.tiles.size();i++){
+            Levels.Tile tile=b.map.tiles.get(i);
+            if(tile.active&&x>=tile.x&&x<=tile.x+590)return true;
+        }
+        return false;
+    }
     private boolean move(float dx) {
-        float ground=inAir?a.y:b.floor(a.x,a.y-10);
+        // A rider can cross the edge of the last loaded panel during a charge.
+        boolean rider=a.id==3463;
+        float ground=inAir?a.y:rider&&!trackLoaded(a.x)?9999:b.floor(a.x,a.y-10);
         boolean landed=inAir||vy>=0&&ground<=a.y+10;
         if(landed){a.y=ground;vy=0;}
-        if(dx!=0&&b.levels.floor(b.mission,b.map,a.x+dx,a.y-15)==a.y-15) {
+        if(dx!=0&&(!rider||trackLoaded(a.x+dx))&&b.levels.floor(b.mission,b.map,a.x+dx,a.y-15)==a.y-15) {
             if(landed&&a.id!=4581){rest();return false;}
         } else a.x+=landed?dx:dx/2;
         if(!landed) {
             vy=min(15,vy+.85f);
             a.y+=vy;
-            if(abs(b.map.dir)!=2&&a.y-a.height-b.camY>450)a.dead=29;
+            if(abs(b.map.dir)!=2&&a.y-a.height-b.camY>450){
+                a.dead=29;
+                b.unlock(a);
+            }
         }
         return landed;
     }
@@ -349,12 +360,12 @@ final class Opponents {
     private void tank() {
         if(a.frame==1) {
             float floor=b.floor(a.x,a.y-10);
-            if(floor<=a.y+10){a.y=floor;show(10);}
+            if(floor<=a.y+10){a.y+=max(-5,min(5,floor-a.y));show(10);}
             else a.y+=2;
         } else if(a.frame>=10&&a.frame<37) {
             if(++a.frame==37)rest();
         } else if(a.frame==43) {
-            if(moves>0){show(53);b.audio.play(93);return;}
+            if(moves!=0){show(53);b.audio.play(93);return;}
             if(a.face>0?screen<670:screen>-80) {
                 if(chance(50-d*15)) {
                     show(a.id==3359?62:a.id==5589&&b.random.nextBoolean()?89:61);
@@ -363,23 +374,38 @@ final class Opponents {
                 if(reinforcements!=null&&chance(50)&&released<10) {
                     for(int i=0;i<reinforcements.length;i++) {
                         if(reinforcements[i]!=null&&reinforcements[i].dead==0)continue;
-                        b.spawn(2741,b.camX,a.y,-1,"stand","");
-                        Battle.Actor soldier=b.actors.get(b.actors.size()-1);
-                        soldier.source=new Levels.Spawn();soldier.source.moves=-1-b.random.nextInt(2);
-                        soldier.source.attacks=5;
-                        reinforcements[i]=soldier;
+                        Levels.Spawn child=new Levels.Spawn();
+                        child.attacks=5;
+                        if(src.child==2)child.typ=1+b.random.nextInt(3);
+                        child.moves=-1-b.random.nextInt(2);
+                        String pose=src.child==1?"stand":b.random.nextBoolean()?"1":"2";
+                        b.spawn(src.child==1?2741:5567,b.camX,a.y,-1,pose,"none");
+                        reinforcements[i]=b.actors.get(b.actors.size()-1);
+                        reinforcements[i].source=child;
                         released++;break;
                     }
                 }
             }
         } else if(a.frame==53) {
             move(-2*a.face);
-            if(a.face>0?screen<src.target:screen>src.target){moves=0;rest();}
+            if((a.x-b.camX-src.target)*a.face<0){moves=0;rest();}
         } else {
             int last=a.id==3359?92:a.frame>=89?134:87;
             if(++a.frame>=last)rest();
             else tankEvent();
         }
+    }
+
+    // The explosion hits once, then holds the last wreck pose on the stage.
+    static void wreck(Battle b,Battle.Actor a){
+        a.time=b.time-a.flashTick;
+        int stop=a.id==5589?204:a.id==3359?174:b.art.clips[a.id].frames.length;
+        if(a.time>0&&a.frame<stop)a.frame++;
+        if(a.time!=5)return;
+        int left=a.id==6435?137:a.id==4232?131:114;
+        int right=a.id==6435?113:a.id==4232?128:149;
+        float top=a.y-(a.id==6435?216:a.id==4232?211:219);
+        Hazards.blast(b,a.x-(a.face>0?left:right),a.x+(a.face>0?right:left),top,top+250,10);
     }
 
     // Sprite 4581 keeps the car facing forward. Its passenger turns independently.
@@ -465,8 +491,11 @@ final class Opponents {
         int n=a.frame;
         if(a.id==3359&&n==62)fire(3358,60,54,180,6,12,92);
         if(a.id==4232&&n>=61&&n<=69&&n%2==1)fire(2728,n%4==1?54:52,57,180,10,5,25);
-        if(a.id==6435&&n==61)
-            for(int t=170;t<=190;t+=10)fire(3358,88,57,t,6,12,92);
+        if(a.id==6435&&n==61){
+            fire(3358,88,57,180,6,12,92);
+            fire(3358,88,57,170,6,12,92);
+            fire(3358,88,57,190,6,12,92);
+        }
         if(a.id==5589) {
             if(n==66||n==68)fire(2728,n==66?73:47,n==66?47:45,180,10,5,25);
             if(n==70)fire(3358,64,52,180,6,12,92);
