@@ -349,8 +349,10 @@ final class Battle {
         if(captor!=null){move=0;jump=down=false;}
         if(hit>PROTECTION){move=0;jump=down=false;}
         if(arrow>0)arrow--;
-        duck=grounded&&(down||duck&&levels.material(mission,map,x,y-54)==1);
-        if(jump&&grounded&&!duck){grounded=false;vy=-15;audio.play(57);}
+        // Check standing height even when the crouch clip is shorter.
+        boolean overhead=grounded&&(jump||duck)&&levels.material(mission,map,x,y-54)==1;
+        duck=grounded&&(down||duck&&overhead);
+        if(jump&&grounded&&!duck&&!overhead){grounded=false;vy=-15;audio.play(57);}
         if(move!=0){
             legFace=move;
             vx=move*(duck?1.5f:6)*(water?.5f:1);
@@ -480,12 +482,13 @@ final class Battle {
         }else{
             grounded=false;
             if(vy<0){
-                if(levels.material(mission,map,x,y-54)==1)vy=3;
-                else if(y<map.minY+54)vy=0;
-                else if(water&&(surface(x,before-5)||surface(x,before)||surface(x,before+5))){
+                if(levels.material(mission,map,x,y-54)==1){vy=3;return;}
+                if(water&&(surface(x,before-5)||surface(x,before)||surface(x,before+5))){
                     water=false;
                     if(time>=splashUp)splashUp=splash(x,y+vy);
                 }
+                // jump_Action tests the head in screen coordinates after moving.
+                if(y-camY<54)vy=0;
             }else if(!water&&surface(x,y+vy)){
                 water=true;
                 if(time>=splashDown)splashDown=splash(x,y+vy);
