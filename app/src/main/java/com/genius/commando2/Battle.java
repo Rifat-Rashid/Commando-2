@@ -136,7 +136,7 @@ final class Battle {
             return vx==0&&vy==0?0:MathUtils.atan2Deg(vy,vx);
         }
     }
-    // enemy_shootAction keeps motion in Numbers and writes the clip pivot in twips.
+    // Moving clips retain double precision between writes to the twip grid.
     static final class Round extends Shot {
         double horizontal,vertical;
         float angle;
@@ -612,7 +612,8 @@ final class Battle {
         float localX=x-levels.tiles[1][15].x;
         return localX>=270&&localX<350&&y>=325&&y<345&&solidAt(x,y-height);
     }
-    private enum Probe { WALL, PIT, ROUND, TRACKING }
+    private enum Probe { WALL, PIT, ROUND, TOSS, TRACKING }
+    int tossMaterial(float px,float py){return terrainContact(px,py,Probe.TOSS);}
     int shotMaterial(float px,float py,boolean tracking){
         return terrainContact(px,py,tracking?Probe.TRACKING:Probe.ROUND);
     }
@@ -625,7 +626,7 @@ final class Battle {
         for(int i=0;i<map.tiles.size();i++){
             Levels.Tile t=map.tiles.get(i);
             // Some ground shapes extend past the 590-pixel panel.
-            int margin=probe==Probe.ROUND||probe==Probe.TRACKING?10:0;
+            int margin=probe==Probe.ROUND||probe==Probe.TOSS||probe==Probe.TRACKING?10:0;
             if(px<t.x-margin||px>t.x+590+margin||py<t.y||py>t.y+t.height)continue;
             float u=round((px-t.x)*20)/20f,v=round((py-t.y)*20)/20f;
             int shape=g.material(mission,t.frame,u,v,true);
@@ -639,7 +640,7 @@ final class Battle {
             int right=g.material(mission,t.frame,u+1.75f,v+1.25f);
             if(probe==Probe.PIT){
                 if(right<=-2&&(left==right||left==0))return right;
-            }else if((shape==1||shape==-1)&&(left==shape||right==shape)
+            }else if((probe==Probe.TOSS||shape==1||shape==-1)&&(left==shape||right==shape)
                     &&(left==right||left==0||right==0))return shape;
         }
         return 0;
@@ -1031,7 +1032,7 @@ final class Battle {
         return r;
     }
     Shot shot(int id,int frame,float px,float py,float vx,float vy,float power,float g,float accel,boolean enemy){
-        Shot b=id==6473?new Lob():id==1856?new Drop(vy):enemy?new Round():new Shot();
+        Shot b=id==6473?new Lob():id==1856?new Drop(vy):(enemy||id==1256||id==1337)?new Round():new Shot();
         if(b instanceof Round){Round r=(Round)b;r.horizontal=vx;r.vertical=vy;}
         b.born=time;b.id=id;b.frame=frame;b.x=px;b.y=py;b.vx=vx;b.vy=vy;b.power=power;b.gravity=g;b.accel=accel;b.enemy=enemy;b.submerged=!enemy&&water;shots.add(b);return b;
     }
