@@ -95,6 +95,7 @@ final class Battle {
         boolean impact,submerged;
     }
     private Actor gate;
+    Elephant elephant;
     final Wildlife wildlife=new Wildlife();
     final ArrayList<Actor> actors=new ArrayList<>();
     final ArrayList<Shot> shots=new ArrayList<>();
@@ -109,7 +110,7 @@ final class Battle {
     void enter(int n){
         if(fortress!=null)fortress.dispose();
         fortress=null;journey=null;city=null;audio.stop(77);
-        wildlife.reset();gate=null;
+        wildlife.reset();gate=null;elephant=null;
         section=n;map=levels.maps[mission][n];
         actors.clear();shots.clear();effects.clear();rewards.clear();ammoFlash=recoilX=recoilY=0;
         for(Levels.Tile t:map.tiles)t.active=false;
@@ -157,6 +158,10 @@ final class Battle {
                 if(p.id==5806&&(p.typ==5||p.typ==6)){
                     gate=actor;gate.frame=p.typ==5?37:46;
                 }
+                if(mission==3&&section==7&&p.id==5567&&t.frame>=45){
+                    actor.drop="none";
+                    if(p.moves==-3)actor.y=t.y-100-random.nextInt(50);
+                }
                 if(mission==1&&(t.frame==7||t.frame==9)&&p.id==1827)actor.submerged=true;
                 if(mission==3&&section==16&&p.id==5567&&(t.frame==110||t.frame==113))
                     actor.y=t.y-random.nextInt(100);
@@ -166,7 +171,10 @@ final class Battle {
         }
     }
     void spawn(int id,float px,float py,int dir,String label,String drop){
-        Actor a=id==3372||id==3382?new Rolling():new Actor();a.id=id;a.x=px;a.y=py;a.face=dir;a.stance=label;a.drop=drop;
+        Actor a;
+        if(id==4909)a=elephant=new Elephant();
+        else a=id==3372||id==3382?new Rolling():new Actor();
+        a.id=id;a.x=px;a.y=py;a.face=dir;a.stance=label;a.drop=drop;
         a.boss=section==LAST[mission]&&(id==3269||id==3984||id==5257||id==6580||id==6629||id==6674||id==6763);
         a.enemy=a.boss||Actors.hostile(id);
         a.noScore=Actors.noScore(id);
@@ -260,6 +268,7 @@ final class Battle {
             vx=move*(duck?1.5f:6)*(water?.5f:1);
         }else vx=grounded?0:round(vx*95)/100f;
         float nx=MathUtils.clamp(x+vx,map.minX+6,map.maxX+584);
+        if(elephant!=null)nx=elephant.limit(x,nx);
         if(gate!=null&&gate.time==0&&nx>=550)nx=x;
         if(fortress!=null)nx=fortress.platformLimit(nx);
         if(journey!=null&&journey.onTrain())nx=journey.trainLimit(nx);
@@ -331,8 +340,10 @@ final class Battle {
             else vy=MathUtils.clamp(vy,-9,9);
         }else vy=min(15,vy+.85f);
         float before=y;
+        if(grounded&&elephant!=null&&elephant.land(this))return;
         if(grounded&&Landing.rebound(this))return;
         y+=vy;
+        if(!grounded&&elephant!=null&&elephant.land(this))return;
         if(!grounded&&vy>=0&&Landing.rebound(this))return;
         if(vy>=0&&water&&!grounded&&f<=y+vy){
             // landAction probes a tick ahead, then adjusts by up to five pixels.
@@ -438,7 +449,8 @@ final class Battle {
         }
     }
     void camera(){
-        float target=Levels.clampX(map,x-295);
+        float focus=elephant!=null&&elephant.mounted?elephant.x:x;
+        float target=Levels.clampX(map,focus-295);
         if(mission==3&&section==7&&!journey.boarded){target=0;x=MathUtils.clamp(x,35,575);}
         if(map.dir==1)target=max(camX,target);
         if(map.dir==-1)target=min(camX,target);
@@ -755,6 +767,7 @@ final class Battle {
         for(int i=actors.size()-1;i>=0;i--){
             Actor a=actors.get(i);
             if(a==gate||a.dead>0&&a.boss&&passed>0)continue;
+            if(a==elephant){elephant.step(this);continue;}
             if(a instanceof Rolling){
                 if(((Rolling)a).step(this))actors.remove(i);
                 continue;
@@ -865,6 +878,7 @@ final class Battle {
             if(a.id==1843||a.id==4249&&(a.dead!=0||a.hazard==null||!a.hazard.visible))continue;
             if(a.dead==0&&a.rifle!=null&&a.rifle.hidden())continue;
             if(abs(a.x-camX-295)>580||abs(a.y-camY-200)>520)continue;
+            if(a==elephant){elephant.draw(this);continue;}
             if(a==gate){art.draw(a.id,a.frame,gate.time,a.x-camX,a.y-camY);continue;}
             if(journey!=null&&journey.drawActor(a))continue;
             if(a.id==5774&&a instanceof Incoming&&((Incoming)a).rolling()){
