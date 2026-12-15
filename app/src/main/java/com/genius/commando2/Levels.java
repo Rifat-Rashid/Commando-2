@@ -2,6 +2,7 @@ package com.genius.commando2;
 import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.math.MathUtils;
 import java.util.ArrayList;
+import java.util.Random;
 
 final class Levels {
     final Ground ground=new Ground();
@@ -14,6 +15,12 @@ final class Levels {
     static class Spawn {
         int id,x,y,dir,mode,attacks,moves,typ,come,speed,target,child;
         boolean fixed,inAir;
+        int xRange,yRange,moveRange;
+        // A signed count after ~ adds or subtracts a draw in [0, count).
+        static int draw(Random random,int count){
+            return count==0?0:count<0?-random.nextInt(-count):random.nextInt(count);
+        }
+        int movement(Random random){return moves+draw(random,moveRange);}
         int minX=Integer.MIN_VALUE,maxX=Integer.MAX_VALUE;
         int patrolLeft,patrolRight;
         void limits(int origin,String field){
@@ -46,6 +53,13 @@ final class Levels {
     static final int[] BG={0,3502,4590,5811,6785};
     static String[] rows(String filename){return Gdx.files.internal(filename+".csv").readString("UTF-8").trim().split("\\r?\\n");}
     static int num(String s){return Integer.parseInt(s);}
+    static int range(String[] fields,int index){
+        String value=fields[index];
+        int split=value.indexOf('~');
+        if(split<0)return 0;
+        fields[index]=value.substring(0,split);
+        return num(value.substring(split+1));
+    }
     Levels(Art art){
         for(String line:rows("sections")){
             String[] a=line.split(",");
@@ -75,7 +89,9 @@ final class Levels {
         for(int mode=0;mode<2;mode++)for(String line:rows(mode==0?"spawns":"spawns1")){
             String[] a=line.split(",",-1);
             Tile t=tiles[num(a[0])][num(a[1])];if(t==null)continue;
-            Spawn p=new Spawn();p.mode=mode;p.id=num(a[2]);p.x=t.x+num(a[3]);p.y=t.y+num(a[4]);p.dir=num(a[5]);
+            Spawn p=new Spawn();
+            p.xRange=range(a,3);p.yRange=range(a,4);p.moveRange=range(a,8);
+            p.mode=mode;p.id=num(a[2]);p.x=t.x+num(a[3]);p.y=t.y+num(a[4]);p.dir=num(a[5]);
             String[] detail=a[6].split(":",-1);
             p.attacks=num(a[7]);p.moves=num(a[8]);p.fixed=num(a[9])!=0;p.inAir=num(a[10])!=0;p.typ=num(a[11]);
             if(a.length>=16){p.come=num(a[12]);p.speed=num(a[13]);p.target=num(a[14]);p.child=num(a[15]);}
