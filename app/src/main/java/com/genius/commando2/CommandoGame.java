@@ -2,6 +2,7 @@ package com.genius.commando2;
 import com.badlogic.gdx.*;
 import com.badlogic.gdx.graphics.*;
 import com.badlogic.gdx.graphics.g2d.*;
+import com.badlogic.gdx.graphics.glutils.PixmapTextureData;
 import com.badlogic.gdx.math.*;
 import com.badlogic.gdx.utils.Align;
 import static com.badlogic.gdx.Input.Keys.*;
@@ -82,16 +83,27 @@ public final class CommandoGame extends ApplicationAdapter {
     Weapons weapons;
     final Inventory equipment=new Inventory(this);
 
+    // Android can destroy the GL context while the game is in the background.
+    // Keep one pixmap per generated texture so libGDX can upload it again.
+    private static Texture managed(Pixmap pixels){
+        return new Texture(new PixmapTextureData(pixels,pixels.getFormat(),false,false,true));
+    }
+    private static void release(Texture texture){
+        texture.getTextureData().consumePixmap().dispose();
+        texture.dispose();
+    }
+
     @Override public void create(){
         batch=new SpriteBatch();
         font=new BitmapFont(true);
         font.setUseIntegerPositions(false);
         font.getRegion().getTexture().setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
+        Pixmap pixel=new Pixmap(1,1,Pixmap.Format.RGBA8888);
+        pixel.drawPixel(0,0,0xffffffff);white=managed(pixel);
         Pixmap pix=new Pixmap(128,128,Pixmap.Format.RGBA8888);
-        pix.setColor(1,1,1,1);pix.fill();white=new Texture(pix);
         pix.setBlending(Pixmap.Blending.None);
         pix.setColor(0);pix.fill();pix.setColor(0xf7db97ca);pix.fillCircle(64,64,62);
-        pix.setColor(0x191811b8);pix.fillCircle(64,64,59);button=new Texture(pix);pix.dispose();
+        pix.setColor(0x191811b8);pix.fillCircle(64,64,59);button=managed(pix);
         button.setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
         Pixmap grain=new Pixmap(128,128,Pixmap.Format.RGBA8888);
         java.util.Random noise=new java.util.Random(35);
@@ -99,7 +111,7 @@ public final class CommandoGame extends ApplicationAdapter {
             int v=noise.nextInt(226);
             grain.drawPixel(x,y,v*0x01010100|255);
         }
-        staticTile=new Texture(grain);grain.dispose();
+        staticTile=managed(grain);
         staticTile.setWrap(Texture.TextureWrap.Repeat,Texture.TextureWrap.Repeat);
         prefs=Gdx.app.getPreferences("userSave_file");
         for(int i=0;i<4;i++){
@@ -488,5 +500,5 @@ public final class CommandoGame extends ApplicationAdapter {
     public void audioFocus(boolean gained){if(audio!=null){if(!gained||paused)audio.pause();else audio.resume();}}
     @Override public void pause(){if(screen==0)paused=true;clearControls();audio.background();art.clear();}
     @Override public void resume(){elapsed=0;if(paused)audio.pause();else audio.resume();}
-    @Override public void dispose(){audio.dispose();art.dispose();staticTile.dispose();white.dispose();button.dispose();batch.dispose();font.dispose();}
+    @Override public void dispose(){audio.dispose();art.dispose();release(staticTile);release(white);release(button);batch.dispose();font.dispose();}
 }
