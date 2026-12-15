@@ -75,10 +75,12 @@ final class Fortress {
     }
     private void limit(float left,float right){b.x=MathUtils.clamp(b.x,left,right);}
     private void hold(float x){b.camX=min(b.camX,x);b.x=min(b.x,x+575);}
-    private boolean exit(int frame,int x,int y,int w,int h,int target){
-        Levels.Tile t=tiles[frame];
-        float u=b.x-t.x-x,v=b.y-t.y-y;
-        if(u<0||u>w||v<0||v>h)return false;
+    private boolean exit(int frame,String name,int target){
+        Levels.Tile tile=tiles[frame];
+        Art.Part marker=b.art.part(Levels.BG[4],frame,name);
+        int left=round((tile.x-b.camX+marker.m.m02)*20);
+        int top=round((tile.y-b.camY+marker.m.m12)*20);
+        if(!Landing.rectangle(marker,left,top,round((b.x-b.camX)*20),round((b.y-b.camY)*20),false))return false;
         next=target;
         return true;
     }
@@ -86,11 +88,11 @@ final class Fortress {
     boolean step(){
         initializeTiles();
         switch(section){
-        case 1:return exit(18,368,41,35,35,2);
+        case 1:return exit(18,"changer",2);
         case 3:return bridge();
         case 4:
             if(live(41,6415)){hold(2650);return false;}
-            return exit(41,555,284,35,60,6);
+            return exit(41,"changer",6);
         case 5:
             for(int i=0;i<gas.length;i++){
                 if(gas[i]<0)continue;
@@ -113,10 +115,10 @@ final class Fortress {
             break;
         case 7:
             if(live(53,0)){b.camY=0;b.y=max(0,b.y);if(b.y<=59)b.x=min(b.x,185);return false;}
-            return exit(54,0,60,35,60,8);
+            return exit(54,"changer",8);
         case 8:
             helicopter();
-            return exit(64,0,0,590,60,9);
+            return exit(64,"changer",9);
         case 10:
             if(live(72,5567)){
                 for(int i=0;i<b.actors.size();i++){
@@ -126,24 +128,24 @@ final class Fortress {
                     }
                 }
             }
-            return exit(72,555,117,35,60,11)||exit(72,555,276,35,60,13);
+            return exit(72,"changer1",11)||exit(72,"changer2",13);
         case 11:
             if(live(76,3193)){hold(0);return false;}
             break;
-        case 12:return exit(81,133,144,35,30,17)||exit(81,555,282,35,60,15);
+        case 12:return exit(81,"changer1",17)||exit(81,"changer2",15);
         case 13:
             if(live(86,5567)||live(86,6435)){limit(0,625);return false;}
             break;
-        case 14:return exit(91,634,196,35,30,17)||exit(91,765,313,35,60,15);
+        case 14:return exit(91,"changer1",17)||exit(91,"changer2",15);
         case 15:limit(0,550);break;
         case 16:
             if(live(101,2869)||live(101,3193)){b.camY=0;b.y=max(0,b.y);if(b.y<=59)b.x=max(b.x,315);return false;}
-            return exit(103,0,147,35,60,17);
+            return exit(103,"changer",17);
         case 17:case 19:case 21:limit(50,550);break;
         case 18:
             if(live(111,2741)){b.camY=0;b.y=max(0,b.y);if(b.y<=59)b.x=min(b.x,283);return false;}
-            return exit(113,555,147,35,60,19);
-        case 20:return exit(123,0,147,35,60,21);
+            return exit(113,"changer",19);
+        case 20:return exit(123,"changer",21);
         case 22:
             if(live(131,3093)||live(131,4508)){hold(0);return false;}
             break;
@@ -153,9 +155,7 @@ final class Fortress {
         case 24:ascent();return false;
         }
         Levels.Section map=b.map;
-        float u=b.x-b.camX,v=b.y-b.camY;
-        return b.camX>=map.maxX && (map.ex<0||abs(u-map.ex)<=5)
-            && (map.low<0||v<=map.low||v>=map.high);
+        return b.camX>=map.maxX&&map.atExit(b.x-b.camX,b.y-b.camY);
     }
 
     // Shape 6477 inside the bridge. The g instance scales y by 65486/65536.
@@ -246,7 +246,7 @@ final class Fortress {
             }else if(vines[i]>1&&vines[i]<13)vines[i]++;
         }
         if(!initialized[35]||live(35,0)){limit(2410,2870);return false;}
-        return exit(35,0,330,35,60,4)||exit(35,555,330,35,60,5);
+        return exit(35,"changer1",4)||exit(35,"changer2",5);
     }
 
     private void helicopter(){

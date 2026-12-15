@@ -51,6 +51,10 @@ final class Landing {
         if(!prop(a))return sample(a,p,x,y,pixel);
         int left=Math.round(((a.x-b.camX)*a.face+p.m.m02)*20),top=Math.round((a.y-b.camY+p.m.m12)*20);
         int gx=Math.round((x-b.camX)*20)*a.face,gy=Math.round((y-b.camY)*20);
+        return rectangle(p,left,top,gx,gy,pixel);
+    }
+    // Props and scene changers share a 35 x 35 local rectangle.
+    static boolean rectangle(Art.Part p,int left,int top,int gx,int gy,boolean pixel){
         float sx=p.m.m00,sy=p.m.m11;
         if(gx<left||gy<top||gx>left+Math.round(700*sx)||gy>top+Math.round(700*sy))return false;
         double u=Math.rint(gx/sx)-Math.rint(left/sx),v=Math.rint(gy/sy)-Math.rint(top/sy);

@@ -36,6 +36,9 @@ final class Levels {
     }
     static class Section {
         int dir,sx,sy,ex,low,high,minX,maxX,minY,maxY;
+        boolean atExit(float x,float y){
+            return (ex<0||Math.abs(x-ex)<=5)&&(low<0||y<=low||y>=high);
+        }
         ArrayList<Tile> tiles=new ArrayList<>();
 
         // A side copy is unnecessary where the neighboring panel covers
