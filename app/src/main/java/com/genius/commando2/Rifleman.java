@@ -119,6 +119,12 @@ final class Rifleman {
         }
     }
 
+    void startle(Battle b,Battle.Actor a){
+        if(moves<50)return;
+        b.audio.play(89);
+        pose=STAND;moves=1+b.random.nextInt(2);show(a,260);
+    }
+
     private void step(Battle b,Battle.Actor a) {
         double distance=hypot(b.x-a.x,b.y-a.y);
         float screen=a.x-b.camX;
@@ -167,8 +173,7 @@ final class Rifleman {
             int w=b.game.loadout[b.weapon];
             if(moves>=53&&distance<200&&(a.x-b.x)*a.face>=0&&abs(a.y-b.y)<100
                     ||b.cycle>0&&w>=15&&screen<590) {
-                b.audio.play(89);
-                pose=STAND;moves=1+b.random.nextInt(2);show(a,260);
+                startle(b,a);
             }
         } else if(a.frame==260) {
             if(a.time>=17)walk(b,a);

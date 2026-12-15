@@ -379,6 +379,10 @@ final class Hazards {
         vy=min(15,vy+.85f);
         if(a.y+vy>=floor){a.y=floor;vy=0;}else a.y+=vy;
     }
+    void wake(Battle b,Battle.Actor a){
+        if(abs(a.x-b.x)>1)a.face=a.x>b.x?1:-1;
+        if(state!=2)state=1;
+    }
     private void crocodile(Battle b,Battle.Actor a){
         boolean locked=a.limit!=Integer.MIN_VALUE&&b.camX+1>=a.limit;
         // A player against the camera stop must not push the crocodile's
