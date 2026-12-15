@@ -169,6 +169,8 @@ final class Battle {
         for(int i=0;i<map.tiles.size();i++){
             Levels.Tile t=map.tiles.get(i);
             if(t.active||t.x<camX-750||t.x>camX+750||t.y>camY+520||t.y+t.height<camY-120)continue;
+            // The bridge team appears together when the camera reaches the span.
+            if(mission==4&&t.frame==31&&camX<t.x)continue;
             // The previous panel must be within 50 px of the left edge.
             if(mission==4&&section==6&&t.frame>=51&&(fortress==null||!fortress.roadOpen()))continue;
             if(mission==4&&t.frame==140&&t.x-camX>=640)continue;
@@ -193,10 +195,16 @@ final class Battle {
                     if(city==null||!city.rockReady)continue;
                     city.rockReady=false;
                 }
-                int spawnX=p.id==5644?p.x+random.nextInt(p.typ):p.x;
-                spawn(p.id,spawnX,p.y,p.dir,p.label,p.drop);
+                int spawnX=p.x+Levels.Spawn.draw(random,p.xRange);
+                // City waves choose a floor only when the group is released.
+                int spawnY=mission==2?p.y:p.y+Levels.Spawn.draw(random,p.yRange);
+                spawn(p.id,spawnX,spawnY,p.dir,p.label,p.drop);
                 Actor actor=actors.get(actors.size()-1);
                 actor.source=p;
+                if(p.id==5761){
+                    actor.frame=p.typ<0?1+random.nextInt(-p.typ):p.typ;
+                    actor.time=actor.frame-1;
+                }
                 if(actor instanceof Boulder)((Boulder)actor).place(p);
                 if(p.id==3386)actor.drop="none";
                 if(actor.armored()&&p.moves==-1)actor.frame=1;
@@ -211,13 +219,8 @@ final class Battle {
                 if(p.id==5806&&(p.typ==5||p.typ==6)){
                     gate=actor;gate.frame=p.typ==5?37:46;
                 }
-                if(mission==3&&section==7&&p.id==5567&&t.frame>=45){
-                    actor.drop="none";
-                    if(p.moves==-3)actor.y=t.y-100-random.nextInt(50);
-                }
+                if(mission==3&&section==7&&p.id==5567&&t.frame>=45)actor.drop="none";
                 if(mission==1&&(t.frame==7||t.frame==9)&&p.id==1827)actor.submerged=true;
-                if(mission==3&&section==16&&p.id==5567&&(t.frame==104||t.frame==110||t.frame==113))
-                    actor.y=t.y-random.nextInt(100);
                 for(int[] lock:Cues.LOCKS)
                     if(lock[0]==mission&&lock[1]==t.frame&&lock[2]==p.mode&&lock[3]==p.id&&lock[4]+t.x==p.x&&lock[5]+t.y==p.y)actor.limit=lock[6];
             }

@@ -24,7 +24,7 @@ final class Rifleman {
     private void init(Battle b,Battle.Actor a) {
         if(a.source!=null) {
             attacks=a.source.attacks;
-            moves=a.source.moves;
+            moves=a.source.movement(b.random);
             fixed=a.source.fixed;
             inAir=a.source.inAir;
         }

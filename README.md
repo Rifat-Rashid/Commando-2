@@ -16,6 +16,10 @@ A landscape Android game built with Java and libGDX. Play four missions offline 
 | --- | --- |
 | ![Parachutists landing on the moving train](screenshots/train.png) | ![Facing the mechanical crab on the trestle](screenshots/trestle.png) |
 
+| Mission 3 · Temple traps | Mission 4 · Forest village |
+| --- | --- |
+| ![Beams lighting up in sequence across the temple floor](screenshots/traps.png) | ![Villagers gathered around the cooking pot](screenshots/forest.png) |
+
 ### Mission 2 river crossing
 
 Splashes push the floating barrel away from the impact. Aim just to its right to bring it close, then jump aboard. Aim into the acid just behind the barrel to move toward the far bank.

@@ -52,7 +52,6 @@ final class Fortress {
                 }
                 if(a.id==6518||a.id==489)vehicle=a;
                 if(a.id==6560||a.id==6568||a.id==6510||a.id==6534)a.block=true;
-                if(frame==31)a.enemy=false; // Wait for the bridge ambush trigger.
             }
         }
     }
@@ -211,7 +210,6 @@ final class Fortress {
             for(int i=0;i<b.actors.size();i++){
                 Battle.Actor a=b.actors.get(i);
                 if(a.dead!=0||a.source==null||!tiles[31].actors.contains(a.source))continue;
-                a.enemy=true;
                 // Parachutes start above the normal actor activation window.
                 if(a.id==5567&&a.y<b.camY-180)a.y+=2;
             }

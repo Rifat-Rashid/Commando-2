@@ -102,7 +102,7 @@ final class City {
                 Levels.Spawn p=pattern.get(i);
                 float x=p.x,y=p.y;
                 if(tile.frame==49)x+=b.camX-tile.x;
-                if((tile.frame==17||tile.frame==19)&&y==190)y=340-150*b.random.nextInt(2);
+                if(p.yRange!=0)y+=150*Levels.Spawn.draw(b.random,p.yRange);
                 Actor a=spawn(p,x,y);
                 if(a.id==4581)a.opponent=new Opponents(b,a);
                 if(a.id==4252){a.width=15;a.height=30;a.enemy=true;}

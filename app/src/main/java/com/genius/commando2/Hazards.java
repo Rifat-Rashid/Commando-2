@@ -16,7 +16,6 @@ final class Hazards {
             case 1887:a.width=79;a.height=22;break;
             case 6128:
                 a.width=73;a.height=18;
-                if(a.source!=null)a.y+=b.random.nextInt(50)-25;
                 wait=590+b.random.nextInt(50);vy=2;break;
             case 4249:a.width=21;a.height=14;break;
             case 4985:
@@ -39,7 +38,11 @@ final class Hazards {
             case 6628:a.hazard.shellStep(b,a);return true;
             case 6669:case 6670:missileStep(b,a);return true;
             case 1887:case 6128:case 4249:case 4985:case 5620:case 5644:
-            case 5664:case 5747:case 5761:break;
+            case 5664:break;
+            case 5747:case 5761:
+                if(a.stun>0)a.stun--;
+                laser(b,a);
+                return true;
             default:return false;
         }
         if(a.hazard==null){a.hazard=new Hazards(b,a);a.time=0;}
@@ -74,7 +77,6 @@ final class Hazards {
                         b.electrocute(20+3*b.game.difficulty);
                 }
                 break;
-            default:h.laser(b,a);
         }
         return true;
     }
@@ -153,7 +155,7 @@ final class Hazards {
         if(a.frame<(bomber?99:94))a.frame++;
         return abs(a.x-b.camX-295)>1000||abs(a.y-b.camY-200)>1000;
     }
-    private void laser(Battle b,Battle.Actor a){
+    private static void laser(Battle b,Battle.Actor a){
         int f=a.frame=1+a.time%49;
         if(f<29||b.hit>0||b.death>0)return;
         // Resolve collision from the same placed points that define the visible
