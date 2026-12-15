@@ -120,6 +120,7 @@ final class Art {
     private static final float[] MONO={.3086f,.6094f,.082f,0, .3086f,.6094f,.082f,0, .3086f,.6094f,.082f,0};
     int beamFrame,launchFrame=1,cannonFrame=1;
     private RocketCrew crew;
+    private Opponents jeep;
     private int actorTick;
     private Pixmap photo;
     void setPhoto(Pixmap pixels){
@@ -241,9 +242,10 @@ final class Art {
         stack[0].setToTrnRotScl(x,y,tilt,a.face,1);
         float[] filter=a.strong?STRONG:null;
         crew=a.crew;
+        jeep=a.id==4581?a.opponent:null;
         actorTick=tick;
         render(a.id,a.frame,a.time,0,scale,scale,scale,alpha,dr,dg,db,0,filter);
-        crew=null;
+        crew=null;jeep=null;
         int age=tick-a.contactTick;
         if(age>=0&&age<11){
             stack[0].translate(0,-a.contactHeight*.5f);
@@ -463,6 +465,18 @@ final class Art {
             }
             if(p.id==6591||p.id==6662||p.id==6645)f=1+time;
             if((id==6575||id==6594||id==6585||id==6665||id==6648||id==6637)&&frame==9&&p.id==1294&&time>=31)continue;
+            if(id==3794&&p.id==1899){
+                if(frame!=1||time>=60)continue;
+                f=1+time;
+            }
+            if(id==4581&&jeep!=null){
+                if(p.id==4580)child.rotate(jeep.wheel);
+                if(p.id==3193){
+                    if(jeep.manFrame==0)continue;
+                    child.scale(jeep.manFace,1);
+                    f=jeep.manFrame;t=jeep.manAge;
+                }
+            }
             if(id==3269&&boss!=null){
                 if(p.id==3193){f=boss.manFrame;t=boss.manTime;}
                 if(p.id==3206)t=boss.stoneTime;
