@@ -24,10 +24,6 @@ final class Hazards {
                 break;
             case 5620:a.width=20;a.height=30;break;
             case 5644:a.width=20;a.height=70;speed=4+b.random.nextInt(3);break;
-            case 5664:
-                if(a.source!=null&&a.source.typ==2){a.frame=18;a.enemy=false;}
-                else{a.frame=1;a.hp=a.max=15*(1+b.game.difficulty);}
-                break;
         }
     }
     static boolean tick(Battle b,Battle.Actor a){
@@ -35,8 +31,7 @@ final class Hazards {
             case 6121:a.hazard.track(b,a);return true;
             case 6628:a.hazard.shellStep(b,a);return true;
             case 6669:case 6670:missileStep(b,a);return true;
-            case 1887:case 6128:case 4249:case 4985:case 5620:case 5644:
-            case 5664:break;
+            case 1887:case 6128:case 4249:case 4985:case 5620:case 5644:break;
             case 5747:case 5761:
                 if(a.stun>0)a.stun--;
                 laser(b,a);
@@ -63,18 +58,6 @@ final class Hazards {
             case 4985:h.crocodile(b,a);break;
             case 5620:h.plant(b,a);break;
             case 5644:h.insect(b,a);break;
-            case 5664:
-                if(a.frame==18){
-                    boolean live=false;
-                    for(int i=0;i<b.actors.size();i++){
-                        Battle.Actor other=b.actors.get(i);
-                        if(other.id==5664&&other!=a&&other.dead==0){live=true;break;}
-                    }
-                    if(!live){a.dead=1;a.frame=27;b.audio.play(44);}
-                    else if(a.time%6==2&&b.x>=a.x-8&&b.x<=a.x+96&&b.y>=a.y-6&&b.y-b.bodyHeight()<=a.y+74)
-                        b.electrocute(20+3*b.game.difficulty);
-                }
-                break;
         }
         return true;
     }
@@ -101,7 +84,6 @@ final class Hazards {
                 a.hazard.vy=0;
                 return true;
             case 5620:if(b.captor==a)b.captor=null;frame=23;sound=98;break;
-            case 5664:frame=10;sound=52;break;
             case 5747:frame=52;sound=56;break;
             case 5761:frame=62;sound=56;break;
             default:return false;
