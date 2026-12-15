@@ -225,14 +225,12 @@ final class Hazards {
         s.vy+=s.gravity;
         s.y+=s.vy;
         int material=b.levels.material(b.mission,b.map,s.x,s.y);
-        if(material==-1&&s.bounce==0){
-            s.bounce=1;b.audio.play(85);b.effect(985,0,s.x,s.y,15);
-        }
+        if(material==-1)b.crossWater(s);
         if(material!=1){
             if(abs(s.x-b.x)>12||s.y>b.y||s.y<b.y-b.bodyHeight())return false;
             b.enemyHit(s.power);
         }
-        b.effect(1856,9,s.x,s.y,27);b.audio.play(90);
+        b.effect(1856,9,s.x,s.y,27).submerged=s.submerged;b.audio.play(90);
         return true;
     }
     // A separate moving clip with its own health and no score.
@@ -408,7 +406,8 @@ final class Hazards {
             if(locked)state=1;
             if(water){
                 float next=a.x-(3+b.random.nextInt(3))*a.face;
-                if(withinWaterX(next))a.x=next;else a.face=-a.face;
+                if(withinWaterX(b,next))a.x=next;else a.face=-a.face;
+                dx=a.x-b.x;distance=hypot(dx,dy);
             }
             if(distance<(water?150:250)&&a.face*dx>=0)state=1;
             else if(a.x<b.camX){a.face=dx>0?1:-1;state=1;}
@@ -422,18 +421,21 @@ final class Hazards {
             a.frame=distance<=70?34:23;
             a.x+=(distance<=70?1:-1)*(7+b.game.difficulty)*a.face;
             fall(b,a);
-        }else if(--wait<0){
-            float aim=95*a.face-dx;
-            if(abs(aim)>12)vx=copySign(6f,aim);
-            if(abs(dy)>8)vy=copySign(4f,-dy);
-            if(withinWaterX(a.x+vx))a.x+=vx;
-            float bottom=1130;
-            if(a.y+vy>bottom-150&&a.y+vy<bottom)a.y+=vy;
+        }else{
+            if(--wait<0){
+                float aim=95*a.face-dx;
+                if(abs(aim)>12)vx=copySign(6f,aim);
+                if(abs(dy)>8)vy=copySign(4f,-dy);
+            }
+            if(withinWaterX(b,a.x+vx))a.x+=vx;
+            float next=a.y+vy;
+            if(b.mission==1?next>460&&next<520:next>980&&next<1130)a.y=next;
             vx=round(vx*95)/100f;vy=round(vy*95)/100f;
         }
     }
-    // Stage 3 section 7, tile-local movement limits from frames 39, 42 and 43.
-    private boolean withinWaterX(float x){
+    // World limits from stage 1 frames 8 and 10 and stage 3 frames 39, 42 and 43.
+    private boolean withinWaterX(Battle b,float x){
+        if(b.mission==1)return x>(homeX>=5310?4810:3630)&&x<5410;
         if(homeX<590)return x>0&&x<540;
         if(homeX<2360)return x>1180&&x<2360;
         return x>1770&&x<2500;

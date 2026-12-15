@@ -157,7 +157,10 @@ final class Journey {
             bridgeDown=true;a.frame=9;
             for(int i=0;i<b.actors.size();i++)if(b.actors.get(i).id==5723)b.actors.get(i).dead=1;
         }
-        if(a.id==4985&&b.section==7&&!boarded){boarded=true;target=800;b.map.dir=1;}
+        // Only the first crocodile placed on frame 39 releases the vertical camera.
+        if(b.mission==3&&b.section==7&&!boarded&&a.id==4985&&a.source!=null&&a.source.x==450){
+            boarded=true;target=800;b.map.dir=1;
+        }
     }
     void step(){
         if(b.mission==1&&b.section==1){

@@ -56,7 +56,7 @@ final class Rewards {
         if(kind<0)return;
         Item item=new Item();
         item.x=round(a.x);item.y=round(a.y);item.kind=kind;
-        item.submerged=a.id==4804||battle.levels.material(battle.mission,battle.map,item.x,item.y)==-1;
+        item.submerged=a.submerged||a.id==4804||battle.levels.material(battle.mission,battle.map,item.x,item.y)==-1;
         items.add(item);
     }
 
