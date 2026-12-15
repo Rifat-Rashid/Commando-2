@@ -10,8 +10,7 @@ final class Elephant extends Battle.Actor {
     float back(){return y-137+offset;}
 
     float limit(float from,float to){
-        if(finished)return to;
-        if(!mounted)return to<x?to:from;
+        if(finished||!mounted)return to;
         return Math.abs(to-x)<50?to:Math.max(x-50,Math.min(x+50,from));
     }
 
@@ -23,6 +22,7 @@ final class Elephant extends Battle.Actor {
         if(b.y>top+15||b.y+b.vy<top)return false;
         b.y=top;b.grounded=true;b.vy=0;
         if(!mounted&&!finished&&b.death==0){
+            b.walkRight=Float.POSITIVE_INFINITY;
             mounted=true;rising=true;b.audio.play(58);
         }
         return true;
@@ -61,6 +61,7 @@ final class Elephant extends Battle.Actor {
         for(int i=0;i<5&&b.levels.material(b.mission,b.map,x,y+1)==0;i++)y++;
         for(int i=0;i<5&&b.levels.material(b.mission,b.map,x,y-1)>0;i++)y--;
         if(x+speed>=source.x+3075){
+            b.clearWalkBounds();
             mounted=false;finished=true;frame=9;time=0;kneelStart=offset;
             return;
         }

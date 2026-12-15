@@ -223,8 +223,7 @@ final class Journey {
             if(anchor>=0&&!boarded&&!shaftClear){
                 if(b.section==8&&b.y<=-1400&&b.grounded)shaftClear=true;
                 b.camX=min(anchor,b.camX);
-                int right=b.section==8?520:b.section==9?470:330;
-                b.x=min(b.x,anchor+right);
+                if(b.section!=16)b.x=min(b.x,anchor+(b.section==8?520:470));
                 if(b.section==9&&b.y>400)b.x=max(b.x,anchor+75);
                 if(b.section==8&&b.y<90)b.x=max(b.x,anchor+125);
                 if(b.section==16){
@@ -274,6 +273,7 @@ final class Journey {
             shaftClear=true;b.arrow=61;
         }
         if(a.id==5720){
+            b.walkRight=Float.POSITIVE_INFINITY;
             bridgeDown=true;a.frame=9;
             for(int i=0;i<b.actors.size();i++)if(b.actors.get(i).id==5723)b.actors.get(i).dead=1;
         }
