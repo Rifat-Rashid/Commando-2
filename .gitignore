@@ -6,3 +6,21 @@ build/
 *.jks
 *.keystore
 .kotlin/
+
+# Local workspace and build outputs
+/analysis/
+/tools/
+/docs/
+/captures/
+/init.md
+/GITHUB_WORKFLOW.md
+*.swf
+*.as
+*.apk
+*.aab
+*.apks
+*.log
+__pycache__/
+.externalNativeBuild/
+.cxx/
+.env
