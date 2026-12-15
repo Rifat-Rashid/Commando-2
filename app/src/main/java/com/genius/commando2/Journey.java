@@ -6,6 +6,9 @@ import java.util.ArrayList;
 /** Camera key points and scripted scenery for the first three missions. */
 final class Journey {
     final Battle b;
+    final boolean tower;
+    boolean climbing;
+    private boolean summit,exitShown;
     final ArrayList<int[]> steps=new ArrayList<>();
     final ArrayList<int[]> camera=new ArrayList<>();
     private static final int[] HOMES={450,455,465,470,475,477,482,488};
@@ -82,6 +85,7 @@ final class Journey {
     int burst,gunSide,gunTick,headTick;
     Journey(Battle battle){
         b=battle;
+        tower=b.mission==3&&b.section==15;
         if(b.mission==3){
             if(b.section==7)b.map.dir=2;
             devices();
@@ -89,7 +93,7 @@ final class Journey {
         for(int[] c:Cues.CAMERA)if(c[0]==b.mission&&c[1]==b.section)camera.add(c);
         for(int[] s:Cues.STEPS){
             Levels.Tile t=b.levels.tiles[b.mission][s[1]];
-            if(s[0]==b.mission&&b.map.tiles.contains(t))steps.add(new int[]{s[2],s[3]+t.x,s[4]+t.y,s[5]});
+            if(s[0]==b.mission&&b.map.tiles.contains(t))steps.add(new int[]{s[2],s[3]+t.x,s[4]+t.y,s[5],t.frame});
         }
         if(b.mission==1&&b.section==1){
             pig1=max(0,b.random.nextInt(61)-1);
@@ -153,19 +157,80 @@ final class Journey {
         }
         return f;
     }
+    // Panel 96 starts the vertical scroll. Panel 100 releases the guard on landing.
+    private void startStep(int frame){
+        if(frame==96)climbing=true;
+        if(frame!=100||summit)return;
+        summit=true;
+        for(Levels.Spawn p:b.levels.tiles[3][100].actors){
+            if(p.mode!=min(1,b.game.difficulty))continue;
+            b.spawn(p.id,p.x,p.y,p.dir,p.label,p.drop);
+            b.actors.get(b.actors.size()-1).source=p;
+        }
+    }
+    private boolean onSurface(Art.Part g,float left,float top,float x,float y){
+        return Landing.rectangle(g,round((left-b.camX+g.m.m02)*20),round((top-b.camY+g.m.m12)*20),
+                round((x-b.camX)*20),round((y-b.camY)*20),true);
+    }
+    boolean onStep(int[] step,float x,float y){
+        return onSurface(b.art.part(step[0],step[3],"g"),step[1],step[2],x,y);
+    }
+    boolean towerLanding(float probe){
+        float top=9999;
+        for(int i=devices.size()-1;i>=0;i--){
+            Device d=devices.get(i);
+            if(d.type!=1)continue;
+            Battle.Actor a=d.actor;
+            Art.Part g=b.art.part(5806,1,"g");
+            if(onSurface(g,a.x,a.y,b.x,probe)){
+                top=a.y+g.m.m12;
+                break;
+            }
+        }
+        if(top==9999)for(int i=steps.size()-1;i>=0;i--){
+            int[] step=steps.get(i);
+            if(!b.levels.tiles[3][step[4]].active||!onStep(step,b.x,probe))continue;
+            if(!b.grounded&&step[3]==9)startStep(step[4]);
+            top=step[2]+13;
+            break;
+        }
+        if(top==9999)return false;
+        if(!b.grounded)b.vx=0;
+        b.vy=Battle.footAdjustment(b.y,top);
+        b.y+=b.vy;b.grounded=true;
+        return true;
+    }
+    private static float pan(float origin,float target){
+        double y=round(origin*20)/20.0,d=target-y;
+        return abs(d)<=2?target:(int)((y+signum(d)*max(1,abs(d)/30))*20)/20f;
+    }
+    void climb(){
+        if(summit){
+            b.camX=pan(b.camX,590);
+            b.camY=pan(b.camY,-1600);
+        }
+        b.camY=max(-1600,Battle.scroll(b.camY,b.y-b.camY-220,b.vy,-1));
+    }
     boolean track(){
+        if(tower){
+            if(!shaftClear)b.camX=min(590,b.camX);
+            else{
+                b.camY=pan(b.camY,-1600);
+                if(!exitShown&&b.camX==b.map.maxX){exitShown=true;b.arrow=61;}
+            }
+            return true;
+        }
         if(b.mission==3){
             // The scroll direction changes at the shaft. In particular a jump
             // to a right-hand ledge must not scroll the left ledges away.
-            int anchor=b.section==8?1180:b.section==9?1770:b.section==15?590:b.section==16?2360:-1;
+            int anchor=b.section==8?1180:b.section==9?1770:b.section==16?2360:-1;
             if(anchor>=0&&!boarded&&!shaftClear){
                 if(b.section==8&&b.y<=-1400&&b.grounded)shaftClear=true;
                 b.camX=min(anchor,b.camX);
-                int right=b.section==8?520:b.section==9?470:b.section==15&&b.y> -1270?410:b.section==16?330:585;
+                int right=b.section==8?520:b.section==9?470:330;
                 b.x=min(b.x,anchor+right);
                 if(b.section==9&&b.y>400)b.x=max(b.x,anchor+75);
                 if(b.section==8&&b.y<90)b.x=max(b.x,anchor+125);
-                if(b.section==15&&b.y<90)b.x=max(b.x,anchor+155);
                 if(b.section==16){
                     if(!bridgeDown)b.camY=0;
                     else if(b.y-b.camY>=180){
@@ -188,8 +253,7 @@ final class Journey {
             int[] p=camera.get(i);if(b.camX>p[2])target=p[3];
         }
         // Scripted pans write the display position back in whole twips each tick.
-        double y=round(b.camY*20)/20.0,d=target-y;
-        b.camY=abs(d)<=2?target:(int)((y+signum(d)*max(1,abs(d)/30))*20)/20f;
+        b.camY=pan(b.camY,target);
         return true;
     }
     void killed(Battle.Actor a){
@@ -209,7 +273,8 @@ final class Journey {
             }
             b.arrow=0;
         }
-        if(b.mission==3&&(b.section==9&&a.id==1806||b.section==15&&(a.id==5589||a.id==6435))){
+        if(tower&&a.armored())shaftClear=true;
+        if(b.mission==3&&b.section==9&&a.id==1806){
             shaftClear=true;b.arrow=61;
         }
         if(a.id==5720){
