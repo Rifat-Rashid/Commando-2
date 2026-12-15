@@ -962,23 +962,22 @@ final class Battle {
         // Center the ascent so the outer mounts stay clear of the right-hand controls.
         if(mission==4&&section==24)shift*=MathUtils.clamp(1+camY/400,0,1);
         game.batch.setTransformMatrix(world.setToTranslation(shift+shakeX,shakeY,0));
-        // Fill uncovered edges of single-panel rooms and vertical turns with their own scenery.
+        // Reflect only exposed scenery. Flipped rooms have their bitmap
+        // origin on the right, so the copies there must face forward.
         for(int i=0;i<map.tiles.size();i++){
             Levels.Tile t=map.tiles.get(i);
-            if(t.y>camY+400||t.y+t.height<camY||abs(t.x-camX+shift)>590+side)continue;
-            Art.Part[] parts=art.clips[Levels.BG[mission]].frames[t.frame-1];
-            for(Art.Part p:parts){
-                Art.Clip c=art.clips[p.id];
-                if(c==null||c.frames==null||c.frames.length!=1)continue;
-                for(Art.Part fill:c.frames[0]){
-                    Art.Clip img=art.clips[fill.id];
-                    if(img==null||img.w<590||img.h<400)continue;
-                    float sx=t.x-camX+p.m.m02+fill.m.m02;
-                    float sy=t.y-camY+p.m.m12+fill.m.m12;
-                    if(sx+shift>-side)art.draw(fill.id,1,0,sx,sy,-1,1,0);
-                    if(sx+shift+img.w<590+side)art.draw(fill.id,1,0,sx+2*img.w,sy,-1,1,0);
-                }
-            }
+            if(t.backdrop==0||t.y>=camY+400||t.y+t.height<=camY)continue;
+            float x=t.x-camX,y=t.y-camY;
+            int w=art.clips[t.backdrop].w;
+            if(x+shift>=590+side+w||x+shift+2*w<=-side)continue;
+            float top=max(t.y,camY),bottom=min(t.y+t.height,camY+400);
+            // The stairwell exit sign starts 96 px in. Extend only the
+            // blank wall beside it so a second arrow never points back.
+            float wall=t.backdrop==6005?max(1,side/90):1;
+            if(x+shift> -side&&!map.covered(t.x-w,top,bottom))
+                art.draw(t.backdrop,1,0,t.reversed?x-w:x,y,t.reversed?1:-wall,1,0);
+            if(x+shift+w<590+side&&!map.covered(t.x+w,top,bottom))
+                art.draw(t.backdrop,1,0,t.reversed?x+w:x+2*w,y,t.reversed?wall:-1,1,0);
         }
         for(int i=0;i<map.tiles.size();i++){
             Levels.Tile t=map.tiles.get(i);
