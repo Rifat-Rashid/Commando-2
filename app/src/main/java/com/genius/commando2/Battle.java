@@ -19,6 +19,23 @@ final class Battle {
     private float pointerX,pointerY;
     private int recoilX,recoilY;
     private boolean trigger,shooting,settling;
+    // Guards and animals read one flag. Delayed callbacks can clear it
+    // during a held shot, and swapping slots does not fire a new press.
+    boolean alert;
+    private int alertOn,alertOff;
+    void explosion(int weapon){
+        // The tracer replaces its first callback with the clear action.
+        if(weapon==38)alertOff|=1<<5;
+        else{alertOn|=1<<5;alertOff|=1<<10;}
+    }
+    void enemyBlast(){
+        alertOn|=1<<5;alertOff|=1<<6;
+    }
+    private void advanceAlerts(){
+        alertOn>>>=1;alertOff>>>=1;
+        if((alertOn&1)!=0)alert=true;
+        if((alertOff&1)!=0)alert=false;
+    }
     final com.badlogic.gdx.math.Affine2 hand=new com.badlogic.gdx.math.Affine2();
     final Projectiles projectiles=new Projectiles(this);
     final Random random=new Random();
@@ -182,6 +199,7 @@ final class Battle {
     private void enter(int n,boolean keepMeter){
         if(fortress!=null)fortress.dispose();
         fortress=null;journey=null;city=null;audio.stop(77);
+        alert=false;alertOn=alertOff=0;
         wildlife.reset();gate=grid=null;foregroundX=0;elephant=null;meter=null;
         // A room change repositions the same player. Only a fresh
         // start or a checkpoint recovery clears the injury timers.
@@ -369,6 +387,8 @@ final class Battle {
             if(gate.time==2)audio.play(108);
         }
         if(death>0){advanceDefeat();return;}
+        advanceAlerts();
+        if(mission==1&&section==1)journey.farm();
         if(intro>0){
             int frame=time+1;
             if(mission==1){
@@ -479,7 +499,7 @@ final class Battle {
         updateActors();updateShots();
         updateEffects();
         if(death>0)return;
-        wildlife.step(this,shooting&&w>=15&&cycle!=0);
+        wildlife.step(this);
         if(!cliff())camera(travel);
         activate();
         if(fortress!=null){if(fortress.step()&&!wiping)passed=1;}
@@ -493,10 +513,11 @@ final class Battle {
         if(trigger!=fire){
             trigger=fire;
             if(!fire){
-                shooting=false;
+                shooting=alert=false;
                 settling=hasBody();
             }else if(!settling){
                 shooting=true;
+                if(w>=15&&ammo[weapon]>0)alert=true;
                 // A first touch supplies the cursor position a mouse already had.
                 if(!hover)aimAtPointer();
             }
@@ -879,7 +900,7 @@ final class Battle {
         if(vy<0)vy=3;
         if(death==0&&power>10&&captor==null){
             hit+=INJURY;
-            trigger=shooting=settling=false;
+            trigger=shooting=settling=alert=false;
             vx=0;cycle=recoilX=recoilY=0;
         }
         return true;
@@ -983,7 +1004,7 @@ final class Battle {
             a.hp=max(0,a.hp-damage);
             if(a.hp>0){a.flash=WHITE;return;}
             a.flash=0;a.dead=1;a.frame=a.armored()?art.label(a.id,"explode"):11;a.time=0;
-            shakeTicks=8;audio.play(56);
+            enemyBlast();shakeTicks=8;audio.play(56);
             killed(a);
             return;
         }
@@ -994,7 +1015,7 @@ final class Battle {
             a.hp-=damage;
             if(a.hp>0){a.flash=WHITE;return;}
             a.flash=0;a.dead=1;a.time=0;a.frame=8;
-            audio.play(56);shakeTicks=8;rewards.drop(a);
+            enemyBlast();audio.play(56);shakeTicks=8;rewards.drop(a);
             return;
         }
         a.hp-=damage;

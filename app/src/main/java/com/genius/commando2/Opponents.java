@@ -686,7 +686,7 @@ final class Opponents {
     private void launcher() {
         if(first) {
             a.time=0;
-            if(b.cycle>0&&b.game.loadout[b.weapon]>=15)first=false;
+            if(b.alert)first=false;
         } else if(++burst>=50-d*10) {
             burst=0;a.time=0;
             b.audio.play(39);

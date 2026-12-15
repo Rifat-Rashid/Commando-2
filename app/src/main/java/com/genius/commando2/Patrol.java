@@ -126,7 +126,7 @@ final class Patrol {
             case WALK:
             case IDLE:
                 boolean near=distance<(mode==WALK&&b.duck?100:200)&&dx*a.face>=0&&abs(dy)<100;
-                if((near&&(mode==IDLE||sx>20&&sx<570))||(b.cycle>0&&sx<590)){
+                if((near&&(mode==IDLE||sx>20&&sx<570))||(b.alert&&sx<590)){
                     if(soldier){
                         b.audio.play(89);
                         stance=1+b.random.nextInt(2);moves=1+b.random.nextInt(2);

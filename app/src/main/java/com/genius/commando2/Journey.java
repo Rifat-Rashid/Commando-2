@@ -8,11 +8,11 @@ final class Journey {
     final Battle b;
     final ArrayList<int[]> steps=new ArrayList<>();
     final ArrayList<int[]> camera=new ArrayList<>();
-    final int[] chickX={450,455,465,470,475,477,482,488};
-    final int[] chickY={298,299,298,297,298,299,298,299};
-    final float[] drift=new float[8];
-    float rooster=435,target;
-    int face=-1,roostTime,roostPose=1;
+    private static final int[] HOMES={450,455,465,470,475,477,482,488};
+    private static final int[] HEIGHTS={298,299,298,297,298,299,298,299};
+    final Wildlife.Animal[] chicks=new Wildlife.Animal[8];
+    float rooster=435,roostY=295,target;
+    int face=-1,roostTime,roostPose=1,standing,pig1,pig2;
     boolean boarded,bridgeDown,shaftClear,doorOpen,spikes;
     final ArrayList<Device> devices=new ArrayList<>();
     static final class Device {
@@ -89,7 +89,14 @@ final class Journey {
             Levels.Tile t=b.levels.tiles[b.mission][s[1]];
             if(s[0]==b.mission&&b.map.tiles.contains(t))steps.add(new int[]{s[2],s[3]+t.x,s[4]+t.y,s[5]});
         }
-        for(int i=0;i<8;i++)drift[i]=b.random.nextFloat();
+        if(b.mission==1&&b.section==1){
+            pig1=max(0,b.random.nextInt(61)-1);
+            pig2=max(0,b.random.nextInt(61)-1);
+            for(int i=0;i<chicks.length;i++){
+                chicks[i]=new Wildlife.Animal(2251,HOMES[i],HEIGHTS[i],i%2==0?1:-1);
+                chicks[i].speed=b.random.nextFloat();
+            }
+        }
         if(b.mission==2&&b.section==1){
             b.spawn(4281,118,188,1,"","");
             b.spawn(1827,80,200,1,"","");
@@ -213,18 +220,31 @@ final class Journey {
             boarded=true;target=800;b.map.dir=1;
         }
     }
-    void step(){
-        if(b.mission==1&&b.section==1){
-            if(b.cycle>0&&roostPose!=18){roostPose=18;roostTime=0;}
-            if(++roostTime>50+b.random.nextInt(50)&&roostPose!=18){
-                roostPose=roostPose==1?9:1;roostTime=0;
-            }
-            if(roostPose!=1){
-                if(rooster<310)face=-1;else if(rooster>560)face=1;
-                rooster-=face*(roostPose==18?4:1);
-                if(roostPose==18&&roostTime>65)roostPose=1;
-            }
+    private void pose(int frame){roostPose=frame;roostTime=0;}
+    void farm(){
+        for(Wildlife.Animal chick:chicks){
+            if(chick.atEdge(50))chick.face=-chick.face;
+            else chick.x=GuardMotion.advance(chick.x,-chick.face*chick.speed);
         }
+        roostTime++;
+        if(roostPose==1){
+            if(++standing>50+b.random.nextInt(50)){standing=0;pose(9);}
+            else if(b.alert)pose(18);
+            return;
+        }
+        boolean room=face>0?rooster>310:rooster<560;
+        if(roostPose==9){
+            if(room)rooster-=face;
+            else face=-face;
+            if(b.alert)pose(18);
+            else if(b.random.nextInt(50)==0)pose(1);
+        }else{
+            if(room)rooster-=2*face;
+            roostY+=-5+(roostTime-1)*.25f;
+            if(roostTime==41)pose(9);
+        }
+    }
+    void step(){
         if(b.mission!=3)return;
         devices();
         if(b.section==16){
@@ -363,13 +383,11 @@ final class Journey {
                 b.art.draw(p[0],p[3],b.time,p[1]-b.camX,p[2]-b.camY);
         }
         if(b.mission==1&&b.section==1&&b.camX<750){
-            b.art.draw(2233,0,b.time+12,135-b.camX,300);
-            b.art.draw(2233,0,b.time+43,55-b.camX,290,-1,1,0);
-            b.art.draw(2334,roostPose,roostTime,rooster-b.camX,295,face,1,0);
-            for(int i=0;i<8;i++){
-                float offset=abs((50+drift[i]*b.time)%200-100)-50;
-                b.art.draw(2251,0,b.time+i,chickX[i]+offset-b.camX,chickY[i],(50+drift[i]*b.time)%200<100?1:-1,1,0);
-            }
+            b.art.draw(2233,0,b.time+pig1,135-b.camX,300);
+            b.art.draw(2233,0,b.time+pig2,55-b.camX,290,-1,1,0);
+            b.art.draw(2334,roostPose,roostTime,rooster-b.camX,roostY,face,1,0);
+            for(Wildlife.Animal chick:chicks)
+                b.art.draw(chick.id,0,b.time,chick.x-b.camX,chick.y,chick.face,1,0);
         }
     }
 }

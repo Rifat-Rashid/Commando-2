@@ -417,7 +417,7 @@ final class Projectiles {
         if(id==1337||id==1332){
             s.bounce=-life;s.frame=frame;s.vx=s.vy=0;s.age=0;
         } else b.effect(id,frame,s.x,s.y,life).submerged=s.submerged;
-        if(explode){b.wildlife.explosion();pulse(s,l,t,r,bottom);}
+        if(explode){b.explosion(s.weapon);pulse(s,l,t,r,bottom);}
     }
 
     private void pulse(Battle.Shot s,float l,float t,float r,float bottom) {
