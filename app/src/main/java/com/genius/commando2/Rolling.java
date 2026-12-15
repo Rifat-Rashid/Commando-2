@@ -82,12 +82,6 @@ final class Rolling extends Battle.Actor {
         float dx=cart?3:7*face,dy=cart?-96:-26;
         float cx=x+(float)(c*dx-s*dy),cy=y+(float)(s*dx+c*dy);
         float rx=(float)(abs(c)*w+abs(s)*h),ry=(float)(abs(s)*w+abs(c)*h);
-        for(int i=b.actors.size()-1;i>=0;i--){
-            Battle.Actor target=b.actors.get(i);
-            if(target.dead!=0||target.x<=b.camX||target.x>=b.camX+590||
-                    !target.enemy&&!(target instanceof Rolling))continue;
-            if(b.projectiles.intersects(target,cx-rx,cy-ry,cx+rx,cy+ry))
-                b.damage(target,10,0,Defeat.Cause.BLAST);
-        }
+        Hazards.blast(b,cx-rx,cx+rx,cy-ry,cy+ry,10);
     }
 }

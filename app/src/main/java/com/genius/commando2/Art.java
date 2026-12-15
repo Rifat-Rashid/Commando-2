@@ -497,6 +497,7 @@ final class Art {
                     }
                 }
             }
+            if(p.id==1838)f=Math.min(9,t+1);
             if(p.id==6591||p.id==6662||p.id==6645)f=1+time;
             if((id==6575||id==6594||id==6585||id==6665||id==6648||id==6637)&&frame==9&&p.id==1294&&time>=31)continue;
             if(id==3794&&p.id==1899){
