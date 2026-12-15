@@ -837,7 +837,7 @@ final class Battle {
         if(!end)return;
         if(map.ex==999){
             if(map.dir==-2||u>500)passed=1;
-        }else if((map.ex<0||abs(u-map.ex)<=6)&&(map.low<0||v<=map.low||v>=map.high))passed=1;
+        }else if(map.atExit(u,v))passed=1;
     }
     boolean refill(){
         if(ammo[weapon]>=999)return false;
