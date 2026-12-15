@@ -363,6 +363,7 @@ final class Fortress {
         }
     }
 
+    int beamFrame(Battle.Actor actor){return actor==boss?beam:0;}
     private boolean roll(int interval){
         return b.random.nextInt(max(1,interval))==0;
     }
@@ -475,11 +476,6 @@ final class Fortress {
             if(lift>0)show(6776,lift,liftX,liftY);
             if(lift>0&&!riding)b.art.draw(1899,0,b.time,170,300,1,1,90);
             if(landing&&!aboard)b.art.draw(1899,0,b.time,450,65,1,1,90);
-            if(beam>0&&boss!=null){
-                float x=boss.id==6629?boss.x-134:boss.x-53;
-                float y=boss.id==6629?boss.y-147:boss.y+57;
-                show(6623,beam,x,y);
-            }
             break;
         }
     }

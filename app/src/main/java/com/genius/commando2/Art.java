@@ -15,6 +15,7 @@ final class Art {
         Affine2 m=new Affine2();
         float r=1,g=1,b=1,a=1;
         short[] offset;
+        float[] filter;
         Part(DataInputStream in,boolean fill)throws IOException{
             id=in.readUnsignedShort();
             if(!fill)start=in.readUnsignedShort();
@@ -30,6 +31,10 @@ final class Art {
             }
             if((flags&4)!=0)name=in.readUTF();
             if((flags&8)!=0)span=in.readUnsignedByte();
+            if((flags&16)!=0){
+                filter=new float[12];
+                for(int i=0;i<filter.length;i++)filter[i]=in.readFloat();
+            }
         }
     }
     /** Two samples per stage pixel, including a transparent border on each side. */
@@ -106,6 +111,17 @@ final class Art {
     float aim,side,worldOffset;
     boolean checkHints,menuSound,menuMusic,emptyProfiles;
     int portrait;
+    private static final float[] IDENTITY={1,0,0,0, 0,1,0,0, 0,0,1,0};
+    private static final float[] MONO={.3086f,.6094f,.082f,0, .3086f,.6094f,.082f,0, .3086f,.6094f,.082f,0};
+    int beamFrame;
+    private Pixmap photo;
+    void setPhoto(Pixmap pixels){
+        Clip slot=clips[429];
+        if(slot.region!=null)free(slot);
+        if(photo!=null)photo.dispose();
+        photo=pixels;
+        slot.w=590;slot.h=400;
+    }
     private ShaderProgram effects;
     private ShaderProgram colorShader(){
         if(effects!=null)return effects;
@@ -117,16 +133,16 @@ final class Art {
         String fragment="#ifdef GL_ES\nprecision mediump float;\n#endif\n"
             +"varying vec2 uv;uniform sampler2D u_texture;"
             +"uniform sampler2D u_mask;varying vec2 maskUV;uniform float clipped;"
-            +"uniform vec4 scaleColor;uniform vec4 addColor;uniform float grayscale;"
+            +"uniform vec4 scaleColor;uniform vec4 addColor;uniform vec4 rows[3];"
             +"void main(){vec4 c=texture2D(u_texture,uv);"
-            +"c.rgb=mix(c.rgb,vec3(dot(c.rgb,vec3(.3086,.6094,.082))),grayscale);"
-            +"c=clamp(c*scaleColor+addColor,0.0,1.0);"
+            +"c=clamp(c*scaleColor+addColor,0.0,1.0);vec4 p=vec4(c.rgb,1.0);"
+            +"c.rgb=clamp(vec3(dot(rows[0],p),dot(rows[1],p),dot(rows[2],p)),0.0,1.0);"
             +"if(clipped>0.5)c.a*=texture2D(u_mask,maskUV).a;gl_FragColor=c;}";
         effects=new ShaderProgram(vertex,fragment);
         if(!effects.isCompiled())throw new IllegalStateException(effects.getLog());
         return effects;
     }
-    void dispose(){clear();if(effects!=null)effects.dispose();}
+    void dispose(){setPhoto(null);clear();if(effects!=null)effects.dispose();}
     private boolean inactive(int parent,Part p){
         if(parent==619)return (p.id==606&&portrait==1)||(p.id==609&&portrait==0);
         if(parent==202)return emptyProfiles&&(p.id==191||p.id==201);
@@ -197,25 +213,32 @@ final class Art {
     void draw(int id,int frame,int time,float x,float y){draw(id,frame,time,x,y,1,1,0);}
     void draw(int id,int frame,int time,float x,float y,float sx,float sy,float deg){
         stack[0].setToTrnRotScl(x,y,deg,sx,sy);
-        render(id,frame,time,0,1,1,1,1,0,0,0,0,false);
+        render(id,frame,time,0,1,1,1,1,0,0,0,0,null);
     }
     private int lives,frontBar,backBar;
     void health(int count,int front,int back,boolean red){
         lives=Math.min(10,count);frontBar=front;backBar=back;
         stack[0].setToTranslation(5,5);
         float scale=red?.5f:1;
-        render(1956,1,0,0,scale,scale,scale,1,red?185f/255:0,red?-50f/255:0,red?-1:0,0,false);
+        render(1956,1,0,0,scale,scale,scale,1,red?185f/255:0,red?-50f/255:0,red?-1:0,0,null);
     }
     void player(int id,int frame,int time,float x,float y,int face,float alpha,boolean flash){
         stack[0].setToTrnRotScl(x,y,0,face,1);
         float scale=flash?0:1,add=flash?1:0;
-        render(id,frame,time,0,scale,scale,scale,alpha,add,add,add,0,false);
+        render(id,frame,time,0,scale,scale,scale,alpha,add,add,add,0,null);
     }
     private void render(int id,int frame,int time,int depth,float r,float g,float b,float alpha,
-                        float dr,float dg,float db,float da,boolean gray){
+                        float dr,float dg,float db,float da,float[] matrix){
         Clip s=clips[id];if(s==null||depth>=38||alpha<=0&&da<=0)return;
         Affine2 m=stack[depth];
-        if(s.data!=null){
+        boolean snapshot=id==429&&photo!=null;
+        if(s.data!=null||snapshot){
+            if(snapshot&&s.region==null){
+                Texture texture=new Texture(photo);
+                filter(s,texture);
+                s.region=new TextureRegion(texture);
+                bytes+=4*s.w*s.h;
+            }
             if(s.region==null){
                 try{
                     Pixmap p=s.decode();Texture tex=new Texture(p);p.dispose();
@@ -224,7 +247,7 @@ final class Art {
                 }catch(IOException e){throw new RuntimeException("Bitmap "+id,e);}
             }
             s.last=clock;
-            if(active!=null||gray||dr!=0||dg!=0||db!=0||da!=0||r>1||g>1||b>1||alpha>1){
+            if(active!=null||matrix!=null||dr!=0||dg!=0||db!=0||da!=0||r>1||g>1||b>1||alpha>1){
                 ShaderProgram shader=colorShader();
                 batch.setShader(shader);
                 shader.setUniformf("clipped",active==null?0f:1f);
@@ -238,7 +261,7 @@ final class Art {
                 }
                 shader.setUniformf("scaleColor",r,g,b,alpha);
                 shader.setUniformf("addColor",dr,dg,db,da);
-                shader.setUniformf("grayscale",gray?1f:0f);
+                shader.setUniform4fv("rows[0]",matrix==null?IDENTITY:matrix,0,12);
                 batch.draw(s.region,s.w,s.h,m);
                 batch.setShader(null);
             }else{
@@ -268,7 +291,7 @@ final class Art {
                 }
                 continue;
             }
-            if((id==6629||id==6763)&&p.id==6623)continue;
+            if(p.id==6623&&beamFrame==0)continue;
             if(id==4590&&p.name.equals("barrel"))continue;
             if(id==6785&&(p.name.equals("rocket")||p.name.equals("door_mc")||p.id==1842))continue;
             if((p.id==521&&sex==0)||(p.id==558&&sex==1))continue;
@@ -312,7 +335,7 @@ final class Art {
                     child.m02+=(f==1?frontBar:backBar)-200;
                 }
             }
-            if(id==2037&&p.name.equals("photo"))f=sex+1;
+            if(p.id==6623)f=beamFrame;
             if(id==3269&&boss!=null){
                 if(p.id==3193){f=boss.manFrame;t=boss.manTime;}
                 if(p.id==3206)t=boss.stoneTime;
@@ -320,10 +343,11 @@ final class Art {
             }
             // Parent transforms act on the child's result, including signed offsets.
             short[] add=p.offset;
-            boolean mono=gray||inactive(id,p);
-            if(add==null)render(p.id,f,t,depth+1,r*p.r,g*p.g,b*p.b,alpha*p.a,dr,dg,db,da,mono);
+            // Filtered placements in this display list never nest.
+            float[] color=p.filter!=null?p.filter:inactive(id,p)?MONO:matrix;
+            if(add==null)render(p.id,f,t,depth+1,r*p.r,g*p.g,b*p.b,alpha*p.a,dr,dg,db,da,color);
             else render(p.id,f,t,depth+1,r*p.r,g*p.g,b*p.b,alpha*p.a,
-                dr+r*add[0]/255f,dg+g*add[1]/255f,db+b*add[2]/255f,da+alpha*add[3]/255f,mono);
+                dr+r*add[0]/255f,dg+g*add[1]/255f,db+b*add[2]/255f,da+alpha*add[3]/255f,color);
         }
         active=inherited;
     }

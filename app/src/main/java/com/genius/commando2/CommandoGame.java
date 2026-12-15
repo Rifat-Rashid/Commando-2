@@ -29,7 +29,6 @@ public final class CommandoGame extends ApplicationAdapter {
     final int[] keys={W,S,A,D,Q,E};
     final int[] defaults=keys.clone();
     final String[] keyNames=new String[6];
-    Texture deathPhoto;
     void configure(){
         for(int i=0;i<6;i++){
             keyNames[i]=Input.Keys.toString(keys[i]);
@@ -163,6 +162,7 @@ public final class CommandoGame extends ApplicationAdapter {
         });
     }
     void go(int state){
+        if(screen==74&&state!=74)art.setPhoto(null);
         if(screen==0){audio.stop(109);audio.stop(77);}
         clock=0;binding=advance=-1;art.endClock=-1;screen=state;dialog=0;clearControls();
         if(state==11){java.util.Arrays.fill(slotFrame,1);chooseProfile();}
@@ -298,9 +298,14 @@ public final class CommandoGame extends ApplicationAdapter {
     }
     void finish(boolean won){
         if(!won&&batch!=null){
-            if(deathPhoto!=null)deathPhoto.dispose();
+            // Render the last stage before reading it. A swapped back buffer can be empty.
+            batch.begin();battle.draw();batch.end();
             Pixmap capture=Pixmap.createFromFrameBuffer(Math.round(left),Math.round(top),Math.round(590*scale),Math.round(400*scale));
-            deathPhoto=new Texture(capture);capture.dispose();
+            Pixmap photo=new Pixmap(590,400,Pixmap.Format.RGBA8888);
+            photo.setBlending(Pixmap.Blending.None);
+            photo.drawPixmap(capture,0,0,capture.getWidth(),capture.getHeight(),0,0,590,400);
+            capture.dispose();
+            art.setPhoto(photo);
         }
         if(won){progress[slot]=Math.max(progress[slot],difficulty*4+mission);save();}
         audio.music(won?10:11);go(won?62:74);
@@ -373,10 +378,6 @@ public final class CommandoGame extends ApplicationAdapter {
                 for(int i=0;i<6;i++)art.draw(367,loadout[i],0,dx+294+(i%2)*12,65+46*i);
             }
         }else if(screen==74||screen==87&&art.endClock>=0){
-            if(screen==74&&deathPhoto!=null){
-                batch.setColor(Color.WHITE);
-                batch.draw(deathPhoto,100,177.65f,0,0,590,400,.43f,.43f,-15,0,0,deathPhoto.getWidth(),deathPhoto.getHeight(),false,false);
-            }
             digits(battle.score,317,302,30,450);art.draw(196,1,0,354,350);
         }
         if(dialog!=0){
@@ -486,5 +487,5 @@ public final class CommandoGame extends ApplicationAdapter {
     public void audioFocus(boolean gained){if(audio!=null){if(!gained||paused)audio.pause();else audio.resume();}}
     @Override public void pause(){if(screen==0)paused=true;clearControls();audio.background();art.clear();}
     @Override public void resume(){elapsed=0;if(paused)audio.pause();else audio.resume();}
-    @Override public void dispose(){if(deathPhoto!=null)deathPhoto.dispose();audio.dispose();art.dispose();staticTile.dispose();white.dispose();button.dispose();batch.dispose();font.dispose();}
+    @Override public void dispose(){audio.dispose();art.dispose();staticTile.dispose();white.dispose();button.dispose();batch.dispose();font.dispose();}
 }
