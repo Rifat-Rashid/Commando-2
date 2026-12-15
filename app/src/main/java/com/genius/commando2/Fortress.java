@@ -12,7 +12,7 @@ final class Fortress {
     private Battle.Actor vehicle, robot, boss;
     private int bridge=1, door=1, launch=1, lift, beam;
     private boolean arrived, riding, landing, aboard, released;
-    private int collapse;
+    private int collapse,liftStart;
     private float dropSpeed;
     int cannon=1;
     private float speed, liftX=761, liftY=322, rocketSpeed, scroll;
@@ -305,7 +305,7 @@ final class Fortress {
                 if(launch==150)b.audio.play(72);
                 if(launch==192)b.audio.play(74);
                 if(launch==280)b.audio.loop(109);
-                if(launch==357)b.audio.stop(109);
+                if(launch==357){b.audio.stop(109);lift=1;liftStart=b.time;}
                 return;
             }
             if(lift<19){
@@ -361,17 +361,12 @@ final class Fortress {
         b.y+=speed;
         for(int i=0;i<b.actors.size();i++){
             Battle.Actor a=b.actors.get(i);
-            if(!a.boss)continue;
+            if(!a.boss||a.dead!=0)continue;
             if(a!=boss){
-                if(boss!=null){
-                    a.y-=a.id==6763?464:284;
-                    b.audio.play(78);
-                }
                 boss=a;rocketSpeed=-6;arrived=false;beam=0;
                 a.width=100;a.height=a.id==6763?83:269;
                 a.enemy=false;
             }
-            if(a.dead!=0){a.y+=speed;return;}
             if(a.stun>0)a.stun--;
             boolean approach=!arrived;
             if(approach&&a.y-scroll>(a.id==6763?185:290)){
@@ -494,8 +489,10 @@ final class Fortress {
             if(!riding)show(6069,launch,887,.5f);
             if(collapse>0&&lift>0)b.art.draw(6776,lift,collapse-1,liftX-b.camX,liftY-b.camY);
             else if(lift>0)show(6776,lift,liftX,liftY);
-            if(lift>0&&!riding)b.art.draw(1899,0,b.time,170,300,1,1,90);
-            if(landing&&!aboard)b.art.draw(1899,0,b.time,450,65,1,1,90);
+            // Each boarding cue starts on frame one and removes itself on frame 61.
+            int age=b.time-liftStart;
+            if(lift>0&&age<60)b.art.draw(1899,age+1,age,170,300,1,1,90);
+            if(collapse>=30&&collapse<90)b.art.draw(1899,collapse-29,collapse-30,450,65,1,1,90);
             break;
         }
     }
