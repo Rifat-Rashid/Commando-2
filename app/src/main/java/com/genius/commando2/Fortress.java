@@ -48,7 +48,6 @@ final class Fortress {
                     a.max*=20;
                     a.hp=a.max;
                 }
-                if(frame==22&&a.id==5806)a.frame=b.art.label(5806,"stand5");
                 if(a.id==6518||a.id==489)vehicle=a;
                 if(frame==48&&a.id==6122){
                     robot=a;robot.x=145;robot.y=-30;robot.enemy=false;
@@ -89,9 +88,6 @@ final class Fortress {
         initializeTiles();
         switch(section){
         case 1:return exit(18,368,41,35,35,2);
-        case 2:
-            if(live(22,3984)){limit(0,550);return false;}
-            break;
         case 3:return bridge();
         case 4:
             if(live(41,6415)){hold(2650);return false;}
