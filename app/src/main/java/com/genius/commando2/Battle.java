@@ -487,6 +487,7 @@ final class Battle {
         if(arrow>0)arrow--;
         advanceGuide();
         if(fortress!=null)fortress.beforeInput();
+        else if(journey.bridgeDown&&!journey.boarded)journey.descend();
         // Input reads the previous standing probe. The new crouch clip's mask
         // takes effect after this horizontal move, even if the speed changed.
         float oldHeight=bodyHeight();

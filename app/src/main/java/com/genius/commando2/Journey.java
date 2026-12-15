@@ -34,7 +34,7 @@ final class Journey {
         }
     }
     Battle.Actor train;
-    private int railOffset;
+    private int railOffset,boardTick=-1;
 
     // Shape 4835 is a four-step outline at (-322,-176) inside the train.
     static float roof(Battle.Actor car,float x){
@@ -63,7 +63,7 @@ final class Journey {
         }
         if(trainSolid(b.x,b.grounded?b.y+10:probe)&&!trainSolid(b.x,b.y-54)){
             if(!boarded){
-                boarded=true;b.camY=target=1200;b.audio.play(76);
+                boarded=true;boardTick=b.time;target=1200;b.audio.play(76);
             }
             if(!b.grounded)b.vx=0;
             b.vy=Battle.footAdjustment(b.y,roof(train,b.x));
@@ -81,8 +81,9 @@ final class Journey {
         if(b.section==8)return t.frame<=52||climbing&&(t.frame<=56||shaftClear);
         if(b.section==9)return t.frame<=63||climbing&&(t.frame<=67||shaftClear);
         if(tower)return t.frame<=96||climbing&&(t.frame<=100||shaftClear);
+        if(t.frame>=107&&!bridgeDown)return false;
         if(t.frame==109)return bridgeDown&&b.camY>750;
-        if(t.frame>=110)return boarded&&b.camX>t.x-640;
+        if(t.frame>=110)return boarded&&b.time!=boardTick&&b.camX>t.x-640;
         return true;
     }
     float ascent=-4;
@@ -222,6 +223,10 @@ final class Journey {
         }
         b.camY=max(-1600,Battle.scroll(b.camY,b.y-b.camY-220,b.vy,-1));
     }
+    // The bridge camera samples the jumper before gravity and landing.
+    void descend(){
+        b.camY=min(1200,Battle.scroll(b.camY,b.y-b.camY-180,b.vy,1));
+    }
     boolean track(){
         if(tower){
             if(!shaftClear)b.camX=min(590,b.camX);
@@ -236,10 +241,6 @@ final class Journey {
         if(b.mission==3&&b.section==16&&!boarded){
             b.camX=min(2360,b.camX);
             if(!bridgeDown)b.camY=0;
-            else if(b.y-b.camY>=180){
-                float speed=(float)abs(b.vy)+round((b.y-b.camY-180)/10);
-                b.camY=min(1200,b.camY+(speed==0?8:speed));
-            }
             return true;
         }
         if(camera.isEmpty())return false;
@@ -249,6 +250,8 @@ final class Journey {
         }
         // Scripted pans write the display position back in whole twips each tick.
         b.camY=pan(b.camY,target);
+        // Advance in whole train steps after the pan and before attaching panels.
+        if(onTrain()&&b.time!=boardTick&&train.x-b.camX>=295)b.camX=min(7670,b.camX+10);
         return true;
     }
     void killed(Battle.Actor a){
@@ -321,13 +324,12 @@ final class Journey {
     }
 
     void rideTrain(){
-        if(!boarded){train.x+=10;return;}
+        if(!boarded||b.time==boardTick){train.x+=10;return;}
         // At the repeat point keep local coordinates bounded and scroll the trestle.
-        float dx=min(10,7965-train.x);
+        float dx=min(10,7970-train.x);
         railOffset=(railOffset+10-(int)dx)%590;
         if(dx==0)return;
         train.x+=dx;b.x+=dx;
-        b.camX=max(2360,train.x-295);
         for(int i=0;i<b.actors.size();i++){
             Battle.Actor a=b.actors.get(i);
             if(a instanceof Incoming||a.id==5257||a.id==5567&&a.source!=null&&a.source.moves==-3)a.x+=dx;
