@@ -184,7 +184,7 @@ final class Battle {
         float x,y,angle;
         boolean impact,submerged;
     }
-    private Actor gate,grid;
+    private Actor gate,grid,bunker;
     private float foregroundX;
     Elephant elephant;
     final Wildlife wildlife=new Wildlife();
@@ -208,7 +208,7 @@ final class Battle {
         if(fortress!=null)fortress.dispose();
         fortress=null;journey=null;city=null;audio.stop(77);
         alert=false;alertOn=alertOff=0;
-        wildlife.reset();gate=grid=null;foregroundX=0;elephant=null;meter=null;
+        wildlife.reset();gate=grid=bunker=null;foregroundX=0;elephant=null;meter=null;
         // A room change repositions the same player. Only a fresh
         // start or a checkpoint recovery clears the injury timers.
         if(!keepMeter||n==section)hit=electric=damageFlash=0;
@@ -286,6 +286,7 @@ final class Battle {
                 spawn(p.id,spawnX,spawnY,p.dir,p.label,p.drop);
                 Actor actor=actors.get(actors.size()-1);
                 actor.source=p;
+                if(mission==1&&t.frame==15&&p.id==3359)bunker=actor;
                 if(p.id==5664&&p.typ==2){
                     grid=actor;actor.frame=18;actor.enemy=false;arrow=0;
                 }
@@ -487,6 +488,7 @@ final class Battle {
         if(vx<0&&(x+vx<=camX+10||cliff()&&x+vx<=130)||vx>0&&x+vx>=camX+580)nx=x;
         if(elephant!=null)nx=elephant.limit(x,nx);
         if(gate!=null&&gate.time==0&&nx>=550)nx=x;
+        if(bunker!=null&&vx>0&&x+vx>=levels.tiles[1][15].x+265)nx=x;
         if(grid!=null&&vx>0&&x+vx>=grid.x+32)nx=x;
         if(fortress!=null)nx=fortress.platformLimit(nx);
         if(journey!=null&&journey.onTrain())nx=journey.trainLimit(nx);
@@ -1093,6 +1095,7 @@ final class Battle {
         killed(a);
     }
     private void killed(Actor a){
+        if(a==bunker){bunker=null;guide(1,480,270);}
         rewards.drop(a);
         unlock(a);
         if(city!=null)city.killed(a);
