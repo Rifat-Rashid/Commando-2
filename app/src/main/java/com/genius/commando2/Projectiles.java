@@ -1,5 +1,6 @@
 package com.genius.commando2;
 
+import com.badlogic.gdx.math.Affine2;
 import static java.lang.Math.*;
 
 /** Player-only timelines. Coordinates are stage pixels and one update is one source frame. */
@@ -9,6 +10,31 @@ final class Projectiles {
     private float pairSpeed;
 
     Projectiles(Battle battle){b=battle;}
+
+    // Bounds of the attack-frame shapes 679, 702, 1482 and 1501. Slot 59
+    // calls the first attack with its own nested, scaled marker (623).
+    private static final int[][] CONTACT={
+        {-11,-15,37,6},{-25,-12,41,12},{-4,-14,45,13},{-22,-40,43,10},{-12,-54,12,0}
+    };
+    void melee(int w,Affine2 m){
+        int[] rect=CONTACT[w==59?4:b.game.sex*2+w-1];
+        float x1=m.m00*rect[0],x2=m.m00*rect[2],y1=m.m01*rect[1],y2=m.m01*rect[3];
+        float left=m.m02+min(x1,x2)+min(y1,y2),right=m.m02+max(x1,x2)+max(y1,y2);
+        x1=m.m10*rect[0];x2=m.m10*rect[2];y1=m.m11*rect[1];y2=m.m11*rect[3];
+        float top=m.m12+min(x1,x2)+min(y1,y2),bottom=m.m12+max(x1,x2)+max(y1,y2);
+        float remaining=b.weapons.totalPower[w],power=b.weapons.power[w];
+        for(int i=b.actors.size()-1;i>=0&&remaining>0;i--){
+            Battle.Actor a=b.actors.get(i);
+            if(!active(a)||a.id==1809)continue;
+            int count=hit(a,left,top,right,bottom,power,500);
+            if(count==0)continue;
+            remaining-=count*power;
+            if(a.airborneShot()||a.id==3388||a.id==3472||a.id==5664)continue;
+            boolean soft=Defeat.applies(a.id)||a.id==3463||a.id==4339||a.id==4581||a.id==5620;
+            b.effect(soft?1205:1393,0,m.m02,m.m12,soft?10:4).impact=true;
+            b.audio.play((soft?99:101)+b.random.nextInt(2));
+        }
+    }
 
     void launched(Battle.Shot s,int w) {
         s.weapon=w;
@@ -44,14 +70,19 @@ final class Projectiles {
             side=3+i*6;
             if(i==1&&++bonus==6) {
                 bonus=0;b.audio.play(41);
-                b.shot(1335,1,s.x-6*dy,s.y+6*dx,30*dx,30*dy,15,0,.05f,false);
+                b.shot(1335,1,s.x-6*dy*b.face,s.y+6*dx*b.face,30*dx,30*dy,15,0,.05f,false);
                 Battle.Shot extra=b.shots.get(b.shots.size()-1);
-                extra.weapon=44;extra.remaining=30;extra.speed=30;
+                extra.weapon=44;extra.remaining=30;extra.speed=30;smoke(extra);
             }
         }
-        s.x+=side*dy;s.y-=side*dx;
-        if(w>=37&&w<=45||w==52||w==54||w==58)b.effect(1228,0,s.x,s.y,23);
+        s.x+=side*dy*b.face;s.y-=side*dx*b.face;
+        if(w>=37&&w<=45||w==52||w==54||w==58)smoke(s);
         if(w==53)s.frame=1+b.random.nextInt(4);
+    }
+
+    private void smoke(Battle.Shot s){
+        Battle.Effect e=b.effect(1228,0,s.x,s.y,22);
+        e.impact=true;e.angle=s.rotation();
     }
 
     private boolean active(Battle.Actor a) {

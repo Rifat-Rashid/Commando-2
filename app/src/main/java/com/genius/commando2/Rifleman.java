@@ -93,7 +93,10 @@ final class Rifleman {
         if(!grounded){
             vy=min(15,vy+.85f);
             a.y+=vy;
-            if(abs(b.map.dir)!=2&&a.y-a.height-b.camY>450)a.dead=29;
+            // A shaft can have another floor below the camera. Only retire a
+            // falling guard past the last tile, before offscreen updates stop.
+            float bottom=abs(b.map.dir)==2?b.map.maxY:b.camY;
+            if(a.y-a.height>bottom+450)a.dead=29;
         }
         return grounded;
     }
