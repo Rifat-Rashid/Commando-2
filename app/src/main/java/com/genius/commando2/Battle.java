@@ -35,6 +35,15 @@ final class Battle {
     static final int START_HP=99_999_999, START_LIVES=999_999;
     static final int PROTECTION=51, INJURY=64;
     int electric,damageFlash;
+    // Parent pose and the stop action in its nested clip, for both characters.
+    enum Hit {
+        SHOT(14,31), CUT(21,33), ACID(28,26), FALL(14,31);
+        final int pose,stop;
+        Hit(int pose,int stop){this.pose=pose;this.stop=stop;}
+    }
+    Hit defeat;
+    Actor captor;
+    int restartFlash;
     private int lossDelay;
     private int frontBar,backBar,recoverTo,recoverTicks;
     private boolean healing;
@@ -103,6 +112,7 @@ final class Battle {
         vy=camX=camY=angle=0;face=map.dir==-1?-1:1;
         damageFlash=0;frontBar=backBar=2*hp;healing=false;heal(0);
         electric=shakeTicks=0;shakeX=shakeY=vx=0;legs=1;legTime=0;legFace=face;
+        defeat=null;captor=null;restartFlash=0;
         time=cycle=hit=death=passed=intro=warning=arrow=0;water=false;grounded=true;duck=false;
         audio.stageFrame(mission,map.tiles.get(0).frame);
         activate();
@@ -182,6 +192,8 @@ final class Battle {
     }
     void step(int move,boolean jump,boolean down,boolean fire,float aimX,float aimY){
         time++;
+        if(restartFlash>0)restartFlash--;
+        if(death>0){advanceDefeat();return;}
         if(intro>0){
             if(mission==1){
                 if(time==3)audio.play(66);if(time==57)audio.play(69);
@@ -200,27 +212,20 @@ final class Battle {
             game.finish(true);return;
         }
         if(passed>0){if(++passed>=40)enter(fortress!=null?fortress.next:section+1);return;}
-        if(death>0){
-            death++;
-            if(backBar>0)advanceHealth();
-            else if(--lossDelay==0){
-                if(--lives>0){hp=START_HP;java.util.Arrays.fill(ammo,CAPACITY);enter(section);}
-                else {lives=9_999_999;game.finish(false);}
-            }
-            return;
-        }
         advanceHealth();
         if(ammoFlash>0)ammoFlash--;
         if(hit>0)hit--;
         if(electric>0)electric--;
         advanceShake();
+        if(captor!=null){move=0;jump=down=false;}
         if(hit>PROTECTION){move=0;jump=down=fire=false;}
         if(arrow>0)arrow--;
         if(warning>0&&(--warning==50||warning==20))audio.play(47);
         int material=levels.material(mission,map,x,y);
         if(material==-1&&!water){effect(985,0,x,y,15);audio.play(85);water=true;}
-        if(material==-2&&hit<=PROTECTION){hit=0;impact(999);}
-        if(material==-3)impact(20);
+        if(material==-2&&hit<=PROTECTION){hit=0;impact(999,Hit.ACID);}
+        if(material==-3&&impact(20,Hit.CUT))contactEffect(false,y);
+        if(death>0)return;
         if(grounded&&material!=-1)water=false;
         duck=down&&grounded;
         if(jump&&grounded&&!duck){grounded=false;vy=-15;audio.play(57);}
@@ -245,7 +250,7 @@ final class Battle {
         if(y>max(map.maxY+440,camY+550)){
             // A fall bypasses protection. Return to the checkpoint if it was survivable.
             hit=electric=0;
-            impact(999);
+            impact(999,Hit.FALL);
             if(death==0)enter(section);
             return;
         }
@@ -281,9 +286,33 @@ final class Battle {
         rewards.step();
         updateActors();updateShots();
         updateEffects();
+        if(death>0)return;
         camera();activate();
         if(fortress!=null){if(fortress.step())passed=1;}
         else {journey.step();if(city!=null)city.step();exit();}
+    }
+    int defeatAge(){return min(death,defeat.stop)-1;}
+    private void advanceDefeat(){
+        death++;
+        advanceShake();
+        // The jumper keeps running until landing except for acid and falls.
+        if(!grounded&&defeat!=Hit.ACID&&defeat!=Hit.FALL){
+            float h=floor(x,y);
+            vy=water?min(9,vy+.3f):min(15,vy+.85f);
+            if(h<=y+vy){y=h;grounded=true;vy=0;}
+            else y+=vy;
+        }
+        updateActors();updateShots();updateEffects();
+        if(backBar>0){advanceHealth();return;}
+        if(--lossDelay>0)return;
+        if(--lives==0){lives=9_999_999;game.finish(false);return;}
+        hp=START_HP;weapon=0;
+        java.util.Arrays.fill(ammo,CAPACITY);
+        audio.music(0);
+        enter(section);
+        audio.music(mission,1);
+        if(section==1)intro=art.clips[INTRO[mission]].frames.length;
+        restartFlash=10;
     }
     private void advanceShake(){
         if(shakeTicks>0){
@@ -403,30 +432,46 @@ final class Battle {
         audio.play(44);
         if(death==0){electric=hit;shakeTicks=8;}
     }
-    // enemy_killAction tests the two clips' transformed bounds. The boss
-    // attack markers all use the axis-aligned 21 by 58 rectangle, symbol 1851.
-    boolean strike(Art.Part p,float originX,float originY,int face,int power,boolean metal){
-        float dx=(x-originX)*face-p.m.m02,dy=y-originY-p.m.m12;
-        float w=round(420*p.m.m00)*.05f,h=round(1160*p.m.m11)*.05f;
-        if(dx< -12||dx>w+12||dy<0||dy>h+bodyHeight()||!enemyHit(power))return false;
-        audio.play(metal?55:99+flashes.nextInt(2));
-        effect(metal?1393:1205,0,x,y-30,metal?4:10).impact=true;
+    // The mc clips have translation-only placements. Their killer markers
+    // scale the same 21 by 58 rectangle (1851) on each attack frame.
+    boolean strike(Actor a,int frame,int power,Hit cause){
+        Art.Part mc=art.part(a.id,a.frame,"mc");
+        Art.Part marker=art.part(mc.id,frame,"killer");
+        boolean metal=cause==Hit.SHOT||a.id==5080||a.id==5177;
+        return strike(marker,a.x+a.face*mc.m.m02,a.y+mc.m.m12,a.face,power,cause,metal);
+    }
+    boolean strike(Art.Part p,float originX,float originY,int face,int power,Hit cause,boolean metal){
+        if(!overlaps(p,originX,originY,face)||!enemyHit(power,cause))return false;
+        contactEffect(metal,y-30);
         return true;
     }
-    boolean enemyHit(float base){
-        return impact(base+3*game.difficulty);
+    boolean overlaps(Art.Part p,float originX,float originY,int face){
+        float dx=(x-originX)*face-p.m.m02,dy=y-originY-p.m.m12;
+        // Symbol 1019 is 35 by 35. Round the scaled bounds to whole twips.
+        float w=round((p.id==1019?700:420)*p.m.m00)*.05f;
+        float h=round((p.id==1019?700:1160)*p.m.m11)*.05f;
+        return dx>=-12&&dx<=w+12&&dy>=0&&dy<=h+bodyHeight();
     }
-    boolean impact(float power){
+    void contactEffect(boolean metal,float atY){
+        audio.play(metal?55:99+flashes.nextInt(2));
+        effect(metal?1393:1205,0,x,atY,metal?4:10).impact=true;
+    }
+    boolean enemyHit(float base){return enemyHit(base,Hit.SHOT);}
+    boolean enemyHit(float base,Hit cause){
+        return impact(base+3*game.difficulty,cause);
+    }
+    boolean impact(float power){return impact(power,Hit.SHOT);}
+    boolean impact(float power,Hit cause){
         if(hit>0||death>0||passed>0)return false;
-        hurt(round(power*(game.difficulty+1)*.5f));
+        hurt(round(power*(game.difficulty+1)*.5f),cause);
         if(vy<0)vy=3;
-        if(death==0&&power>10){
+        if(death==0&&power>10&&captor==null){
             hit+=INJURY;
             vx=0;cycle=recoilX=recoilY=0;
         }
         return true;
     }
-    void hurt(int damage){
+    void hurt(int damage,Hit cause){
         if(hit>0||death>0)return;
         frontBar=min(frontBar,2*hp);
         backBar=min(backBar,2*hp);
@@ -435,8 +480,11 @@ final class Battle {
         // AVM1 rounds a negative delta toward positive infinity at half steps.
         recoverTo=hp==0?0:hp-round(-damage*(.3f+recovery.nextInt(3)/10f));
         recoverTicks=0;
-        if(hp==0){death=1;lossDelay=100;vx=0;audio.play(111+game.sex);}
-        else{hit=PROTECTION;damageFlash=2;}
+        if(hp==0){
+            death=1;defeat=cause;lossDelay=100;vx=0;cycle=0;
+            audio.play(111+game.sex);
+            if(cause==Hit.ACID)audio.play(85);
+        }else{hit=PROTECTION;damageFlash=2;}
     }
     void attack(int w){
         int sex=game.sex;
@@ -744,10 +792,10 @@ final class Battle {
             game.batch.setTransformMatrix(world.idt());return;}
         float px=x-camX,py=y-camY;
         int w=game.loadout[weapon];
-        if(death>0)art.draw(game.sex==0?1428:1726,14,min(death-1,30),px,py,face,1,0);
+        if(death>0)art.draw(game.sex==0?1428:1726,defeat.pose,defeatAge(),px,py,1,1,0);
         else if(hit>PROTECTION){
             int age=PROTECTION+INJURY-hit;
-            art.player(game.sex==0?1428:1726,14,age,px,py,face,1,electric>0&&age>0&&age<=32&&age%5<3);
+            art.player(game.sex==0?1428:1726,14,age,px,py,1,1,electric>0&&age>0&&age<=32&&age%5<3);
         }else{
             float alpha=hit>0&&hit<PROTECTION&&(PROTECTION-hit)%10<5?.6f:1;
             art.weapon=w;art.aim=90+angle;art.fire=cycle;

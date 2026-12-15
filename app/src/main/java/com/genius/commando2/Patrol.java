@@ -178,8 +178,8 @@ final class Patrol {
                 if(move(b,a,3*a.face)&&(sx>570||sx<20||b.random.nextInt(25)==0))stand(b,a);
                 break;
             case STRIKE:
-                if(a.time+1==(soldier?16:a.id==5080?14:15)&&abs(dx)<53&&dx*a.face>=-5&&abs(dy)<48)
-                    b.enemyHit(soldier?5:12);
+                if(a.time+1==(soldier?16:a.id==5080?14:15))
+                    b.strike(a,a.time+1,soldier?5:12,Battle.Hit.CUT);
                 if(a.time+1>=(soldier?38:a.id==5080?35:31))stand(b,a);
                 break;
             case FIRE:

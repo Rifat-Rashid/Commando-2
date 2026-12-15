@@ -121,7 +121,7 @@ final class Hazards {
                 a.frame=a.id==1887?32:27;
                 a.hazard.vy=0;
                 return true;
-            case 5620:frame=23;sound=98;break;
+            case 5620:if(b.captor==a)b.captor=null;frame=23;sound=98;break;
             case 5664:frame=10;sound=52;break;
             case 5747:frame=52;sound=56;break;
             case 5761:frame=62;sound=56;break;
@@ -338,19 +338,26 @@ final class Hazards {
     private void plant(Battle b,Battle.Actor a){
         if(state==0){
             a.time=0;
-            if(abs(a.x-b.camX-295)<275&&abs(a.x-b.x)<21&&abs(a.y-b.y)<16){
-                b.enemyHit(3);b.audio.play(97);state=1;count=1;
+            if(abs(a.x-b.camX-295)<275&&drain(b,a,"hit")){
+                b.captor=a;b.vx=b.vy=0;state=1;count=1;
             }
         }else if(state==3){
             if(a.time>=29){state=0;a.frame=1;a.time=0;}
         }else{
-            b.x+=(a.x-b.x)/5;b.y=a.y;b.vy=0;
+            if(state==1)b.x+=(a.x-b.x)/5;
             if(state==1&&a.time>=15||state==2&&a.time>=75){
-                if(state==2){b.enemyHit(3);b.audio.play(97);count++;}
+                if(state==2){drain(b,a,"g");count++;}
+                if(count>=1+b.game.difficulty&&b.captor==a)b.captor=null;
                 state=count>=1+b.game.difficulty?3:2;
                 a.frame=state==3?16:8;a.time=0;
             }
         }
+    }
+    private boolean drain(Battle b,Battle.Actor a,String part){
+        if(!b.overlaps(b.art.part(a.id,a.frame,part),a.x,a.y,a.face)||!b.enemyHit(3,Battle.Hit.CUT))return false;
+        b.audio.play(97);
+        b.effect(1205,0,b.x,b.y-30,10).impact=true;
+        return true;
     }
     private void insect(Battle b,Battle.Actor a){
         if(state!=2&&abs(a.x-b.x)>5)a.face=a.x>b.x?1:-1;
@@ -364,7 +371,7 @@ final class Hazards {
             if(a.time>=31){state=0;a.time=0;}
             else if(hypot(a.x-b.x,a.y-b.y)<50){state=2;a.time=0;a.frame=9;b.audio.play(95);}
         }else{
-            if(a.time==9&&abs(a.x-b.x)<55&&abs(a.y-b.y)<55)b.enemyHit(5);
+            if(a.time==9)b.strike(a,10,5,Battle.Hit.CUT);
             if(a.time>=27){a.time=0;state=0;a.frame=1;}
         }
     }
@@ -390,14 +397,7 @@ final class Hazards {
         double distance=hypot(dx,dy);
         if(locked&&abs(dx)>1)a.face=dx>0?1:-1;
         if(state==2){
-            if(a.time==12){
-                // On frame 13 the 60 x 30 jaw region has a different pivot in water.
-                float left=water?-126:-123,px=-dx*a.face;
-                if(px>=left-12&&px<=left+72&&dy<=39&&dy>=9-b.bodyHeight()&&b.enemyHit(12)){
-                    b.audio.play(99+b.random.nextInt(2));
-                    b.effect(1205,0,b.x,b.y-30,11);
-                }
-            }
+            if(a.time==12)b.strike(a,13,12,Battle.Hit.CUT);
             if(a.time>=(water?27:28)){
                 state=water&&b.random.nextBoolean()?1:0;
                 a.frame=water?54:b.random.nextBoolean()?1:12;a.time=0;

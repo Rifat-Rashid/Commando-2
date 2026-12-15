@@ -249,7 +249,8 @@ final class Journey {
             if(d.type==7&&spikes){
                 if(d.power>0)d.power--;
                 else if(a.x<435)a.x+=(1+b.game.difficulty)*.5f;
-                if(abs(b.x-a.x)<45&&b.y>a.y-200&&b.y-48<a.y)b.enemyHit(25);
+                if(b.strike(b.art.part(5806,55,"g"),a.x-60,a.y-16,1,25,Battle.Hit.CUT,false))
+                    b.shakeTicks=8;
             }
             if(d.open||d.type>2)continue;
             boolean step=d.type==1;

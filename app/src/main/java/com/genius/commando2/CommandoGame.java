@@ -432,6 +432,7 @@ public final class CommandoGame extends ApplicationAdapter {
         }else center(title,x,y-6,.94f);
     }
     void controls(){
+        if(battle.restartFlash>0)rect(-left/scale,0,590+2*left/scale,400,0,0,0,.55f);
         if(battle.intro>0&&!paused)return;
         control(38-margin,330,67,"<");control(112-margin,330,67,">");control(75-margin,375,41,"v");
         control(544+margin,330,78,"JUMP");control(536+margin,37,55,"SWAP");control(33-margin,60,38,"II");

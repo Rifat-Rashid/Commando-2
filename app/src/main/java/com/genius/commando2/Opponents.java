@@ -141,15 +141,6 @@ final class Opponents {
                 (float)sin(radians)*(velocity+d),power,0,0,true);
     }
 
-    /** Action-frame killer rectangle after applying both sprite translations. */
-    private boolean strike(int left,int top,int width,int height,int power) {
-        float x=(b.x-a.x)*a.face;
-        if(x<left-13||x>left+width+13||b.y<a.y+top||b.y-b.bodyHeight()>a.y+top+height||b.hit>0)return false;
-        if(!b.enemyHit(power))return false;
-        b.audio.play(power==12?55:99+b.random.nextInt(2));
-        return true;
-    }
-
     // enemysAction14 and 26 share approach logic but use different mc cycles.
     private void advance() {
         if(moves==0)return;
@@ -212,11 +203,11 @@ final class Opponents {
                 if(f>=28)rest();
                 return;
             case 67:
-                move(0);if(f==9)strike(-47,-50,50,50,12);
+                move(0);if(f==9)b.strike(a,f,12,Battle.Hit.SHOT);
                 if(f>=26)rest();
                 return;
             case 35:
-                move(0);if(f==13)strike(-54,-40,60,10,10);
+                move(0);if(f==13)b.strike(a,f,10,Battle.Hit.CUT);
                 if(f>=35)rest();
         }
     }
@@ -238,7 +229,7 @@ final class Opponents {
                 break;
             case 34:
                 move(0);
-                if(f==11||f==23)strike(-67,-50,70,50,10);
+                if(f==11||f==23)b.strike(a,f,10,Battle.Hit.CUT);
                 if(f==13||f==25)fire(3092,49,24,180,10,5,84);
                 if(f>=43)rest();
                 break;
@@ -251,7 +242,7 @@ final class Opponents {
                 }
                 break;
             case 48:
-                move(0);if(f==3)strike(-57,-50,70,50,10);
+                move(0);if(f==3)b.strike(a,f,10,Battle.Hit.CUT);
                 if(f>=20)rest();
                 break;
             case 57:case 64:
@@ -259,7 +250,7 @@ final class Opponents {
                 if(move(-a.face*(8+d)*1.25f)){rest();return;}
                 if(a.frame==57){if(distance<200)show(64);return;}
                 if(f==9||f==11||f==13)fire(3092,42,35,f==9?-145:f==11?180:145,10,5,84);
-                if(f==15)strike(-63,-57,70,50,10);
+                if(f==15)b.strike(a,f,10,Battle.Hit.CUT);
         }
     }
 
@@ -281,14 +272,14 @@ final class Opponents {
                 }
                 return;
             case 19:
-                if(f%4==3)strike(-40,-58,30,50,12);
+                if(f%4==3)b.strike(a,1+(f-1)%24,12,Battle.Hit.SHOT);
                 if(move(-a.face*(7+d))) {
                     if(f%24==0)brake();
                     else if(chance(30))show(25);
                 }
                 return;
             case 35:
-                if(f==4||f==14||f==17)strike(-22,-51,30,50,12);
+                if(f==4||f==14||f==17)b.strike(a,f,12,Battle.Hit.SHOT);
                 if(move(-a.face*(7+d)*.5f)&&f%25==0)rest();
         }
     }
@@ -332,18 +323,18 @@ final class Opponents {
             case 23:case 32:
                 move(0);
                 if(f==15)b.audio.play(a.frame==23?49:51);
-                if(a.frame==23&&(f==7||f==22))strike(-56,f==7?-68:-78,50,f==7?70:80,12);
-                if(a.frame==32&&(f==5||f==18))strike(f==5?-77:-81,f==5?-62:-64,70,f==5?60:80,8);
+                if(a.frame==23&&(f==7||f==22))b.strike(a,f,12,Battle.Hit.SHOT);
+                if(a.frame==32&&(f==5||f==18))b.strike(a,f,8,Battle.Hit.CUT);
                 if(f>=35)rest();
                 break;
             case 41:case 50:
                 if(move(-a.face*(7+d)*1.5f)){rest();return;}
                 if(a.frame==41) {
                     if(f==5)b.audio.play(49);
-                    if(f==7||f==10||f==13)strike(-45,-67,50,50,12);
+                    if(f==7||f==10||f==13)b.strike(a,f,12,Battle.Hit.SHOT);
                 } else {
                     if(f==10)b.audio.play(49);
-                    if(f==13||f==16||f==19)strike(f==16?-75:-74,f==13?-86:f==16?-54:-41,50,f==13?80:50,8);
+                    if(f==13||f==16||f==19)b.strike(a,f,8,Battle.Hit.CUT);
                 }
         }
     }
@@ -387,7 +378,7 @@ final class Opponents {
     private void truck() {
         if(moves!=1)return;
         a.block=false;a.enemy=true;
-        if(!struck)struck=strike(-100,-33,18,30,12);
+        if(!struck)struck=b.strike(b.art.part(1806,1,"hit"),a.x,a.y,a.face,12,Battle.Hit.SHOT,true);
         move(-6-d);
         if(screen>620&&screen<630)b.audio.play(82);
         if(screen< -50)a.dead=29;
@@ -492,7 +483,7 @@ final class Opponents {
     private void barrel() {
         if(a.id==3382) {
             if(moves==0){a.time=0;return;}
-            if(!struck)struck=strike(-18,-37,36,37,12);
+            if(!struck)struck=b.strike(b.art.part(3382,1,"g"),a.x,a.y,a.face,12,Battle.Hit.SHOT,true);
             move(-4*a.face);
             if(a.face==1?screen< -50:screen>640)a.dead=29;
         } else if(a.frame==1) {
@@ -550,7 +541,7 @@ final class Opponents {
                 break;
             case 60:
                 move(0);
-                if(f==5)strike(-56,-36,60,10,8);
+                if(f==5)b.strike(a,f,8,Battle.Hit.CUT);
                 if(f>=23)rest();
         }
     }
@@ -613,7 +604,7 @@ final class Opponents {
             } else if(floor&&(chance(40)||edge||abs(a.x-b.x)<near))rest();
         } else {
             move(0);
-            if(a.frame==15&&f==11)strike(-54,-21,60,10,8);
+            if(a.frame==15&&f==11)b.strike(a,f,8,Battle.Hit.CUT);
             if(a.frame==17&&f==10)fire(6244,39,32,180,7,5,104);
             if(a.frame==21&&f==15) {
                 b.audio.play(32);
@@ -637,7 +628,7 @@ final class Opponents {
             move(0);
             if(a.frame==16&&f==19)fire(6414,46,32,180,10,15,50);
             if(a.frame==23&&(f==7||f==16||f==26)) {
-                strike(-29,-35,20,10,8);
+                b.strike(a,f,8,Battle.Hit.SHOT);
                 if(released<15+d*10)for(int k=0;k<reinforcements.length;k++) {
                     if(reinforcements[k]!=null&&reinforcements[k].dead==0)continue;
                     int pick=b.random.nextInt(4),side=pick%2;

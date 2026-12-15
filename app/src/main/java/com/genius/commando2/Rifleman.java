@@ -197,13 +197,7 @@ final class Rifleman {
         boolean thrown=false;
         switch(a.frame) {
             case 38:
-                if(frame==15) {
-                    float reach=(a.x-b.x)*a.face;
-                    if(reach>=-3&&reach<=83&&a.y-28<=b.y&&a.y-18>=b.y-b.bodyHeight()&&b.hit==0) {
-                        b.enemyHit(5);
-                        b.audio.play(99+b.random.nextInt(2));
-                    }
-                }
+                if(frame==15)b.strike(a,frame,5,Battle.Hit.CUT);
                 if(frame>=41)stand(b,a);
                 return;
             case 45: length=32;event=21;dx=14;dy=49;thrown=true;break;

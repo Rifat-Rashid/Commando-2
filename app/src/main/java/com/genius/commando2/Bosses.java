@@ -67,7 +67,7 @@ final class Bosses {
         int delay=40-b.game.difficulty*10;
         if(++sword>=delay/2){
             sword=0;
-            if(b.strike(b.art.part(a.id,1,"sword"),a.x,a.y,1,12,false))b.shakeTicks=8;
+            if(b.strike(b.art.part(a.id,1,"sword"),a.x,a.y,1,12,Battle.Hit.CUT,false))b.shakeTicks=8;
         }
         manTime++;
         if(manFrame==8){
@@ -85,7 +85,7 @@ final class Bosses {
             if(manTime==12){
                 Art.Part man=b.art.part(a.id,1,"man"),mc=b.art.part(man.id,manFrame,"mc");
                 b.strike(b.art.part(mc.id,13,"killer"),a.x+man.m.m02+mc.m.m02,
-                        a.y+man.m.m12+mc.m.m12,1,10,false);
+                        a.y+man.m.m12+mc.m.m12,1,10,Battle.Hit.CUT,false);
             }
             if(manTime>=34){manFrame=8;manTime=0;}
         }
@@ -124,9 +124,7 @@ final class Bosses {
         a.y+=vy;return false;
     }
     private void blow(Battle b,Battle.Actor a){
-        Art.Part mc=b.art.part(a.id,a.frame,"mc");
-        Art.Part box=b.art.part(mc.id,a.time+1,"killer");
-        if(b.strike(box,a.x+a.face*mc.m.m02,a.y+mc.m.m12,a.face,15,true))b.shakeTicks=8;
+        if(b.strike(a,a.time+1,15,Battle.Hit.SHOT))b.shakeTicks=8;
     }
     private void wave(Battle b,Battle.Actor a,int degrees){
         Art.Part mc=b.art.part(a.id,a.frame,"mc");
@@ -281,7 +279,7 @@ final class Bosses {
             }
         }
         if(f==149||f==189){
-            b.strike(b.art.part(a.id,f,"killer"),a.x,a.y,1,15,true);
+            b.strike(b.art.part(a.id,f,"killer"),a.x,a.y,1,15,Battle.Hit.SHOT,true);
             b.audio.play(50);b.shakeTicks=8;
         }
     }
