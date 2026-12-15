@@ -1057,8 +1057,6 @@ final class Battle {
         if(id==6473)b=new Lob();
         else if(id==1856)b=new Drop(vy);
         else if(enemy||id==1256||id==1337)b=new Round();
-        // Area, electric, homing and walking clips have separate movement callbacks.
-        else if(id==1046||id==1380)b=new Shot();
         else{
             Flight f=id==1364?new Walker():id==1295?new Seeker():new Flight();
             f.mirror=face<0;
@@ -1524,7 +1522,7 @@ final class Battle {
             if(b instanceof Lob)art.lob((Lob)b,camX,camY);
             else {
                 float scale=b.scale();
-                boolean flip=b instanceof Flight?((Flight)b).mirror&&b.bounce>=0:(b.weapon==35||b.weapon==36||b.weapon==53)&&b.vx<0;
+                boolean flip=b instanceof Flight&&((Flight)b).mirror&&b.bounce>=0;
                 // The first frame is a flash. The next frame selects the moving artwork.
                 int flash=b.age==0&&!b.enemy?(b.id==954?986:b.id==1005?1017:0):0;
                 art.draw(flash==0?b.id:flash,flash==0?b.frame:1,b.age,b.x-camX,b.y-camY,scale,flip?-scale:scale,b.rotation(),b.submerged);
