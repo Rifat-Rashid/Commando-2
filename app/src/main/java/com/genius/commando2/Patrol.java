@@ -157,7 +157,7 @@ final class Patrol {
                     if(b.random.nextInt(200-b.game.difficulty*50)==0){
                         double angle=max(0,atan2(30-dy,abs(dx)));
                         angle=angle>=toRadians(77)?PI/2:toRadians(round(toDegrees(angle)/22)*22);
-                        b.shot(5566,1,a.x,a.y-30,(float)(-5*a.face*cos(angle)),(float)(5*sin(angle)),5,0,0,true);
+                        b.shot(5566,1,a.x,a.y-30,(float)(-5*a.face*cos(angle)),(float)(5*sin(angle)),5,0,0,true).tracer=true;
                     }
                 }
                 break;
@@ -173,7 +173,7 @@ final class Patrol {
                 break;
             case STRIKE:
                 if(a.time+1==(soldier?16:a.id==5080?14:15)&&abs(dx)<53&&dx*a.face>=-5&&abs(dy)<48)
-                    b.hurt(soldier?5:12);
+                    b.enemyHit(soldier?5:12);
                 if(a.time+1>=(soldier?38:a.id==5080?35:31))stand(b,a);
                 break;
             case FIRE:

@@ -176,7 +176,7 @@ final class Journey {
             gunSide=a.hp<=a.max*.5f?0:b.random.nextBoolean()?1:-1;
             if(a.hp>a.max*.5f&&a.hp<=a.max*.75f){
                 float x=a.x-70*gunSide,angle=MathUtils.atan2(b.y-30-a.y,b.x-x);
-                b.shot(5719,1,x,a.y,4*MathUtils.cos(angle),4*MathUtils.sin(angle),12,0,0,true);
+                b.shot(5566,1,x,a.y,4*MathUtils.cos(angle),4*MathUtils.sin(angle),12,0,0,true).tracer=true;
             }
         }
         if(gunTick>0&&++gunTick<=37&&gunTick>=13&&gunTick%4==1){
@@ -207,7 +207,7 @@ final class Journey {
             if(d.type==7&&spikes){
                 if(d.power>0)d.power--;
                 else if(a.x<435)a.x+=(1+b.game.difficulty)*.5f;
-                if(abs(b.x-a.x)<45&&b.y>a.y-200&&b.y-48<a.y)b.hurt(25);
+                if(abs(b.x-a.x)<45&&b.y>a.y-200&&b.y-48<a.y)b.enemyHit(25);
             }
             if(d.open||d.type>2)continue;
             boolean step=d.type==1;

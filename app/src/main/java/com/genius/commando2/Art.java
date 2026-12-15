@@ -199,6 +199,13 @@ final class Art {
         stack[0].setToTrnRotScl(x,y,deg,sx,sy);
         render(id,frame,time,0,1,1,1,1,0,0,0,0,false);
     }
+    private int lives,frontBar,backBar;
+    void health(int count,int front,int back,boolean red){
+        lives=Math.min(10,count);frontBar=front;backBar=back;
+        stack[0].setToTranslation(5,5);
+        float scale=red?.5f:1;
+        render(1956,1,0,0,scale,scale,scale,1,red?185f/255:0,red?-50f/255:0,red?-1:0,0,false);
+    }
     void player(int id,int frame,int time,float x,float y,int face,float alpha,boolean flash){
         stack[0].setToTrnRotScl(x,y,0,face,1);
         float scale=flash?0:1,add=flash?1:0;
@@ -268,7 +275,7 @@ final class Art {
             if(id==425&&p.id==419||id==416&&p.id==378)continue;
             if(id==2037&&frame==87&&endClock<0&&p.id!=588&&p.id!=469)continue;
             if(id==2037&&(p.id==181||p.id==269||p.id==378||p.id==464||p.id==467||p.id==425))continue;
-            if(p.name.equals("g")||p.id==2051||p.id==2105||p.id==1851)continue;
+            if(id!=5774&&p.name.equals("g")||p.id==2051||p.id==2105||p.id==1851)continue;
             Affine2 child=stack[depth+1].setToProduct(m,p.m);
             if(id==126){
                 // Scale only the painted layers, keeping logo, faces and hit targets independent.
@@ -297,7 +304,14 @@ final class Art {
             if(p.id==587)f=Math.min(140,time+1);
             if(id==451||id==454)f=1;
             if(id==202||id==269||id==378||id==181||id==180||id==268||id==290||id==374||id==367)f=1;
-            if(id==1956)f=1;
+            if(id==1956){
+                if(p.id==1929)f=sex+1;
+                if(p.id==1950)f=lives;
+                if(p.id==1955){
+                    f=p.name.equals("hp1")?1:2;
+                    child.m02+=(f==1?frontBar:backBar)-200;
+                }
+            }
             if(id==2037&&p.name.equals("photo"))f=sex+1;
             if(id==3269&&boss!=null){
                 if(p.id==3193){f=boss.manFrame;t=boss.manTime;}

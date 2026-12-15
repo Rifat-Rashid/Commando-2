@@ -25,7 +25,13 @@ final class Battle {
     float x,y,vy,camX,camY,angle,shift;
     final com.badlogic.gdx.math.Matrix4 world=new com.badlogic.gdx.math.Matrix4();
     int warning,arrow;
-    int electric;
+    static final int START_HP=99_999_999, START_LIVES=999_999;
+    static final int PROTECTION=51, INJURY=64;
+    int electric,damageFlash;
+    private int lossDelay;
+    private int frontBar,backBar,recoverTo,recoverTicks;
+    private boolean healing;
+    private final Random recovery=new Random(0);
     float shakeX,shakeY;
     private final Random shake=new Random(0);
     boolean water;
@@ -50,7 +56,16 @@ final class Battle {
         int id,frame,age,weapon,bounce;
         float remaining,speed;
         Actor target;
-        boolean enemy;
+        boolean enemy,tracer;
+        float rotation(){
+            if(id==2735)return age*15;
+            if(enemy){
+                if(id==5774||id==3268)return 0;
+                if(id==6628)return age*40;
+                if(id==6670)return 90;
+            }
+            return vx==0&&vy==0?0:MathUtils.atan2Deg(vy,vx);
+        }
     }
     static class Effect {
         int id,age,life,frame;
@@ -62,7 +77,7 @@ final class Battle {
     Battle(CommandoGame g){game=g;art=g.art;audio=g.audio;weapons=g.weapons;levels=new Levels(art);}
     void start(){
         art.sex=game.sex;art.mission=game.mission;
-        mission=game.mission;score=0;hp=99999999;lives=999999;weapon=0;
+        mission=game.mission;score=0;hp=START_HP;lives=START_LIVES;weapon=0;
         audio.music(mission,1);enter(1);intro=art.clips[INTRO[mission]].frames.length;
     }
     void enter(int n){
@@ -73,6 +88,7 @@ final class Battle {
         for(Levels.Tile t:map.tiles)t.active=false;
         x=n==1?X[mission]:map.sx;y=n==1?Y[mission]:map.sy;
         vy=camX=camY=angle=0;face=map.dir==-1?-1:1;
+        damageFlash=0;frontBar=backBar=2*hp;heal(0);
         electric=0;shakeX=shakeY=vx=0;legs=1;legTime=0;legFace=face;
         time=cycle=hit=death=passed=intro=warning=arrow=0;water=false;grounded=true;duck=false;
         audio.stageFrame(mission,map.tiles.get(0).frame);
@@ -151,23 +167,32 @@ final class Battle {
             intro=0;
         }
         if(passed>0){if(++passed>=40){if(section==LAST[mission])game.finish(true);else enter(fortress!=null?fortress.next:section+1);}return;}
-        if(death>0){if(++death>=100){if(--lives>0){hp=99999999;enter(section);}else game.finish(false);}return;}
+        if(death>0){
+            death++;
+            if(backBar>0)advanceHealth();
+            else if(--lossDelay==0){
+                if(--lives>0){hp=START_HP;enter(section);}
+                else {lives=9_999_999;game.finish(false);}
+            }
+            return;
+        }
+        advanceHealth();
         if(hit>0)hit--;
         if(electric>0){
             electric--;
-            int age=115-electric;
+            int age=PROTECTION+INJURY-electric;
             if(age<=7){
                 int sign=age%2==1?1:-1;
                 shakeX=sign*shake.nextInt(3);shakeY=sign*shake.nextInt(3);
             }else shakeX=shakeY=0;
-            if(electric>51){move=0;jump=down=fire=false;}
         }
+        if(hit>PROTECTION){move=0;jump=down=fire=false;}
         if(arrow>0)arrow--;
         if(warning>0&&(--warning==50||warning==20))audio.play(47);
         int material=levels.material(mission,map,x,y);
         if(material==-1&&!water){effect(985,0,x,y,15);audio.play(85);water=true;}
-        if(material==-2)hurt(999);
-        if(material==-3)hurt(20);
+        if(material==-2&&hit<=PROTECTION){hit=0;impact(999);}
+        if(material==-3)impact(20);
         if(grounded&&material!=-1)water=false;
         duck=down&&grounded;
         if(jump&&grounded&&!duck){grounded=false;vy=-15;audio.play(57);}
@@ -187,7 +212,13 @@ final class Battle {
             else if(y<map.minY+54)vy=0;
             if(water&&material==-1){effect(985,0,x,y,15);water=false;}
         }
-        if(y>max(map.maxY+440,camY+550)){hurt(hp);return;}
+        if(y>max(map.maxY+440,camY+550)){
+            // A fall bypasses protection. Return to the checkpoint if it was survivable.
+            hit=electric=0;
+            impact(999);
+            if(death==0)enter(section);
+            return;
+        }
         if(fire){
             float dx=aimX+camX-x,dy=aimY+camY-(y-(duck?19:30));
             face=dx>=0?1:-1;angle=MathUtils.atan2Deg(dy,abs(dx));
@@ -201,7 +232,8 @@ final class Battle {
         for(int i=effects.size()-1;i>=0;i--){
             Effect e=effects.get(i);
             if(e.id==1169&&abs(e.x-x)<28&&abs(e.y-y)<52){
-                if(e.frame==10)hp=min(99999999,hp+20);score+=50;audio.play(53);effects.remove(i);
+                if(e.frame==10&&death==0)heal(20);
+                score+=50;audio.play(53);effects.remove(i);
             }else if(++e.age>=e.life)effects.remove(i);
         }
         camera();activate();
@@ -262,20 +294,53 @@ final class Battle {
             if(map.dir==-2||u>500)passed=1;
         }else if((map.ex<0||abs(u-map.ex)<=6)&&(map.low<0||v<=map.low||v>=map.high))passed=1;
     }
-    void electrocute(int power){
-        hurt(round(power*(game.difficulty+1)*.5f));
-        audio.play(44);
-        if(vy<0)vy=3;
-        if(death==0){
-            // Play the 64-frame injury, then the 51-tick recovery.
-            hit=electric=115;vx=0;
-            cycle=0;
+    private void heal(int amount){
+        recoverTo=(healing?recoverTo:hp)+amount;
+        if(recoverTo>100)recoverTo=START_HP;
+        healing=true;
+        recoverTicks=0;
+    }
+    private void advanceHealth(){
+        if(damageFlash>0)damageFlash--;
+        int target=2*recoverTo;
+        if(backBar>target)backBar--;
+        else if(backBar<target)backBar++;
+        if(frontBar>2*hp)frontBar-=2;
+        else if(hp>0&&hp<recoverTo&&++recoverTicks>=(healing?10:100)){
+            recoverTicks=0;
+            hp++;
+            frontBar=2*hp;
         }
     }
+    void electrocute(int power){
+        if(!impact(power))return;
+        audio.play(44);
+        if(death==0)electric=hit;
+    }
+    boolean enemyHit(float base){
+        return impact(base+3*game.difficulty);
+    }
+    boolean impact(float power){
+        if(hit>0||death>0)return false;
+        hurt(round(power*(game.difficulty+1)*.5f));
+        if(vy<0)vy=3;
+        if(death==0&&power>10){
+            hit+=INJURY;
+            vx=0;cycle=0;
+        }
+        return true;
+    }
     void hurt(int damage){
-        if(hit>0&&damage<hp||death>0)return;
-        hp-=damage;hit=32;audio.play(33);
-        if(hp<=0){death=1;audio.play(111+game.sex);}
+        if(hit>0||death>0)return;
+        frontBar=min(frontBar,2*hp);
+        backBar=min(backBar,2*hp);
+        hp=max(0,hp-damage);
+        healing=false;
+        // AVM1 rounds a negative delta toward positive infinity at half steps.
+        recoverTo=hp==0?0:hp-round(-damage*(.3f+recovery.nextInt(3)/10f));
+        recoverTicks=0;
+        if(hp==0){death=1;lossDelay=100;vx=0;audio.play(111+game.sex);}
+        else{hit=PROTECTION;damageFlash=2;}
     }
     void attack(int w){
         audio.weapon(w);
@@ -296,8 +361,8 @@ final class Battle {
             projectiles.launched(shots.get(shots.size()-1),w);
         }
     }
-    void shot(int id,int frame,float px,float py,float vx,float vy,float power,float g,float accel,boolean enemy){
-        Shot b=new Shot();b.id=id;b.frame=frame;b.x=px;b.y=py;b.vx=vx;b.vy=vy;b.power=power;b.gravity=g;b.accel=accel;b.enemy=enemy;shots.add(b);
+    Shot shot(int id,int frame,float px,float py,float vx,float vy,float power,float g,float accel,boolean enemy){
+        Shot b=new Shot();b.id=id;b.frame=frame;b.x=px;b.y=py;b.vx=vx;b.vy=vy;b.power=power;b.gravity=g;b.accel=accel;b.enemy=enemy;shots.add(b);return b;
     }
     void effect(int id,int frame,float px,float py,int life){
         Effect e=new Effect();e.id=id;e.x=px;e.y=py;e.life=life;e.frame=frame;effects.add(e);
@@ -329,6 +394,25 @@ final class Battle {
             }
         }
     }
+    private boolean touches(Shot s){
+        // Symbols without a named hit area and tracking shots use a point.
+        if(!s.tracer)switch(s.id){
+            case 3268:case 3983:case 6628:return overlaps(s,0,0,15,15);
+            case 5566:return overlaps(s,.5f,-1,17.5f,10);
+            case 5719:return overlaps(s,.5f,-.5f,12.5f,12.5f);
+            case 5773:return overlaps(s,0,0,11,11);
+            case 5774:return overlaps(s,0,-11,11,11);
+            case 6121:return overlaps(s,9.5f,-.5f,27.5f,12.5f);
+            case 6670:return overlaps(s,-3,-.5f,25,12.5f);
+        }
+        return abs(x-s.x)<=12&&s.y<=y&&s.y>=y-bodyHeight();
+    }
+    private boolean overlaps(Shot s,float cx,float cy,float halfW,float halfH){
+        float angle=s.rotation(),c=MathUtils.cosDeg(angle),v=MathUtils.sinDeg(angle);
+        float dx=s.x+cx*c-cy*v-x,dy=s.y+cx*v+cy*c-y;
+        float w=abs(c)*halfW+abs(v)*halfH,h=abs(v)*halfW+abs(c)*halfH;
+        return abs(dx)<=12+w&&dy<=h&&dy>=-bodyHeight()-h;
+    }
     void updateShots(){
         for(int i=shots.size()-1;i>=0;i--){
             Shot b=shots.get(i);
@@ -339,8 +423,11 @@ final class Battle {
             int steps=1+(int)(max(abs(b.vx),abs(b.vy))/10);
             for(int s=0;s<steps&&!remove;s++){
                 b.x+=b.vx/steps;b.y+=b.vy/steps;
-                if(abs(x-b.x)<=12&&b.y<=y&&b.y>=y-bodyHeight()){
-                    hurt(round(b.power*(game.difficulty+1)*.5f));remove=true;
+                if(touches(b)){
+                    if(b.id==5773)impact(b.power);
+                    else enemyHit(b.power);
+                    if(b.id==2728)audio.play(33+(b.age&1));
+                    remove=true;
                 }
                 if(!remove&&levels.floor(mission,map,b.x,b.y)==b.y)remove=true;
             }
@@ -398,7 +485,7 @@ final class Battle {
                 }
             }
             if(a.cooldown<=-20){a.frame=art.label(id,a.stance);a.cooldown=max(16,Actors.cooldown(id));a.time=0;}
-            if(abs(dx)<a.width+10&&abs(dy)<46)hurt(8);
+            if(abs(dx)<a.width+10&&abs(dy)<46)enemyHit(8);
             else if(a.cooldown>0&&abs(dx)>170&&!a.boss&&Actors.speed(id)>0&&a.stance.indexOf("grovel")<0){
                 float nx=a.x-a.face*Actors.speed(id),fy=levels.floor(mission,map,nx,a.y-5);
                 if(abs(fy-a.y)<9){a.x=nx;a.y=fy;a.frame=art.label(id,id==5567?"run1":id==5080?"walk":"s_walk");}
@@ -459,19 +546,19 @@ final class Battle {
             game.batch.setTransformMatrix(world.idt());return;}
         float px=x-camX,py=y-camY;
         int w=game.loadout[weapon];
-        if(death>0)art.draw(game.sex==0?1428:1726,14,death,px,py,face,1,0);
-        else if(electric>51){
-            int age=115-electric;
-            art.player(game.sex==0?1428:1726,14,age,px,py,face,1,age>0&&age<=32&&age%5<3);
-        }else if(electric>0||hit%4<3){
-            float alpha=electric>0&&(51-electric)%10<5?.6f:1;
+        if(death>0)art.draw(game.sex==0?1428:1726,14,min(death-1,30),px,py,face,1,0);
+        else if(hit>PROTECTION){
+            int age=PROTECTION+INJURY-hit;
+            art.player(game.sex==0?1428:1726,14,age,px,py,face,1,electric>0&&age>0&&age<=32&&age%5<3);
+        }else{
+            float alpha=hit>0&&hit<PROTECTION&&(PROTECTION-hit)%10<5?.6f:1;
             art.weapon=w;art.aim=90+angle;art.fire=cycle;
             art.player(game.sex==0?663:1468,legs,legTime,px-(game.sex==0?1:2),py-24,legFace,alpha,false);
             int pose=min(10,(int)(art.aim/20)+1)+(cycle>0?10:0);
             art.player(game.sex==0?879:1680,pose,time,px,py-24+torsoOffset(),face,alpha,false);
         }
         for(int i=0;i<shots.size();i++){
-            Shot b=shots.get(i);art.draw(b.id,b.frame,b.age,b.x-camX,b.y-camY,1,1,b.id==2735?b.age*15:MathUtils.atan2Deg(b.vy,b.vx));
+            Shot b=shots.get(i);art.draw(b.id,b.frame,b.age,b.x-camX,b.y-camY,1,1,b.rotation());
         }
         for(int i=0;i<effects.size();i++){
             Effect e=effects.get(i);art.draw(e.id,e.frame,e.age,e.x-camX,e.y-camY);
@@ -495,8 +582,8 @@ final class Battle {
         }
         if(arrow>0)art.draw(1899,62-arrow,61-arrow,map.dir==-1?47:544,200,map.dir==-1?-1:1,1,0);
         if(section>1&&time<=116&&warning==0&&!bossInView())art.draw(1902,time,time,5,374);
-        art.draw(1929,game.sex+1,0,5,5);art.draw(1950,min(10,lives),0,102,13);
-        art.draw(1952,1,0,44,26);game.digits(score,143,9,12,1977);
+        art.health(lives,min(200,frontBar),min(200,backBar),damageFlash>0);
+        game.digits(score,143,9,12,1977);
         art.draw(2029,w,0,506,31);art.draw(2002,8,0,523,28);art.draw(2026,8,0,562,30);
         art.draw(2028,1,0,0,0);
         if(passed>0)art.draw(388,min(25,passed),passed,0,0);

@@ -185,7 +185,7 @@ final class Rifleman {
         double rotation=degrees*.01745;
         speed+=b.game.difficulty;
         b.shot(id,id==2728?2:1,a.x-a.face*x,a.y-y,(float)cos(rotation)*speed,
-                (float)sin(rotation)*speed,5+3*b.game.difficulty,0,0,true);
+                (float)sin(rotation)*speed,5,0,0,true);
     }
 
     // These are mc action frames and transformed point coordinates in sprite 2741.
@@ -197,7 +197,7 @@ final class Rifleman {
                 if(frame==15) {
                     float reach=(a.x-b.x)*a.face;
                     if(reach>=-3&&reach<=83&&a.y-28<=b.y&&a.y-18>=b.y-b.bodyHeight()&&b.hit==0) {
-                        b.hurt(round((5+3*b.game.difficulty)*(b.game.difficulty+1)*.5f));
+                        b.enemyHit(5);
                         b.audio.play(99+b.random.nextInt(2));
                     }
                 }
@@ -218,7 +218,7 @@ final class Rifleman {
             if(thrown) {
                 float limit=8+2*b.game.difficulty;
                 float vx=(b.x-a.x)/45*(.9f+b.random.nextFloat()/10);
-                b.shot(2735,1,a.x-a.face*dx,a.y-dy,max(-limit,min(limit,vx)),-7,5+3*b.game.difficulty,.4f,0,true);
+                b.shot(2735,1,a.x-a.face*dx,a.y-dy,max(-limit,min(limit,vx)),-7,5,.4f,0,true);
             } else {
                 b.audio.play(25);
                 projectile(b,a,2728,dx,dy,a.face==1?angle:-(angle+180),5);
