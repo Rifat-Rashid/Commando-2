@@ -442,6 +442,15 @@ final class Fortress {
                 a.enemy=false;
             }
             if(a.stun>0)a.stun--;
+            // The child checks contact before its parent ascends. play() leaves
+            // the empty first frame in place until the following tick.
+            if(beam>0){
+                if(++beam>53)beam=0;
+                else{
+                    if(beam==15&&a.id==6763){collapse=1;lift=b.art.label(6776,"die");b.audio.play(56);}
+                    laser(a);
+                }
+            }
             boolean approach=!arrived;
             if(approach&&a.y-scroll>(a.id==6763?185:290)){
                 a.enemy=true;arrived=true;a.flash=Battle.YELLOW;a.flashTick=b.time;
@@ -470,19 +479,16 @@ final class Fortress {
         int n=beam/2;
         int[] bounds=BEAM[n<=6?n-1:n<22?6+(n-7)%3:n<=23?9:n-14];
         float x=b.x-a.x+(a.id==6629?134:53),y=b.y-a.y+(a.id==6629?147:-57);
-        if(x+13>=bounds[0]&&x-13<=bounds[1]&&y>=bounds[2]&&y-b.bodyHeight()<=bounds[3])
-            if(b.enemyHit(a.id==6629?15:12)){b.audio.play(55);b.shakeTicks=8;}
+        if(x+12>=bounds[0]&&x-12<=bounds[1]&&y>=bounds[2]&&y-b.bodyHeight()<=bounds[3]
+                &&b.enemyHit(a.id==6629?15:12)){
+            b.contactEffect(true,b.y-30);
+            b.shakeTicks=8;
+        }
     }
 
     // enemysAction45 through 48. All stage-relative shots inherit the ascent speed.
     private void attacks(Battle.Actor a){
         int d=b.game.difficulty;
-        if(beam>0){
-            beam++;
-            laser(a);
-            if(beam==15&&a.id==6763){collapse=1;lift=b.art.label(6776,"die");b.audio.play(56);}
-            if(beam>=53)beam=0;
-        }
         switch(a.id){
         case 6580:
             a.crew.tick(b,a);
