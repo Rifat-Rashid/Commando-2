@@ -150,8 +150,7 @@ final class Hazards {
         for(int i=b.actors.size()-1;i>=0;i--){
             Battle.Actor a=b.actors.get(i);
             if(a.dead!=0||!a.enemy||a.x<=b.camX||a.x>=b.camX+590)continue;
-            if(b.projectiles.intersects(a,left,top,right,bottom))
-                b.damage(a,10);
+            b.projectiles.hit(a,left,top,right,bottom,10,0);
         }
     }
     private void crash(Battle b,Battle.Actor a){

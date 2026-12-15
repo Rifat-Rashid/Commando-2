@@ -43,6 +43,7 @@ final class Battle {
     static class Actor {
         int id,face,cooldown,frame,time,dead,stun;
         float x,y,hp,max,width,height,contactHeight;
+        RocketCrew crew;
         String drop,stance;
         Rifleman rifle;
         Bosses bossState;
@@ -63,6 +64,7 @@ final class Battle {
         int id,frame,age,weapon,bounce;
         float remaining,speed;
         Actor target;
+        int targetPart=-1;
         boolean enemy,tracer;
         float rotation(){
             if(id==2735)return age*15;
@@ -136,6 +138,7 @@ final class Battle {
         a.noScore=Actors.noScore(id);
         a.block=id==3386||id==4266||id==4273||id==4335||id==1843||id==1806||id==1809||id==1827||id==1835||id==1847||id==3298||id==4346||id==4353||id==4360;
         a.hp=a.max=max(1,Actors.hp(id,game.difficulty));
+        if(id==6580)a.crew=new RocketCrew(art,a.max);
         a.frame=art.label(id,label);a.cooldown=18+random.nextInt(35);
         a.width=id==3386?120:id==4266||id==4273?66:id==1843?11:a.boss?75:id==1806?74:a.block?19:16;
         a.height=id==3386?190:id==4266||id==4273?48:id==1843?14:a.boss?116:id==1806?58:a.block?36:label.equals("grovel")?20:label.equals("crouch")?37:56;
@@ -146,9 +149,8 @@ final class Battle {
         if(id==1835){a.width=20;a.height=54;}
         // Emitter artwork starts at the corner. Projectiles use a bottom-center anchor.
         if(a.emitter()){a.width=17.5f;a.height=35;a.x+=a.face*a.width;a.y+=a.height;}
-        if(a.boss){
+        if(a.boss&&(mission!=4||id==6763)){
             warning=80;audio.play(47);
-
         }
         actors.add(a);
     }
@@ -369,10 +371,8 @@ final class Battle {
             float remaining=weapons.totalPower[w];
             for(int i=actors.size()-1;i>=0&&remaining>0;i--){
                 Actor a=actors.get(i);
-                if((a.enemy||a.block)&&a.dead==0&&a.id!=1809&&projectiles.intersects(a,ox-42,oy-15,ox+42,oy+15)){
-                    damage(a,weapons.power[w],500);
-                    remaining-=weapons.power[w];
-                }
+                if((a.enemy||a.block)&&a.dead==0&&a.id!=1809)
+                    remaining-=weapons.power[w]*projectiles.hit(a,ox-42,oy-15,ox+42,oy+15,weapons.power[w],500);
             }
             return;
         }
@@ -392,6 +392,7 @@ final class Battle {
     void damage(Actor a,float damage){damage(a,damage,0);}
     void damage(Actor a,float damage,int points){
         if(a.dead!=0||a.id==1809||a.aircraft()&&a.hp<=0)return;
+        if(a.crew!=null&&a.crew.left>0)return;
         if(!a.noScore)score+=points;
         if(journey!=null&&journey.damage(a,damage))return;
         a.flashTick=time;
@@ -433,7 +434,7 @@ final class Battle {
                 if(a.id==6474&&a.hp-damage>=a.max/3&&a.hp-damage<=a.max*2/3)return PINK;
                 return a.hp-damage<a.max*(a.id==5257?.375f:.5f)?RED:WHITE;
             case 6122:return a.hp-damage<250*(game.difficulty+1)?RED:WHITE;
-            case 6580:return RED;
+            case 6580:return flashes.nextBoolean()?RED:0;
             case 4281:case 4573:case 5620:case 5806:case 6121:return 0;
             default:return a.block?RED:a.hp>damage?WHITE:0;
         }
@@ -640,12 +641,12 @@ final class Battle {
         game.batch.setTransformMatrix(world.idt());
         for(int i=0;i<actors.size();i++){
             Actor a=actors.get(i);
-            if(!a.boss||a.dead>0)continue;
+            if(!a.boss||a.dead>0||mission==4&&a.id!=6763)continue;
             if(warning>0)art.draw(1924,81-warning,80-warning,165,180);
             else{
                 art.draw(1904,1,0,5,374);
                 art.draw(1908,1,0,9,378,a.hp/a.max,1,0);
-                art.draw(1919,mission,0,50,380);
+                art.draw(1919,a.id==6763?5:mission,0,50,380);
             }
         }
         if(arrow>0)art.draw(1899,62-arrow,61-arrow,map.dir==-1?47:544,200,map.dir==-1?-1:1,1,0);

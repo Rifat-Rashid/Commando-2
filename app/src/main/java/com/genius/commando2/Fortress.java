@@ -397,13 +397,7 @@ final class Fortress {
         }
         switch(a.id){
         case 6580:
-            if(launchFrame>1||roll(80-d*20))advanceLauncher(a);
-            for(int i=0;i<3;i++)if(roll(40-d*10)){
-                float x=a.x+35*i,y=a.y-140;
-                if(b.random.nextBoolean()){
-                    b.shot(2728,1,x,y,-5,speed,5,0,0,true);b.audio.play(25);
-                }else b.shot(2735,1,x,y,(b.x-x)/45*(.9f+b.random.nextFloat()*.1f),speed-7,5,.35f,0,true);
-            }
+            a.crew.tick(b,a,speed);
             break;
         case 6629:
             if(beam==0&&roll(80-d*15)){beam=1;b.audio.play(79);}
