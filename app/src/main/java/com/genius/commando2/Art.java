@@ -118,7 +118,7 @@ final class Art {
         .6419269f,-.20214343f,.56021655f,-50f/255
     };
     private static final float[] MONO={.3086f,.6094f,.082f,0, .3086f,.6094f,.082f,0, .3086f,.6094f,.082f,0};
-    int beamFrame,launchFrame=1;
+    int beamFrame,launchFrame=1,cannonFrame=1;
     private RocketCrew crew;
     private int actorTick;
     private Pixmap photo;
@@ -347,6 +347,7 @@ final class Art {
             if(id==2037&&(p.id==181||p.id==269||p.id==378||p.id==464||p.id==467||p.id==425))continue;
             if(id!=5774&&id!=4249&&p.name.equals("g")||p.id==2051||p.id==2105||p.id==1851)continue;
             Affine2 child=stack[depth+1].setToProduct(m,p.m);
+            if(id==425&&p.id==390)child.setToTrnRotScl(-side,0,0,1+2*side/590,1);
             if(id==126){
                 // Scale only the painted layers, keeping logo, faces and hit targets independent.
                 float zoom=(590+2*side)/590;
@@ -397,6 +398,8 @@ final class Art {
                 }
             }
             if(p.id==6623)f=beamFrame;
+            if(p.id==6681){f=cannonFrame;t=f-1;}
+            if(p.id==6775||p.id==6762)f=1+time;
             if(p.id==6578){f=launchFrame;t=f-1;}
             if(p.id==6575){
                 f=crew==null?1:crew.frame[0];
