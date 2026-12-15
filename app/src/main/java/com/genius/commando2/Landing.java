@@ -16,6 +16,19 @@ final class Landing {
             default:return false;
         }
     }
+    // Stop at a new side contact. A moving enemy can overlap the player,
+    // so a probe already inside that same mask must still allow escape.
+    static boolean blocks(Battle b,float ahead){
+        float y=b.y-15;
+        for(int i=b.actors.size()-1;i>=0;i--){
+            Battle.Actor a=b.actors.get(i);
+            if(a.dead!=0||Math.abs(a.x-ahead)>180||Math.abs(a.y-y)>240)continue;
+            if(a.rifle!=null&&a.rifle.hidden())continue;
+            Art.Part p=mask(b.art,a);
+            if(p!=null&&solid(a,p,ahead,y)&&!solid(a,p,b.x,y))return true;
+        }
+        return false;
+    }
     static boolean rebound(Battle b){
         if(b.death!=0||b.captor!=null)return false;
         boolean injured=b.hit>Battle.PROTECTION;
