@@ -270,9 +270,7 @@ final class Battle {
             if(mission==4&&t.frame==31&&camX<t.x)continue;
             // The previous panel must be within 50 px of the left edge.
             if(mission==4&&section==6&&t.frame>=51&&(fortress==null||!fortress.roadOpen()))continue;
-            if(mission==3&&section==15&&t.frame>=97&&
-                    (journey==null||!journey.climbing||t.frame==101&&!journey.shaftClear))continue;
-            if(mission==3&&section==16&&t.frame>=109&&(journey==null||!journey.ready(t)))continue;
+            if(mission==3&&(journey==null?section==15&&t.frame>=97:!journey.ready(t)))continue;
             t.active=true;
             for(int[] rule:Cues.WALK)if(rule[0]==mission&&rule[1]==t.frame){
                 if(rule[2]<0)walkLeft=t.x+rule[3];
@@ -414,7 +412,7 @@ final class Battle {
         }
         if(city!=null)f=min(f,city.floor(px,py));
         if(fortress!=null)f=min(f,fortress.floor(px,py));
-        if(journey!=null&&(includeProps||!journey.tower))f=min(f,journey.floor(px,py));
+        if(journey!=null&&(includeProps||!journey.stepped))f=min(f,journey.floor(px,py));
         return f;
     }
     void step(int move,boolean jump,boolean down,boolean fire,float aimX,float aimY){
@@ -670,7 +668,7 @@ final class Battle {
                 y+=vy;grounded=true;return;
             }
         }
-        if(journey!=null&&journey.tower&&vy>=0&&journey.towerLanding(grounded?y+10:probe))return;
+        if(journey!=null&&journey.stepped&&vy>=0&&journey.stepLanding(grounded?y+10:probe))return;
         if(journey!=null&&journey.train!=null){
             if(journey.trainContact(before,probe))return;
             // The geometric roof alone cannot catch a miss at the front lip.
@@ -826,7 +824,7 @@ final class Battle {
         return (int)(next*20)/20f;
     }
     void camera(float travel){
-        if(journey!=null&&journey.tower&&journey.climbing&&!journey.shaftClear){
+        if(journey!=null&&journey.stepped&&journey.climbing&&!journey.shaftClear){
             journey.climb();
             return;
         }
@@ -841,7 +839,6 @@ final class Battle {
         }
         if(map.dir==2){
             camY=min(800,scroll(camY,y-camY-180,vy,1));
-            x=MathUtils.clamp(x,35,575);
             return;
         }
         float target;
