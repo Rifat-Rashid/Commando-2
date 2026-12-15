@@ -264,21 +264,87 @@ final class Projectiles {
         }
     }
 
-    private void walk(Battle.Shot s) {
-        float floor=b.levels.floor(b.mission,b.map,s.x,s.y-10);
-        if(floor>s.y+10) {
-            s.x+=s.vx;s.y+=s.vy;s.vy+=.85f;
-        } else {
-            s.frame=6;
-            s.y=floor;
-            float vx=copySign(s.speed,s.vx);
-            float target=b.levels.floor(b.mission,b.map,s.x+vx,s.y-10);
-            float dy=abs(target-s.y)<=10?target-s.y:0;
-            float factor=s.speed/(float)hypot(vx,dy);
-            s.vx=vx*factor;s.vy=dy*factor;
-            s.x+=s.vx;s.y+=s.vy;
-            s.speed+=s.accel;
+    private boolean onShape(Levels.Tile t,double x,double y){
+        float u=(int)((x-t.x)*20)/20f,v=(int)((y-t.y)*20)/20f;
+        return b.levels.ground.material(b.mission,t.frame,u,v,true)!=0;
+    }
+
+    // Symbol 1363 alternates two silhouettes every three frames. The
+    // leading edge is half the displayed width, including rotation.
+    private static double reach(Battle.Walker w){
+        boolean wide=w.age%6<3;
+        double a=toRadians(w.heading),c=cos(a),s=sin(a);
+        // Rotate the extreme corners of each shape and round them separately in twips.
+        double left=(wide?-380:-300)*c,right=(wide?300:240)*c;
+        double top=(wide?340:320)*s,bottom=-40*s;
+        long lo=round(min(left,right)+min(top,bottom));
+        long hi=round(max(left,right)+max(top,bottom));
+        return (hi-lo)/40.0;
+    }
+
+    private void follow(Battle.Walker w,double x,double y){
+        double edge=reach(w),offset=w.reverse?180:0;
+        int turn=w.reverse?-1:1;
+        for(int i=b.map.tiles.size()-1;i>=0;i--){
+            Levels.Tile t=b.map.tiles.get(i);
+            if(x<t.x-edge-10||x>t.x+600+edge)continue;
+            double a=(w.heading+offset)*.01745;
+            double px=x+edge*cos(a),py=y+edge*sin(a)-(w.reverse?1:0);
+            // Select a background panel before checking its ground outline.
+            // The outline can extend beyond the painted edge.
+            if((px<t.x||px>t.x+590||py<t.y||py>t.y+t.height)&&!onShape(t,px,py))continue;
+            for(int n=0;n<31;n++){
+                a=(w.heading+offset)*.01745;
+                if(!onShape(t,x+edge*cos(a),y+edge*sin(a)-1))break;
+                w.heading-=turn;
+                if(abs(w.heading)>180)w.heading-=copySign(360,w.heading);
+            }
+            for(int n=0;n<31;n++){
+                a=(w.heading+offset)*.01745;
+                if(onShape(t,x+edge*cos(a),y+edge*sin(a)+1))break;
+                w.heading+=turn;
+                if(abs(w.heading)>180)w.heading-=copySign(360,w.heading);
+            }
+            break;
         }
+        double a=(w.heading+offset)*.01745;
+        w.horizontal=w.speed*cos(a);w.vertical=w.speed*sin(a);
+        w.x=GuardMotion.advance(w.x,w.horizontal);
+        w.y=GuardMotion.advance(w.y,w.vertical);
+        w.speed+=w.accel;
+    }
+
+    private boolean walk(Battle.Walker w){
+        if(w.age==1&&w.frame==1){
+            w.mirror=false;
+            double theta=w.heading*.01745;
+            w.horizontal=w.speed*cos(theta)+1.5e-7;
+            w.vertical=w.speed*sin(theta)+1.5e-7;
+            w.reverse=w.horizontal<0;
+        }
+        double x=round(w.x*20)/20.0,y=round(w.y*20)/20.0;
+        boolean grounded=false;
+        for(int i=b.map.tiles.size()-1;i>=0;i--){
+            Levels.Tile t=b.map.tiles.get(i);
+            if(x<t.x-10||x>t.x+600||!onShape(t,x,y+10))continue;
+            grounded=true;
+            int dy=0;
+            for(int n=0;n<5&&!onShape(t,x,y+dy+1);n++)dy++;
+            for(int n=0;n<5&&onShape(t,x,y+dy-1);n++)dy--;
+            w.y=(float)(y+dy);w.vertical=dy;
+            if(w.frame==6)follow(w,x,y+dy);
+            break;
+        }
+        if(!grounded){
+            w.x=GuardMotion.advance(w.x,w.horizontal);
+            w.y=GuardMotion.advance(w.y,w.vertical);
+            w.vertical+=.85;
+            w.heading-=copySign(min(30,abs(w.heading)),w.heading);
+        }
+        w.vx=(float)w.horizontal;w.vy=(float)w.vertical;
+        // The last action of child 1362 selects the walking loop.
+        if(w.frame==1&&w.age==28){w.frame=6;w.age=0;}
+        return grounded;
     }
 
     // Flight uses the clip rotation from the previous update, including
@@ -369,8 +435,9 @@ final class Projectiles {
         if(abs(s.x-b.camX+b.shift-295)>=295+b.art.side||abs(s.y-b.camY-175)>=275||++s.age>300)return true;
         if(w==38)trace(s);
         if(w==3||w==4)return toss((Battle.Round)s);
-        if(s instanceof Battle.Flight)fly((Battle.Flight)s);
-        else if(w==45)walk(s);
+        boolean checkGround=true;
+        if(s instanceof Battle.Walker)checkGround=walk((Battle.Walker)s);
+        else if(s instanceof Battle.Flight)fly((Battle.Flight)s);
         else {
             double theta=atan2(s.vy,s.vx);
             s.vx=s.speed*(float)cos(theta);
@@ -379,7 +446,7 @@ final class Projectiles {
             s.speed+=s.accel;
         }
         if(w==35||w==36||w==53)return sweep(s);
-        int material=w==45?0:b.playerMaterial(s.x,s.y);
+        int material=checkGround?b.playerMaterial(s.x,s.y):0;
         if(material==-2){
             b.splash(s.x,s.y);
             if(b.city!=null)b.city.splash(s.x,s.y);
@@ -387,7 +454,7 @@ final class Projectiles {
         }
         if(material==-1)b.crossWater(s);
         else if(material<0)b.audio.play(85);
-        if(material==1){
+        if(material==1&&w!=45){
             adjust(s);
             finish(s,false);
             return s.bounce>=0;

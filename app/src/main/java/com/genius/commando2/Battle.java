@@ -136,7 +136,7 @@ final class Battle {
             return vx==0&&vy==0?0:MathUtils.atan2Deg(vy,vx);
         }
     }
-    static final class Flight extends Shot {
+    static class Flight extends Shot {
         double heading;
         boolean mirror;
         void aim(double degrees){
@@ -145,6 +145,10 @@ final class Battle {
             x=(int)(x*20)/20f;y=(int)(y*20)/20f;
         }
         @Override float rotation(){return bounce<0?0:(float)heading;}
+    }
+    static final class Walker extends Flight {
+        double horizontal,vertical;
+        boolean reverse;
     }
     // Moving clips retain double precision between writes to the twip grid.
     static final class Round extends Shot {
@@ -1052,9 +1056,9 @@ final class Battle {
         else if(id==1856)b=new Drop(vy);
         else if(enemy||id==1256||id==1337)b=new Round();
         // Area, electric, homing and walking clips have separate movement callbacks.
-        else if(id==1046||id==1380||id==1295||id==1364)b=new Shot();
+        else if(id==1046||id==1380||id==1295)b=new Shot();
         else{
-            Flight f=new Flight();
+            Flight f=id==1364?new Walker():new Flight();
             f.mirror=face<0;
             f.heading=toDegrees(atan2(vy,vx));
             if(f.heading==180)f.heading=-180;

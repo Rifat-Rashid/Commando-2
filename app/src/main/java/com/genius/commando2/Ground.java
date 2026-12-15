@@ -69,6 +69,10 @@ final class Ground {
             if (rightInclusive ? tx <= x0 : tx < x0) break;
             if (rightInclusive ? tx > x1 : tx >= x1) continue;
             float hit = height(edges, i, tx);
+            // The shape includes its right endpoint. At exact contact the
+            // edge immediately to the left must also be at or above the point.
+            if (rightInclusive && hit == ty && edges[i+5] == Short.MIN_VALUE
+                    && edges[i+3] < edges[i+1]) continue;
             if (hit <= ty) bits ^= edges[i+4];
         }
         if (bits == 0) return 0;
