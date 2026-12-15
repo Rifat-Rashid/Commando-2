@@ -29,6 +29,7 @@ final class Battle {
     int legs=1,legTime,legFace=1;
     float vx;
     boolean duck,grounded;
+    private boolean fallen;
     float x,y,vy,camX,camY,angle,shift;
     final com.badlogic.gdx.math.Matrix4 world=new com.badlogic.gdx.math.Matrix4();
     int warning,arrow,meterPixels,meterFlash;
@@ -159,7 +160,7 @@ final class Battle {
         damageFlash=0;frontBar=backBar=2*hp;healing=false;heal(0);
         electric=shakeTicks=0;shakeX=shakeY=vx=0;legs=1;legTime=0;legFace=face;
         defeat=null;captor=null;restartFlash=splashUp=splashDown=0;
-        time=cycle=hit=death=passed=intro=warning=arrow=0;water=false;grounded=true;duck=false;
+        time=cycle=hit=death=passed=intro=warning=arrow=0;water=false;grounded=true;duck=fallen=false;
         audio.stageFrame(mission,map.tiles.get(0).frame);
         activate();
         if(mission==4)fortress=new Fortress(this);else journey=new Journey(this);
@@ -328,6 +329,13 @@ final class Battle {
         if(ammoFlash>0)ammoFlash--;
         if(hit>0)hit--;
         if(electric>0)electric--;
+        if(fallen&&hit<=PROTECTION){
+            // Control returns after the injury. Don't leave a survivor in
+            // a repeated damage loop if the camera never caught up.
+            fallen=false;
+            if(y-camY>450){enter(section);return;}
+            vy=5;
+        }
         advanceShake();
         if(captor!=null){move=0;jump=down=false;}
         if(hit>PROTECTION){move=0;jump=down=false;}
@@ -353,15 +361,8 @@ final class Battle {
         }
         x=nx;
         if(water&&mission==3&&x>levels.tiles[3][43].x+300)water=false;
-        verticalMotion();
+        if(!fallen)verticalMotion();
         if(death>0)return;
-        if(y>max(map.maxY+440,camY+550)){
-            // A fall bypasses protection. Return to the checkpoint if it was survivable.
-            hit=electric=0;
-            impact(999,Hit.FALL);
-            if(death==0)enter(section);
-            return;
-        }
         // Pit contact can interrupt input during the vertical step.
         if(hit>PROTECTION)fire=false;
         int pose=grounded?(duck?15:1)+(move==0?0:7):vy>0?37:29;
@@ -449,6 +450,12 @@ final class Battle {
                 hit=0;
                 impact(999,Hit.ACID);
             }else if(material==-3&&impact(20,Hit.CUT))contactEffect(false,y);
+            // A fall stops the jumper, even if the hit was survivable.
+            if(y-camY>450&&death==0){
+                hit=electric=0;
+                fallen=impact(999,Hit.FALL)&&death==0;
+                return;
+            }
         }
         // The spike strip ends ten pixels above its supporting floor.
         if(vy>=0&&!grounded&&f<=y+vy&&(journey!=null&&f==journey.boatFloor(x,before)

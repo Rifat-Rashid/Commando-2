@@ -38,6 +38,10 @@ Jump onto the elephant when it kneels. You can move along its back, jump and fir
 | --- | --- |
 | ![Jumping from the truck bed to face the flying guard](screenshots/convoy.png) | ![Dodging the fortress miniboss as planes fly overhead](screenshots/fortress.png) |
 
+### Final battle on Hard
+
+![Second character dodging fire above the clouds in the last section of Mission 4](screenshots/final-battle.png)
+
 ## Controls
 
 Tap **Play** and choose or create a profile. Enter a name with 2 to 12 characters or leave the field blank for a random name. The last unlocked mission is selected by default. Tap the top-left mission to start on Easy.
