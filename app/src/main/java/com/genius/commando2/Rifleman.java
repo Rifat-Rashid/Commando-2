@@ -184,7 +184,7 @@ final class Rifleman {
     private void projectile(Battle b,Battle.Actor a,int id,float x,float y,float degrees,float speed) {
         double rotation=degrees*.01745;
         speed+=b.game.difficulty;
-        b.shot(id,id==2728?2:1,a.x-a.face*x,a.y-y,(float)cos(rotation)*speed,
+        b.shot(id,1,a.x-a.face*x,a.y-y,(float)cos(rotation)*speed,
                 (float)sin(rotation)*speed,5,0,0,true);
     }
 
