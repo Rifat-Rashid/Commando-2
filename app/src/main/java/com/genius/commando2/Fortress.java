@@ -317,12 +317,12 @@ final class Fortress {
         }
         for(int i=0;i<b.actors.size();i++){
             Battle.Actor a=b.actors.get(i);
-            if(a.id==6121)a.y+=speed;
+            if(a.airborneShot())a.y+=speed;
         }
         // The original repeats sky tile 145 during the ascent. Rebase by its exact height.
         if(scroll<=-1200){
             scroll+=400;b.y+=400;liftY+=400;
-            for(int i=0;i<b.actors.size();i++)if(b.actors.get(i).boss||b.actors.get(i).id==6121)b.actors.get(i).y+=400;
+            for(int i=0;i<b.actors.size();i++)if(b.actors.get(i).boss||b.actors.get(i).airborneShot())b.actors.get(i).y+=400;
             for(int i=0;i<b.shots.size();i++)b.shots.get(i).y+=400;
             for(int i=0;i<b.effects.size();i++)b.effects.get(i).y+=400;
         }
@@ -400,12 +400,7 @@ final class Fortress {
             a.crew.tick(b,a,speed);
             break;
         case 6629:
-            if(beam==0&&roll(80-d*15)){beam=1;b.audio.play(79);}
-            for(int i=0;i<3;i++)if(roll(100-d*20)){
-                b.shot(6628,1,a.x+67,a.y-83-i*70,-5-b.random.nextInt(5),
-                    speed-5-b.random.nextInt(5),5,.35f,0,true);
-                b.audio.play(43);
-            }
+            if(a.crew.battery(b,a,beam==0)){beam=1;b.audio.play(79);}
             break;
         case 6674:
             for(int i=0;i<3;i++){
