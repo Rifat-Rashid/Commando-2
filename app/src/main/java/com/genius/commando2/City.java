@@ -304,6 +304,7 @@ final class City {
         if(following&&b.grounded&&b.x>barrel.x+30)following=false;
     }
 
+    boolean followingBarrel(){return following;}
     float focus(){return following?barrel.x:b.x;}
 
     private boolean onBarrel(){

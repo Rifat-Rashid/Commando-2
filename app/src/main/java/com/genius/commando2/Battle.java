@@ -186,11 +186,17 @@ final class Battle {
                 int left=(int)camX/590*590,top=map.minY+(int)(camY-map.minY)/400*400;
                 if(t.x<left||t.x>left+590||t.y<top||t.y>top+400)continue;
             }else if(t.x<camX-750||t.x>camX+750||t.y>camY+520||t.y+t.height<camY-120)continue;
+            // Adjacent panels are attached when the previous panel comes
+            // within 50 px of the leading edge, in the direction of travel.
+            if(i>0&&!cliff()){
+                Levels.Tile previous=map.tiles.get(i-1);
+                if(t.x>previous.x&&previous.x-camX>=50||t.x<previous.x&&previous.x-camX<=-50)continue;
+                if(t.x==previous.x&&(t.y>previous.y&&previous.y-camY>=50||t.y<previous.y&&previous.y-camY<=-50))continue;
+            }
             // The bridge team appears together when the camera reaches the span.
             if(mission==4&&t.frame==31&&camX<t.x)continue;
             // The previous panel must be within 50 px of the left edge.
             if(mission==4&&section==6&&t.frame>=51&&(fortress==null||!fortress.roadOpen()))continue;
-            if((mission==4&&t.frame==140||mission==2&&t.frame==8)&&t.x-camX>=640)continue;
             if(mission==3&&section==16&&t.frame>=109&&(journey==null||!journey.ready(t)))continue;
             t.active=true;
             wildlife.activate(mission,t);
@@ -386,8 +392,10 @@ final class Battle {
         boolean standing=grounded&&!water&&!fallen;
         if(standing)verticalMotion();
         x=nx;
-        // The cliff camera runs before the jumper moves or resets speed on landing.
-        if(cliff())camera();
+        // Save the scroll speed before landing can zero it. Aim and collision
+        // still use the view that was displayed when the input arrived.
+        float travel=vx;
+        if(cliff())camera(travel);
         if(water&&mission==3&&x>levels.tiles[3][43].x+300)water=false;
         boolean steppedOff=standing&&!grounded&&vy>0;
         if(!fallen&&(!standing||steppedOff))verticalMotion();
@@ -428,7 +436,7 @@ final class Battle {
         updateEffects();
         if(death>0)return;
         wildlife.step(this,fire&&w>=15&&cycle!=0);
-        if(!cliff())camera();
+        if(!cliff())camera(travel);
         activate();
         if(fortress!=null){if(fortress.step())passed=1;}
         else {journey.step();if(city!=null)city.step();exit();}
@@ -629,33 +637,48 @@ final class Battle {
         int correction=(abs(twips)+100)/200;
         return (int)(round(origin*20)+20*(speed+(twips>0?correction:-correction)))/20f;
     }
-    void camera(){
+    // Ordinary stages scroll one way. Even a stationary player on the
+    // threshold advances the view when both speed and correction are zero.
+    private static float scroll(float origin,float offset,double speed,int direction){
+        int distance=round(offset*20)*direction;
+        if(distance<0)return origin;
+        double step=abs(speed)+(distance+100)/200;
+        double next=round(origin*20)/20.0+direction*(step==0?8:step);
+        return (int)(next*20)/20f;
+    }
+    void camera(float travel){
         if(cliff()){
-            camX=Levels.clampX(map,follow(camX,x-camX-295,round(vx*100)/100.0));
+            camX=Levels.clampX(map,follow(camX,x-camX-295,round(travel*100)/100.0));
             if(grounded)camY=MathUtils.clamp(follow(camY-map.minY,y-camY-200,vy)+map.minY,map.minY,0);
             return;
         }
-        float focus=elephant!=null&&elephant.mounted?elephant.x:city!=null?city.focus():x;
-        float target=Levels.clampX(map,focus-295);
-        if(mission==3&&section==7&&!journey.boarded){target=0;x=MathUtils.clamp(x,35,575);}
-        if(map.dir==1)target=max(camX,target);
-        if(map.dir==-1)target=min(camX,target);
+        if(map.dir==-2){
+            camY=max(map.minY,scroll(camY,y-camY-220,vy,-1));
+            return;
+        }
+        if(map.dir==2){
+            camY=min(800,scroll(camY,y-camY-180,vy,1));
+            x=MathUtils.clamp(x,35,575);
+            return;
+        }
+        float target;
+        if(elephant!=null&&elephant.mounted)target=max(camX,elephant.x-295);
+        else if(city!=null&&city.followingBarrel())target=max(camX,city.focus()-295);
+        else target=scroll(camX,x-camX-295,round(travel*100)/100.0,map.dir);
+        target=Levels.clampX(map,target);
         for(int i=0;i<actors.size();i++){
             Actor a=actors.get(i);
             if(a.dead!=0||a.limit==Integer.MIN_VALUE)continue;
             target=map.dir==-1?max(a.limit,target):min(a.limit,target);
         }
         if(journey==null||!journey.onTrain())camX=target;
-        if(map.dir==1||map.dir==-1||mission==3&&section==7)x=MathUtils.clamp(x,camX+5,camX+585);
+        x=MathUtils.clamp(x,camX+5,camX+585);
         if(journey!=null&&journey.track())return;
-        float low=map.minY,high=map.maxY;
-        if(map.dir==1||map.dir==-1){
-            low=9999;high=-9999;
-            for(int i=0;i<map.tiles.size();i++){
-                Levels.Tile t=map.tiles.get(i);
-                if(t.x<camX-589||t.x>camX+589)continue;
-                low=min(low,t.y);high=max(high,t.y+t.height-400);
-            }
+        float low=9999,high=-9999;
+        for(int i=0;i<map.tiles.size();i++){
+            Levels.Tile t=map.tiles.get(i);
+            if(t.x<camX-589||t.x>camX+589)continue;
+            low=min(low,t.y);high=max(high,t.y+t.height-400);
         }
         float goal=MathUtils.clamp(y-276,low,high);
         camY+=MathUtils.clamp(goal-camY,-15,15);
