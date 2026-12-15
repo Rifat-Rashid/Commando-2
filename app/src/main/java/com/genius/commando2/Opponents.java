@@ -138,7 +138,7 @@ final class Opponents {
     private void fire(int id,int x,int y,int angle,int velocity,int power,int audio) {
         b.audio.play(audio);
         double radians=(a.face==1?angle:-(angle+180))*.01745;
-        b.shot(id,id==2728?2:1,a.x-a.face*x,a.y-y,(float)cos(radians)*(velocity+d),
+        b.shot(id,1,a.x-a.face*x,a.y-y,(float)cos(radians)*(velocity+d),
                 (float)sin(radians)*(velocity+d),power,0,0,true);
     }
 
@@ -417,7 +417,7 @@ final class Opponents {
             // Four point markers on frames 5, 11, 17 and 23 of the 28-frame clip.
             if(manAge==4||manAge==10||manAge==16||manAge==22){
                 b.audio.play(25);
-                b.shot(2728,2,a.x+manFace*76,a.y-69,manFace*(10+d),0,5,0,0,true);
+                b.shot(2728,1,a.x+manFace*76,a.y-69,manFace*(10+d),0,5,0,0,true);
             }
             if(manAge>=27){manFrame=8;manAge=0;}
         }

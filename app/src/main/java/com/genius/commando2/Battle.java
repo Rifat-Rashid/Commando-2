@@ -69,6 +69,7 @@ final class Battle {
         boolean enemy,tracer;
         float rotation(){
             if(id==2735)return age*15;
+            if(id==3791)return age*60;
             if(enemy){
                 if(id==5774||id==3268||id==1856)return 0;
             }
@@ -77,7 +78,8 @@ final class Battle {
     }
     static class Effect {
         int id,age,life,frame,born;
-        float x,y;
+        float x,y,angle;
+        boolean impact;
     }
     final ArrayList<Actor> actors=new ArrayList<>();
     final ArrayList<Shot> shots=new ArrayList<>();
@@ -253,7 +255,7 @@ final class Battle {
         for(int i=effects.size()-1;i>=0;i--){
             Effect e=effects.get(i);
             // A secondary blast can create another effect during this loop.
-            e.age=e.id==4249||e.id==1856||e.id==6121?time-e.born:e.age+1;
+            e.age=e.id==4249||e.id==1856||e.id==6121||e.impact?time-e.born:e.age+1;
             if(e.age>=e.life)effects.remove(i);
             else if(e.id==4249&&e.age==5)Hazards.blast(this,e);
         }
@@ -389,10 +391,11 @@ final class Battle {
         }
     }
     Shot shot(int id,int frame,float px,float py,float vx,float vy,float power,float g,float accel,boolean enemy){
+        if(id==3268)frame=1+flashes.nextInt(5);
         Shot b=new Shot();b.id=id;b.frame=frame;b.x=px;b.y=py;b.vx=vx;b.vy=vy;b.power=power;b.gravity=g;b.accel=accel;b.enemy=enemy;shots.add(b);return b;
     }
-    void effect(int id,int frame,float px,float py,int life){
-        Effect e=new Effect();e.id=id;e.x=px;e.y=py;e.life=life;e.frame=frame;e.born=time;effects.add(e);
+    Effect effect(int id,int frame,float px,float py,int life){
+        Effect e=new Effect();e.id=id;e.x=px;e.y=py;e.life=life;e.frame=frame;e.born=time;effects.add(e);return e;
     }
     void damage(Actor a,float damage){damage(a,damage,0);}
     void damage(Actor a,float damage,int points){damage(a,damage,points,0);}
@@ -488,6 +491,31 @@ final class Battle {
         float w=abs(c)*halfW+abs(v)*halfH,h=abs(v)*halfW+abs(c)*halfH;
         return abs(dx)<=12+w&&dy<=h&&dy>=-bodyHeight()-h;
     }
+    private void shotImpact(Shot s){
+        // The hit labels stop the parent while a nested clip runs to its removal action.
+        int frame=7,life=31,sound=90;
+        boolean angled=false;
+        switch(s.id){
+            case 2728:life=11;sound=33+flashes.nextInt(2);break;
+            case 2735:case 5774:frame=8;break;
+            case 3092:frame=6;break;
+            case 3268:life=10;sound=55;break;
+            case 3358:case 6473:break;
+            case 3791:case 6313:life=10;sound=102;angled=true;break;
+            case 3983:life=7;angled=true;break;
+            case 5566:if(s.tracer)sound=59;break;
+            case 5719:life=27;sound=56;break;
+            case 6244:life=5;sound=102;break;
+            case 6414:sound=59;break;
+            case 6465:life=27;sound=59;break;
+            case 6673:frame=9;break;
+            default:effect(973,0,s.x,s.y,10);return;
+        }
+        Effect e=effect(s.id,frame,s.x,s.y,life);
+        e.impact=true;
+        if(angled)e.angle=s.rotation();
+        if(s.tracer||abs(s.vx)+abs(s.vy)>2)audio.play(sound);
+    }
     void updateShots(){
         for(int i=shots.size()-1;i>=0;i--){
             Shot b=shots.get(i);
@@ -504,8 +532,7 @@ final class Battle {
                 b.x+=b.vx;b.y+=b.vy;b.age++;
                 if(touches(b)){
                     enemyHit(b.power);
-                    effect(b.id,b.id==6673?9:7,b.x,b.y,31);
-                    audio.play(90);
+                    shotImpact(b);
                     shots.remove(i);
                 }
                 continue;
@@ -516,6 +543,7 @@ final class Battle {
             }
             b.vy+=b.gravity;
             if(b.accel!=0){float speed=(float)hypot(b.vx,b.vy);if(speed>0){b.vx+=b.accel*b.vx/speed;b.vy+=b.accel*b.vy/speed;}}
+            if(b.id==2728&&b.age>=1)b.frame=2;
             boolean remove=++b.age>110;
             int steps=1+(int)(max(abs(b.vx),abs(b.vy))/10);
             for(int s=0;s<steps&&!remove;s++){
@@ -523,15 +551,12 @@ final class Battle {
                 if(touches(b)){
                     if(b.id==5773)impact(b.power);
                     else enemyHit(b.power);
-                    if(b.id==2728)audio.play(33+(b.age&1));
                     remove=true;
                 }
                 if(!remove&&levels.floor(mission,map,b.x,b.y)==b.y)remove=true;
             }
             if(remove){
-                if(b.id==2735){effect(2735,8,b.x,b.y,10);audio.play(90);}
-                else if(b.id==2728)effect(2728,7,b.x,b.y,6);
-                else effect(973,0,b.x,b.y,9);
+                shotImpact(b);
             }
             if(remove||abs(b.x-camX-295)>520||abs(b.y-camY-200)>480)shots.remove(i);
         }
@@ -675,7 +700,7 @@ final class Battle {
         for(int i=0;i<effects.size();i++){
             Effect e=effects.get(i);
             int frame=e.id==4249?e.frame+e.age:e.frame;
-            art.draw(e.id,frame,e.age,e.x-camX,e.y-camY);
+            art.draw(e.id,frame,e.age,e.x-camX,e.y-camY,1,1,e.angle);
         }
         for(int[] row:Cues.FRONT){
             if(row[0]!=mission||mission==2)continue;
