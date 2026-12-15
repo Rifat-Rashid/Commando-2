@@ -318,7 +318,7 @@ final class Battle {
     }
     private boolean missionClear(){return passed==1&&section==LAST[mission];}
     void swap(int dx){
-        if(intro>0||passed!=0)return;
+        if(intro>0||passed!=0||!hasBody())return;
         for(int i=0;i<6;i++){
             weapon=(weapon+6+dx)%6;
             if(game.loadout[weapon]!=0)break;
@@ -386,8 +386,7 @@ final class Battle {
         }
         advanceHealth();
         if(ammoFlash>0)ammoFlash--;
-        if(hit>0)hit--;
-        if(electric>0)electric--;
+        advanceInjury();
         // Foreground and grid callbacks use the position before player input.
         foregroundX=x;
         // Child 5663 fires on frame 3 of 6, before advancing the actor clock.
@@ -426,7 +425,7 @@ final class Battle {
         // Input reads the previous standing probe. The new crouch clip's mask
         // takes effect after this horizontal move, even if the speed changed.
         float oldHeight=bodyHeight();
-        duck=grounded&&(down||duck&&standHitHead);
+        if(hit<=PROTECTION)duck=grounded&&(down||duck&&standHitHead);
         if(jump&&grounded&&!duck&&!standHitHead){grounded=false;vy=-15;audio.play(57);}
         if(move!=0){
             legFace=move;
@@ -693,8 +692,7 @@ final class Battle {
     // The mission-end clip is composited over the stage while the boss finishes.
     void victory(){
         time++;legTime++;advanceMeter();
-        if(hit>0)hit--;
-        if(electric>0)electric--;
+        advanceInjury();
         if(damageFlash>0)damageFlash--;
         advanceShake();updateEffects();
         if(mission==3&&journey.train!=null)journey.rideTrain();
@@ -1054,8 +1052,18 @@ final class Battle {
         arrow=61;
         return true;
     }
-    // The injured and defeated poses replace the player's g clip entirely.
-    // The flashing recovery pose still blocks shots even while HP is protected.
+    private void advanceInjury(){
+        // On the last injury frame the newly attached unbreaker also runs.
+        // A light hit starts it on the following tick instead.
+        if(hit>0)hit-=hit==PROTECTION+1?2:1;
+        if(electric>0)electric--;
+    }
+    float playerAlpha(){
+        // AVM1 stores 60 percent as a fixed-point color multiplier.
+        return hit>0&&hit<PROTECTION&&(PROTECTION-hit)%10<5?153f/256:1;
+    }
+    // The injured and defeated poses replace g entirely. A flashing player
+    // can still intercept a shot while protected.
     boolean hasBody(){return death==0&&hit<=PROTECTION;}
     boolean containsPoint(float px,float py){
         // Shape 3 in symbol 623 includes the top and right edges for point
@@ -1183,6 +1191,12 @@ final class Battle {
                     actors.remove(i);
                     if(a.boss&&a.crew==null)passed=1;
                 }
+                continue;
+            }
+            if(a.id==1809){
+                // blocksAction settles sandbags at the same feet probe as guards.
+                if((a.source==null||!a.source.inAir)&&abs(a.x-camX-295)<345)
+                    GuardMotion.step(this,a,0,false,false,false);
                 continue;
             }
             if(a instanceof Boulder){((Boulder)a).tick(this);continue;}
@@ -1324,7 +1338,7 @@ final class Battle {
             int age=PROTECTION+INJURY-hit;
             art.player(game.sex==0?1428:1726,14,age,px,py,1,1,electric>0&&age>0&&age<=32&&age%5<3,water);
         }else{
-            float alpha=hit>0&&hit<PROTECTION&&(PROTECTION-hit)%10<5?.6f:1;
+            float alpha=playerAlpha();
             art.weapon=w;art.aim=90+angle;art.fire=cycle;
             art.player(game.sex==0?663:1468,legs,legTime,px-(game.sex==0?1:2),py-24,legFace,alpha,false,water);
             int pose=min(10,(int)(abs(art.aim)/20)+1)+(cycle>0?10:0);
