@@ -232,7 +232,7 @@ final class Battle {
         if(material==-2&&hit<=PROTECTION){hit=0;impact(999,Hit.ACID);}
         if(material==-3&&impact(20,Hit.CUT))contactEffect(false,y);
         if(death>0)return;
-        duck=down&&grounded;
+        duck=grounded&&(down||duck&&levels.material(mission,map,x,y-54)==1);
         if(jump&&grounded&&!duck){grounded=false;vy=-15;audio.play(57);}
         if(move!=0){
             legFace=move;
@@ -243,11 +243,11 @@ final class Battle {
         if(journey!=null&&journey.onTrain())nx=journey.trainLimit(nx);
         float f=floor(nx,y-(grounded?10:0));
         if(grounded&&f==y-10&&floor(nx,y-30)<y-10)nx=x;
-        if(water){
-            // Check the bank two steps ahead, including while rising.
+        if(vx!=0){
+            // Probe ahead for solid walls even while airborne. One-way floors let us pass.
             float ahead=x+2*vx;
             if(levels.material(mission,map,ahead,y-15)==1||
-                    levels.material(mission,map,ahead,y-(duck?30:54))==1)nx=x;
+                    levels.material(mission,map,ahead,y-bodyHeight())==1)nx=x;
         }
         x=nx;
         if(water&&mission==3&&x>levels.tiles[3][43].x+300)water=false;
@@ -302,14 +302,16 @@ final class Battle {
     }
     // The blue fill is a 30 px surface strip. Water persists all the way
     // down to the floor. Only a rising jumper can leave through the strip.
-    private void verticalMotion(){
+    void verticalMotion(){
         float f=floor(x,y-(grounded?10:0));
         if(water){
             if(grounded)vy=f>y+10?5:0;
             else vy=MathUtils.clamp(vy,-9,9);
         }else vy=min(15,vy+.85f);
         float before=y;
+        if(grounded&&Landing.rebound(this))return;
         y+=vy;
+        if(!grounded&&vy>=0&&Landing.rebound(this))return;
         if(vy>=0&&water&&!grounded&&f<=y+vy){
             // landAction probes a tick ahead, then adjusts by up to five pixels.
             vy=MathUtils.clamp((float)ceil(f-y-1),-5,5);

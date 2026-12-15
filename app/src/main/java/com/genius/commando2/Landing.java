@@ -1,0 +1,83 @@
+package com.genius.commando2;
+
+/** Player contact with the solid portion of the current enemy pose. */
+final class Landing {
+    private Landing(){}
+
+    // Only these actors enable the short forced jump. Parked trucks are floors.
+    private static boolean spring(Battle.Actor a){
+        switch(a.id){
+            case 1806:return a.source!=null&&a.source.moves==1;
+            case 3372:return !a.block;
+            case 2741:case 2869:case 3093:case 3193:case 3269:case 3359:case 3382:
+            case 3463:case 3792:case 3984:case 4232:case 4508:case 4565:case 4985:
+            case 5080:case 5177:case 5567:case 5589:case 5775:case 6245:case 6314:
+            case 6415:case 6435:case 6474:return true;
+            default:return false;
+        }
+    }
+    static boolean rebound(Battle b){
+        if(b.death!=0||b.captor!=null)return false;
+        boolean injured=b.hit>Battle.PROTECTION;
+        float feet=b.y+(b.grounded?10:b.vy);
+        for(int i=b.actors.size()-1;i>=0;i--){
+            Battle.Actor a=b.actors.get(i);
+            if(a.dead!=0||!spring(a)||Math.abs(a.x-b.x)>180||Math.abs(a.y-feet)>240)continue;
+            if(injured&&(b.grounded||a.id!=3269&&a.id!=6474))continue;
+            if(a.rifle!=null&&a.rifle.hidden())continue;
+            Art.Part p=mask(b.art,a);
+            if(p==null||!solid(a,p,b.x,feet)||solid(a,p,b.x,b.y-54))continue;
+            if(b.grounded){
+                for(int j=0;j<5&&!inside(a,p,b.x,b.y+1);j++)b.y++;
+                for(int j=0;j<5&&inside(a,p,b.x,b.y-1);j++)b.y--;
+            }else{
+                if(a.rifle!=null)a.rifle.startle(b,a);
+                if(a.id==4985&&a.hazard!=null)a.hazard.wake(b,a);
+            }
+            b.grounded=false;
+            b.vy=injured?-.85f:-5;
+            return true;
+        }
+        return false;
+    }
+
+    static Art.Part mask(Art art,Battle.Actor a){
+        Art.Part[][] frames=art.clips[a.id].frames;
+        if(frames==null||a.frame<1||a.frame>frames.length)return null;
+        return art.part(a.id,a.frame,"g");
+    }
+    static boolean inside(Battle.Actor a,Art.Part p,float x,float y){
+        return contains(p.id,((x-a.x)*a.face-p.m.m02)/p.m.m00,(y-a.y-p.m.m12)/p.m.m11);
+    }
+    static boolean solid(Battle.Actor a,Art.Part p,float x,float y){
+        float u=((x-a.x)*a.face-p.m.m02)/p.m.m00,v=(y-a.y-p.m.m12)/p.m.m11;
+        // The original samples pixel (1,1) in a 2x2 local bitmap after its
+        // point test. The 1.3 pixel inset matches the measured edge coverage.
+        return contains(p.id,u,v)&&contains(p.id,u+1.3f,v+1.3f);
+    }
+    static boolean contains(int id,float x,float y){
+        if(x<=0||y<0)return false;
+        switch(id){
+            case 1851:return x<=21&&y<58;
+            case 1019:return x<=35&&y<35;
+            case 1737:
+                if(x>159||y>=65.15f)return false;
+                if(x<=21)return y>=29;
+                if(x>56.75f+y/108)return y>=27;
+                return y>=(56.75f-x)/35.75f;
+            case 3097:
+                if(x>263||y>=224)return false;
+                if(x<=38)return y>=115.15f+x*13.65f/38;
+                if(x<=83.8f)return y>=107.75f;
+                return x<=226.05f||y>=(x<=246.05f?132:157);
+            case 3312:
+                if(x>141||y>=73)return false;
+                if(x<=20.4f)return y>=38.85f;
+                if(x<=44.35f)return y>=38.85f-(x-20.4f)*21.7f/23.95f;
+                if(x<=103.95f)return true;
+                if(x<=123.55f)return y>=17.15f+(x-103.95f)*.75f;
+                return y>=31.85f+(x-123.55f)*13.75f/17.45f;
+            default:return false; // Grey bodies can be hit but provide no footing.
+        }
+    }
+}
