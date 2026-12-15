@@ -1154,7 +1154,9 @@ final class Battle {
             case 3269:case 5257:case 6474:
                 if(a.hp<=damage||flashes.nextInt(3)!=0)return 0;
                 if(a.id==6474&&a.hp-damage>=a.max/3&&a.hp-damage<=a.max*2/3)return PINK;
-                return a.hp-damage<a.max*(a.id==5257?.375f:.5f)?RED:WHITE;
+                // The aircraft changes phase after choosing the flash color.
+                if(a.id==5257)return a.hp<a.max*.375f?RED:WHITE;
+                return a.hp-damage<a.max*.5f?RED:WHITE;
             case 6122:return a.hp-damage<250*(game.difficulty+1)?RED:WHITE;
             case 6580:return flashes.nextBoolean()?RED:0;
             case 4281:case 4573:case 5806:case 6121:case 6628:case 6670:return 0;

@@ -9,7 +9,8 @@ final class Bosses {
     int wheelTime;
     private int mode, anger, sword, manWait, stoneWait, moveCount, repeats;
     private boolean laughed;
-    private float home, vx, vy, targetX, targetY;
+    private float home, vy, targetX, targetY;
+    private double flightX,flightY;
     private static final String[] MOVES={"stand1","attack1","run","jump","attack2","attack4_1",
             "attack3","attack4_2","laugh","come","run"};
     // Frame and direction. The original point placements supply the offsets.
@@ -234,8 +235,8 @@ final class Bosses {
     }
     private void aircraft(Battle b,Battle.Actor a){
         boolean angry=a.hp<a.max*.375f;
-        if(a.time>0)a.frame++;
-        int f=a.frame;
+        // The attached clip has displayed frame 1 before its first callback.
+        int f=++a.frame;
         if(f==30&&mode==1){
             int side=a.x>b.x?4:5;
             flight(b,a,a.hp>a.max*.375f?(b.random.nextBoolean()?2:side):
@@ -245,10 +246,11 @@ final class Bosses {
         if(f==124||f==164||f==204||f==30&&++repeats==3){flight(b,a,1);return;}
         float dx=targetX-(a.x-b.camX),dy=targetY-(a.y-b.camY);
         int speed=angry?6:3;
-        vx=abs(dx)<30?round(vx*95)/1000f:copySign((float)speed,dx);
-        vy=abs(dy)<30?round(vy*975)/1000f:copySign((float)speed,dy);
-        a.x+=vx;
-        a.y+=vy;
+        flightX=abs(dx)<30?round(flightX*95)/1000.0:copySign(speed,dx);
+        flightY=abs(dy)<30?round(flightY*975)/1000.0:copySign(speed,dy);
+        // The clip truncates position to twips but keeps speed in thousandths.
+        a.x=(int)((round(a.x*20)/20.0+flightX)*20)/20f;
+        a.y=(int)((round(a.y*20)/20.0+flightY)*20)/20f;
         if(++moveCount==50){moveCount=0;target(b,a);}
         if(f==30)a.frame=1;
         if(f==13||f==28||f==44||f==56||f==71||f==83||f==95||f==110||f==138||f==153||f==178||f==196)b.audio.play(69);
