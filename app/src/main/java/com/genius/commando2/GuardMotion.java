@@ -11,7 +11,7 @@ final class GuardMotion {
         for(int i=0;i<b.map.tiles.size();i++){
             Levels.Tile t=b.map.tiles.get(i);
             float local=x-t.x;
-            if(t.active&&local>-10&&local<=600&&b.levels.ground.material(b.mission,t.frame,local-.05f,y-t.y)!=0)return true;
+            if(t.active&&local>-10&&local<=600&&b.levels.ground.material(b.mission,t.frame,local,y-t.y,true)!=0)return true;
         }
         return false;
     }

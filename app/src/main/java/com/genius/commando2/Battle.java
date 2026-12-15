@@ -411,8 +411,6 @@ final class Battle {
         if(gate!=null&&gate.time==0&&nx>=550)nx=x;
         if(fortress!=null)nx=fortress.platformLimit(nx);
         if(journey!=null&&journey.onTrain())nx=journey.trainLimit(nx);
-        float f=floor(nx,y-(grounded?10:0));
-        if(grounded&&f==y-10&&floor(nx,y-30)<y-10)nx=x;
         if(vx!=0){
             // Probe ahead for solid walls even while airborne. One-way floors let us pass.
             float ahead=x+2*vx;
@@ -482,12 +480,25 @@ final class Battle {
         else {journey.step();if(city!=null)city.step();if(!wiping)exit();}
         if(passed==25)passed=0;
     }
-    private boolean solidAt(float px,float py){
-        float u=round(px*20)/20f,v=round(py*20)/20f;
-        // A shape hit includes the right edge. The subsequent pixel read
-        // drops the final 1.25 pixels at the right and bottom of a solid.
-        return levels.material(mission,map,u-.05f,v)==1&&
-                levels.material(mission,map,u+1.25f,v+1.25f)==1;
+    private boolean solidAt(float px,float py){return terrainContact(px,py,false)==1;}
+    int pitContact(float probe){return terrainContact(x,probe,true);}
+    // get_ground_hit checks the shape, then reads pixel (1,1) from a 2x2
+    // draw of the same mask. Blending with a solid bank loses the pit color.
+    private int terrainContact(float px,float py,boolean pit){
+        Ground g=levels.ground;
+        for(int i=0;i<map.tiles.size();i++){
+            Levels.Tile t=map.tiles.get(i);
+            if(px<t.x||px>t.x+590||py<t.y||py>t.y+t.height)continue;
+            float u=round((px-t.x)*20)/20f,v=round((py-t.y)*20)/20f;
+            int shape=g.material(mission,t.frame,u,v,true);
+            if(shape==0)continue;
+            int left=g.material(mission,t.frame,u+1.25f,v+1.25f);
+            if(pit){
+                int right=g.material(mission,t.frame,u+1.75f,v+1.25f);
+                if(right<=-2&&(left==right||left==0))return right;
+            }else if(shape==1&&left==1)return 1;
+        }
+        return 0;
     }
     private boolean surface(float px,float py){
         return (mission==1&&section==1||mission==3&&section==7)&&levels.material(mission,map,px,py)==-1;
@@ -496,23 +507,6 @@ final class Battle {
     static float footAdjustment(float y,float floor){
         float hi=(float)ceil(floor-y);
         return MathUtils.clamp(MathUtils.clamp(0f,hi-1,hi),-5,5);
-    }
-    // get_ground_hit tests the point, then reads pixel (1,1) of a 2x2
-    // draw. A pixel blended with a solid bank has no matching hazard color.
-    int pitContact(float probe){
-        for(int i=0;i<map.tiles.size();i++){
-            Levels.Tile t=map.tiles.get(i);
-            if(x<t.x||x>=t.x+590||probe<t.y||probe>t.y+t.height)continue;
-            float u=round((x-t.x)*20)/20f,v=round((probe-t.y)*20)/20f;
-            Ground g=levels.ground;
-            // The shape test includes the right edge, unlike the floor scan.
-            if(g.material(mission,t.frame,u-.05f,v)==0)continue;
-            int right=g.material(mission,t.frame,u+1.75f,v+1.25f);
-            if(right>-2)continue;
-            int left=g.material(mission,t.frame,u+1.25f,v+1.25f);
-            if(left==right||left==0)return right;
-        }
-        return 0;
     }
     // The blue fill is a 30 px surface strip. Water persists all the way
     // down to the floor. Only a rising jumper can leave through the strip.
