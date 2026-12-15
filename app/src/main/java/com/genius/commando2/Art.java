@@ -3,6 +3,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.*;
 import com.badlogic.gdx.graphics.g2d.*;
 import com.badlogic.gdx.math.Affine2;
+import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import java.io.*;
 import java.util.zip.InflaterInputStream;
 
@@ -13,6 +14,7 @@ final class Art {
         String name="";
         Affine2 m=new Affine2();
         float r=1,g=1,b=1,a=1;
+        short[] offset;
         Part(DataInputStream in,boolean fill)throws IOException{
             id=in.readUnsignedShort();
             if(!fill)start=in.readUnsignedShort();
@@ -23,7 +25,8 @@ final class Art {
             m.m02=in.readFloat();m.m12=in.readFloat();
             if((flags&2)!=0){
                 r=in.readShort()/256f;g=in.readShort()/256f;b=in.readShort()/256f;a=in.readShort()/256f;
-                r+=in.readShort()/255f;g+=in.readShort()/255f;b+=in.readShort()/255f;a+=in.readShort()/255f;
+                short dr=in.readShort(),dg=in.readShort(),db=in.readShort(),da=in.readShort();
+                if((dr|dg|db|da)!=0)offset=new short[]{dr,dg,db,da};
             }
             if((flags&4)!=0)name=in.readUTF();
         }
@@ -66,7 +69,40 @@ final class Art {
     final SpriteBatch batch;
     int clock,bytes,weapon=15,fire,sex,slot=1,mission=1,difficulty;
     float aim,side,worldOffset;
-    boolean checkHints;
+    boolean checkHints,menuSound,menuMusic,emptyProfiles;
+    int portrait;
+    private ShaderProgram effects;
+    private ShaderProgram colorShader(){
+        if(effects!=null)return effects;
+        String vertex="attribute vec4 a_position;attribute vec2 a_texCoord0;"
+            +"uniform mat4 u_projTrans;varying vec2 uv;"
+            +"void main(){uv=a_texCoord0;gl_Position=u_projTrans*a_position;}";
+        String fragment="#ifdef GL_ES\nprecision mediump float;\n#endif\n"
+            +"varying vec2 uv;uniform sampler2D u_texture;"
+            +"uniform vec4 scaleColor;uniform vec4 addColor;uniform float grayscale;"
+            +"void main(){vec4 c=texture2D(u_texture,uv);"
+            +"c.rgb=mix(c.rgb,vec3(dot(c.rgb,vec3(.3086,.6094,.082))),grayscale);"
+            +"gl_FragColor=clamp(c*scaleColor+addColor,0.0,1.0);}";
+        effects=new ShaderProgram(vertex,fragment);
+        if(!effects.isCompiled())throw new IllegalStateException(effects.getLog());
+        return effects;
+    }
+    void dispose(){clear();if(effects!=null)effects.dispose();}
+    private boolean inactive(int parent,Part p){
+        if(parent==619)return (p.id==606&&portrait==1)||(p.id==609&&portrait==0);
+        if(parent==202)return emptyProfiles&&(p.id==191||p.id==201);
+        if(parent!=2037)return false;
+        switch(p.name){
+            case "sound_1":return !menuSound;
+            case "sound_2":return menuSound;
+            case "music_1":return !menuMusic;
+            case "music_2":return menuMusic;
+            case "quality_1":return quality!=0;
+            case "quality_2":return quality!=1;
+            case "quality_3":return quality!=2;
+            default:return false;
+        }
+    }
     int quality=2,endClock=-1;
     void quality(int value){
         quality=value;
@@ -117,10 +153,11 @@ final class Art {
     void draw(int id,int frame,int time,float x,float y){draw(id,frame,time,x,y,1,1,0);}
     void draw(int id,int frame,int time,float x,float y,float sx,float sy,float deg){
         stack[0].setToTrnRotScl(x,y,deg,sx,sy);
-        render(id,frame,time,0,1,1,1,1);
+        render(id,frame,time,0,1,1,1,1,0,0,0,0,false);
     }
-    private void render(int id,int frame,int time,int depth,float r,float g,float b,float alpha){
-        Clip s=clips[id];if(s==null||depth>=38||alpha<=0)return;
+    private void render(int id,int frame,int time,int depth,float r,float g,float b,float alpha,
+                        float dr,float dg,float db,float da,boolean gray){
+        Clip s=clips[id];if(s==null||depth>=38||alpha<=0&&da<=0)return;
         Affine2 m=stack[depth];
         if(s.data!=null){
             if(s.region==null){
@@ -131,8 +168,19 @@ final class Art {
                 }catch(IOException e){throw new RuntimeException("Bitmap "+id,e);}
             }
             s.last=clock;
-            batch.setColor(clamp(r),clamp(g),clamp(b),clamp(alpha));
-            batch.draw(s.region,s.w,s.h,m);return;
+            if(gray||dr!=0||dg!=0||db!=0||da!=0||r>1||g>1||b>1||alpha>1){
+                ShaderProgram shader=colorShader();
+                batch.setShader(shader);
+                shader.setUniformf("scaleColor",r,g,b,alpha);
+                shader.setUniformf("addColor",dr,dg,db,da);
+                shader.setUniformf("grayscale",gray?1f:0f);
+                batch.draw(s.region,s.w,s.h,m);
+                batch.setShader(null);
+            }else{
+                batch.setColor(clamp(r),clamp(g),clamp(b),clamp(alpha));
+                batch.draw(s.region,s.w,s.h,m);
+            }
+            return;
         }
         int n=s.frames.length;if(n==0)return;
         if(frame<=0)frame=s.hold?1:1+Math.max(0,time)%n;
@@ -181,7 +229,12 @@ final class Art {
                 if(p.id==3206)t=boss.stoneTime;
                 if(p.id==3215&&!boss.rolling)t=0;
             }
-            render(p.id,f,t,depth+1,r*p.r,g*p.g,b*p.b,alpha*p.a);
+            // Parent transforms act on the child's result, including signed offsets.
+            short[] add=p.offset;
+            boolean mono=gray||inactive(id,p);
+            if(add==null)render(p.id,f,t,depth+1,r*p.r,g*p.g,b*p.b,alpha*p.a,dr,dg,db,da,mono);
+            else render(p.id,f,t,depth+1,r*p.r,g*p.g,b*p.b,alpha*p.a,
+                dr+r*add[0]/255f,dg+g*add[1]/255f,db+b*add[2]/255f,da+alpha*add[3]/255f,mono);
         }
     }
     static float clamp(float v){return Math.max(0,Math.min(1,v));}

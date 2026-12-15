@@ -286,6 +286,9 @@ public final class CommandoGame extends ApplicationAdapter {
         rect(-left/scale,0,590+2*left/scale,400,.06f,.035f,.02f,.73f);
         if(screen!=1){batch.flush();Gdx.gl.glEnable(GL20.GL_SCISSOR_TEST);
         Gdx.gl.glScissor(Math.round(left),Math.round(top),Math.round(590*scale),Math.round(400*scale));}
+        art.portrait=sex;art.menuMusic=music;art.menuSound=sound;
+        art.emptyProfiles=true;
+        if(screen==11)for(String name:names)if(!name.isEmpty()){art.emptyProfiles=false;break;}
         art.draw(2037,screen,clock,0,0);
         if(screen==11){
             // Lower plates sit behind the medals on the preceding row.
@@ -303,8 +306,10 @@ public final class CommandoGame extends ApplicationAdapter {
             for(int i=0;i<6;i++)text(binding==i?"...":keyNames[i],232,76+40*i,1,Color.BLACK);
             line(sound?378:416,132,30,2);line(music?378:416,212,30,2);line(quality==0?379:quality==1?430:508,293,40,2);
         }else if(screen==30){
-            rect(75,293,440,39,.12f,.055f,.01f,.81f);
-            center("Touch and hold to aim and fire.  Tap SWAP to change weapons.",295,306,.92f);
+            rect(26,48,538,62,.12f,.055f,.01f,.81f);
+            center("Hold the arrows to move or crouch. Tap JUMP to leap.",295,58,.97f);
+            center("Drag to aim and fire. Tap SWAP to change weapons.",295,82,.97f);
+            center("Copyright 2008 Miniclip Ltd",295,323,.86f);
         }else if(screen==40)inventory();
         else if(screen==62){
             int frame=advance<0?Math.min(133,clock+1):Math.min(195,142+advance);
@@ -335,7 +340,7 @@ public final class CommandoGame extends ApplicationAdapter {
             art.checkHints=skipHints;
             art.draw(619,dialog-3+Math.min(3,elapsedTicks),elapsedTicks,0,0);
             if(dialog==4&&elapsedTicks>=3){
-                line(195+120*sex,226,89,2);text(draft,236,236,1,Color.WHITE);
+                text(draft,236,236,1,Color.WHITE);
                 center(nameError,295,318,.95f);
             }
         }
@@ -435,5 +440,5 @@ public final class CommandoGame extends ApplicationAdapter {
     public void audioFocus(boolean gained){if(audio!=null){if(!gained||paused)audio.pause();else audio.resume();}}
     @Override public void pause(){if(screen==0)paused=true;movement=shoot=-1;audio.background();art.clear();}
     @Override public void resume(){elapsed=0;if(paused)audio.pause();else audio.resume();}
-    @Override public void dispose(){if(deathPhoto!=null)deathPhoto.dispose();audio.dispose();art.clear();staticTile.dispose();white.dispose();button.dispose();batch.dispose();font.dispose();}
+    @Override public void dispose(){if(deathPhoto!=null)deathPhoto.dispose();audio.dispose();art.dispose();staticTile.dispose();white.dispose();button.dispose();batch.dispose();font.dispose();}
 }
