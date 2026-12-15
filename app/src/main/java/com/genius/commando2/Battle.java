@@ -111,8 +111,14 @@ final class Battle {
         boolean armored(){return id==3359||id==4232||id==5589||id==6435;}
         boolean aircraft(){return id==1887||id==6128;}
         boolean emitter(){return id==5747||id==5761;}
-        float originX(){return id==6121?x+9.5f:emitter()?x-face*width:x;}
-        float originY(){return id==6121?y-13:emitter()?y-height:y;}
+        float originX(){
+            if(id==5806&&source!=null)return frame==55?x-60:frame==1?x:source.x;
+            return id==6121?x+9.5f:emitter()?x-face*width:x;
+        }
+        float originY(){
+            if(id==5806&&source!=null)return source.y;
+            return id==6121?y-13:emitter()?y-height:y;
+        }
     }
     static class Shot {
         float x,y,vx,vy,power,gravity,accel;
@@ -258,6 +264,7 @@ final class Battle {
             }
             Rolling waiting=null;
             for(Levels.Spawn p:t.actors){
+                if(mission==3&&Journey.afterShutter(t,p))continue;
                 if(p.id==6122)continue; // Created by boarding the carrier.
                 if(mission==1&&(t.frame==11&&p.id==1887||t.frame==27&&p.id!=3386||t.frame==33&&p.id==3093))continue;
                 if(p.mode!=min(1,game.difficulty)||p.id==6580||p.id==6629||p.id==6674||p.id==6763)continue;
@@ -1194,7 +1201,7 @@ final class Battle {
             Actor a=actors.get(i);
             if(a==gate||a.dead>0&&a.boss&&passed>0)continue;
             if(a==elephant){elephant.step(this);continue;}
-            if(a.id==6518)continue;
+            if(a.id==6518||a.id==5806)continue;
             if(a.id==5664){
                 if(a.frame==27)actors.remove(i);
                 else a.time++;
@@ -1425,7 +1432,11 @@ final class Battle {
         game.batch.setTransformMatrix(world.idt());
         if(warning>0)art.draw(1924,81-warning,80-warning,165,180);
         else if(meter!=null)art.bossHealth(meter.id==6763?5:mission,meterPixels,meterFlash>0);
-        if(arrow>0)art.draw(1899,62-arrow,61-arrow,map.dir==-1?47:544,200,map.dir==-1?-1:1,1,0);
+        if(arrow>0){
+            // A door marker points into the scene, including its widescreen offset.
+            if(journey!=null&&journey.doorOpen)art.draw(1899,62-arrow,61-arrow,journey.doorArrow+shift,108,1,1,90);
+            else art.draw(1899,62-arrow,61-arrow,map.dir==-1?47:544,200,map.dir==-1?-1:1,1,0);
+        }
         if(section>1&&time<=116&&warning==0&&!bossInView())art.draw(1902,time,time,5,374);
         art.health(lives,min(200,frontBar),min(200,backBar),damageFlash>0);
         game.digits(score,143,9,12,1977);

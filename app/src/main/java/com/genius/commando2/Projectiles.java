@@ -147,7 +147,7 @@ final class Projectiles {
             return contact(a,p,cos(rad),sin(rad),1,left,top,right,bottom);
         }
         if(a.crew!=null&&a.crew.left>0)return a.crew.hits(b,a,left,top,right,bottom)!=0;
-        Art.Part p=a.id==5806?null:b.art.body(a);
+        Art.Part p=b.art.body(a);
         if(p!=null)return contact(a,p,1,0,a.face,left,top,right,bottom);
         switch(a.id){
             case 2741:case 5567:case 5080:case 5177:case 3984:case 5620:
