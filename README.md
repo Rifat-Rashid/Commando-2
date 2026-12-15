@@ -12,6 +12,10 @@ A landscape Android game built with Java and libGDX. Play four missions offline 
 | **Mission 3 · Temple** | **Mission 4 · Cliffs** |
 | ![Jumping between temple statues](screenshots/temple.png) | ![Landing at the cliffside dock](screenshots/cliffs.png) |
 
+| Mission 3 · Train ride | Mission 3 · Boss fight |
+| --- | --- |
+| ![Parachutists landing on the moving train](screenshots/train.png) | ![Facing the mechanical crab on the trestle](screenshots/trestle.png) |
+
 ## Controls
 
 Tap **Play** and choose or create a profile. Pick a mission and difficulty on the left. To change equipment, tap an inventory slot on the right and choose an item in the center.
