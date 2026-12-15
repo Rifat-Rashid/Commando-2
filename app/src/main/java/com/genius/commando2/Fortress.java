@@ -371,10 +371,7 @@ final class Fortress {
         }
         speed=max(-10,speed-1);
         scroll+=speed;
-        for(int i=0;i<b.shots.size();i++){
-            Battle.Shot s=b.shots.get(i);
-            if(!s.enemy||s.id==6673||s.id==3358)s.y+=speed;
-        }
+        for(int i=0;i<b.shots.size();i++)b.shots.get(i).y+=speed;
         for(int i=0;i<b.actors.size();i++){
             Battle.Actor a=b.actors.get(i);
             if(a.airborneShot())a.y+=speed;
@@ -463,7 +460,7 @@ final class Fortress {
         }
         switch(a.id){
         case 6580:
-            a.crew.tick(b,a,speed);
+            a.crew.tick(b,a);
             break;
         case 6629:
             if(a.crew.battery(b,a,beam==0)){beam=1;b.audio.play(79);}
@@ -481,11 +478,8 @@ final class Fortress {
         if(++cannon>65)cannon=1;
         if(cannon!=39)return;
         b.shakeTicks=8;
-        int start=b.random.nextInt(360),v=6+b.game.difficulty;
-        for(int i=1;i<=12;i++){
-            int angle=start+30*i;
-            b.shot(3358,1,a.x-50,a.y+60,v*MathUtils.cosDeg(angle),v*MathUtils.sinDeg(angle),12,0,0,true);
-        }
+        int start=b.random.nextInt(360);
+        for(int i=1;i<=12;i++)b.aimedShot(3358,a.x-50,a.y+60,start+30*i,6,12);
         b.audio.play(92);
     }
 

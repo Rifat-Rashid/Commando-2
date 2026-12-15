@@ -275,7 +275,7 @@ final class Journey {
         if(gunTick>0&&++gunTick<=37&&gunTick>=13&&gunTick%4==1){
             float angle=30+(gunTick-13)*5;
             for(int side=-1;side<=1;side+=2)if(gunSide==0||side==gunSide)
-                b.shot(2728,1,a.x+side*98,a.y-42,-side*5*MathUtils.cosDeg(angle),5*MathUtils.sinDeg(angle),5,0,0,true);
+                b.aimedShot(2728,a.x+side*98,a.y-42,side<0?angle:180-angle,5,5);
         }
         if(a.hp<=a.max*.5f&&++headTick==80){
             headTick=0;

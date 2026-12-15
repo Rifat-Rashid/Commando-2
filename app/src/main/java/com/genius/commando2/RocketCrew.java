@@ -152,14 +152,13 @@ final class RocketCrew {
         // The fourth core flashes and reflects but has no shootAction in the movie.
         if(i==9)return;
         float px=a.x+x[i],py=a.y+y[i];
-        double angle=b.random.nextInt(3)==0?atan2(b.y-py,b.x-px):
-                (-180+(1-2*b.random.nextInt(2))*b.random.nextInt(45))*.01745;
-        int speed=8+b.game.difficulty;
-        b.shot(6673,1,px-10,py-10,speed*(float)cos(angle),speed*(float)sin(angle),12,0,0,true);
+        double angle=b.random.nextInt(3)==0?atan2(b.y-py,b.x-px)/.01745:
+                -180+(1-2*b.random.nextInt(2))*b.random.nextInt(45);
+        b.aimedShot(6673,px-10,py-10,angle,8,12);
         b.audio.play(50);
     }
 
-    void tick(Battle b,Battle.Actor a,float speed){
+    void tick(Battle b,Battle.Actor a){
         int difficulty=b.game.difficulty;
         if(hp[0]<=0)age[0]++;
         if(b.fortress.launchFrame>1||(hp[0]>0||left==0)&&b.random.nextInt(80-difficulty*20)==0)
@@ -177,12 +176,12 @@ final class RocketCrew {
             float x=a.x+this.x[i],y=a.y+this.y[i];
             int f=age[i]+1;
             if(frame[i]==54&&f==15){
-                b.shot(2728,1,x-47,y-32,-5,speed,5,0,0,true);
+                b.aimedShot(2728,x-47,y-32,180,5,5);
                 b.audio.play(25);
             }else if(frame[i]==45&&f==21){
                 float limit=8+2*difficulty;
                 float vx=(b.x-x)/45*(.9f+b.random.nextFloat()*.1f);
-                b.shot(2735,1,x-14,y-49,max(-limit,min(limit,vx)),speed-7,5,.4f,0,true);
+                b.shot(2735,1,x-14,y-49,max(-limit,min(limit,vx)),-7,5,.4f,0,true);
             }
             if(f>=(frame[i]==54?30:32)){frame[i]=1;age[i]=0;}
         }
