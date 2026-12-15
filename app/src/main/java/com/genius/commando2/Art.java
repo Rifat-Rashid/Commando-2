@@ -10,7 +10,7 @@ import java.util.zip.InflaterInputStream;
 /** C2 display lists. All coordinates are stage pixels, Y down. */
 final class Art {
     static final class Part {
-        int id, start;
+        int id, start, span=-1;
         String name="";
         Affine2 m=new Affine2();
         float r=1,g=1,b=1,a=1;
@@ -29,8 +29,43 @@ final class Art {
                 if((dr|dg|db|da)!=0)offset=new short[]{dr,dg,db,da};
             }
             if((flags&4)!=0)name=in.readUTF();
+            if((flags&8)!=0)span=in.readUnsignedByte();
         }
     }
+    /** Two samples per stage pixel, including a transparent border on each side. */
+    static final class Mask {
+        final int x,y,w,h;
+        final byte[] data;
+        Texture texture;
+        Mask(DataInputStream in)throws IOException{
+            x=in.readShort();y=in.readShort();w=in.readUnsignedShort();h=in.readUnsignedShort();
+            data=new byte[in.readInt()];in.readFully(data);
+        }
+        byte[] pixels()throws IOException{
+            byte[] alpha=new byte[w*h];
+            try(DataInputStream in=new DataInputStream(new InflaterInputStream(new ByteArrayInputStream(data)))){
+                in.readFully(alpha);
+            }
+            return alpha;
+        }
+        void bind(){
+            if(texture==null){
+                Pixmap p=new Pixmap(w,h,Pixmap.Format.Alpha);
+                try{
+                    p.getPixels().put(pixels()).rewind();
+                    texture=new Texture(p);
+                    texture.setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
+                }catch(IOException e){throw new RuntimeException(e);}
+                finally{p.dispose();}
+            }
+            texture.bind(1);
+            Gdx.gl.glActiveTexture(GL20.GL_TEXTURE0);
+        }
+        void clear(){if(texture!=null){texture.dispose();texture=null;}}
+    }
+    private final com.badlogic.gdx.utils.IntMap<Mask> masks=new com.badlogic.gdx.utils.IntMap<>(14);
+    private final Affine2 maskTransform=new Affine2();
+    private Mask active;
     static final class Clip {
         Part[][] frames;
         String[] labels;
@@ -76,13 +111,17 @@ final class Art {
         if(effects!=null)return effects;
         String vertex="attribute vec4 a_position;attribute vec2 a_texCoord0;"
             +"uniform mat4 u_projTrans;varying vec2 uv;"
-            +"void main(){uv=a_texCoord0;gl_Position=u_projTrans*a_position;}";
+            +"uniform vec3 maskX,maskY;varying vec2 maskUV;"
+            +"void main(){uv=a_texCoord0;vec3 p=vec3(a_position.xy,1.0);"
+            +"maskUV=vec2(dot(maskX,p),dot(maskY,p));gl_Position=u_projTrans*a_position;}";
         String fragment="#ifdef GL_ES\nprecision mediump float;\n#endif\n"
             +"varying vec2 uv;uniform sampler2D u_texture;"
+            +"uniform sampler2D u_mask;varying vec2 maskUV;uniform float clipped;"
             +"uniform vec4 scaleColor;uniform vec4 addColor;uniform float grayscale;"
             +"void main(){vec4 c=texture2D(u_texture,uv);"
             +"c.rgb=mix(c.rgb,vec3(dot(c.rgb,vec3(.3086,.6094,.082))),grayscale);"
-            +"gl_FragColor=clamp(c*scaleColor+addColor,0.0,1.0);}";
+            +"c=clamp(c*scaleColor+addColor,0.0,1.0);"
+            +"if(clipped>0.5)c.a*=texture2D(u_mask,maskUV).a;gl_FragColor=c;}";
         effects=new ShaderProgram(vertex,fragment);
         if(!effects.isCompiled())throw new IllegalStateException(effects.getLog());
         return effects;
@@ -136,6 +175,7 @@ final class Art {
                     for(int k=0;k<parts.length;k++)parts[k]=new Part(in,type==2);
                 }
             }
+            for(int id;(id=in.readUnsignedShort())!=0;)masks.put(id,new Mask(in));
         }catch(IOException e){throw new RuntimeException(e);}
     }
     int label(int id,String name){
@@ -144,7 +184,11 @@ final class Art {
         for(int j=0;j<s.labels.length;j++)if(name.equals(s.labels[j]))return j+1;
         return 1;
     }
-    void clear(){for(Clip s:clips)if(s!=null&&s.region!=null)free(s);}
+    void clear(){
+        for(Clip s:clips)if(s!=null&&s.region!=null)free(s);
+        for(Mask mask:masks.values())mask.clear();
+        bytes=0;
+    }
     void free(Clip s){s.region.getTexture().dispose();s.region=null;bytes-=s.w*s.h*4;}
     void next(){
         clock++;
@@ -168,9 +212,18 @@ final class Art {
                 }catch(IOException e){throw new RuntimeException("Bitmap "+id,e);}
             }
             s.last=clock;
-            if(gray||dr!=0||dg!=0||db!=0||da!=0||r>1||g>1||b>1||alpha>1){
+            if(active!=null||gray||dr!=0||dg!=0||db!=0||da!=0||r>1||g>1||b>1||alpha>1){
                 ShaderProgram shader=colorShader();
                 batch.setShader(shader);
+                shader.setUniformf("clipped",active==null?0f:1f);
+                if(active!=null){
+                    if(active.texture==null)bytes+=active.w*active.h;
+                    active.bind();
+                    shader.setUniformi("u_mask",1);
+                    Affine2 v=maskTransform;
+                    shader.setUniformf("maskX",2*v.m00/active.w,2*v.m01/active.w,(2*v.m02-active.x)/active.w);
+                    shader.setUniformf("maskY",2*v.m10/active.h,2*v.m11/active.h,(2*v.m12-active.y)/active.h);
+                }
                 shader.setUniformf("scaleColor",r,g,b,alpha);
                 shader.setUniformf("addColor",dr,dg,db,da);
                 shader.setUniformf("grayscale",gray?1f:0f);
@@ -185,7 +238,24 @@ final class Art {
         int n=s.frames.length;if(n==0)return;
         if(frame<=0)frame=s.hold?1:1+Math.max(0,time)%n;
         frame=Math.min(frame,n);
-        for(Part p:s.frames[frame-1]){
+        // No two clip ranges in these assets nest. Descendants inherit the
+        // inverse placement until the parent's last clipped depth has passed.
+        Mask inherited=active;
+        Part[] parts=s.frames[frame-1];
+        int last=-1;
+        for(int i=0;i<parts.length;i++){
+            Part p=parts[i];
+            if(i>last)active=inherited;
+            if(p.span>=0){
+                if(p.span>0){
+                    active=masks.get(p.id);
+                    last=i+p.span;
+                    maskTransform.setToProduct(m,p.m);
+                    if(maskTransform.det()==0){i=last;continue;}
+                    maskTransform.inv();
+                }
+                continue;
+            }
             if((id==6629||id==6763)&&p.id==6623)continue;
             if(id==4590&&p.name.equals("barrel"))continue;
             if(id==6785&&(p.name.equals("rocket")||p.name.equals("door_mc")||p.id==1842))continue;
@@ -236,6 +306,7 @@ final class Art {
             else render(p.id,f,t,depth+1,r*p.r,g*p.g,b*p.b,alpha*p.a,
                 dr+r*add[0]/255f,dg+g*add[1]/255f,db+b*add[2]/255f,da+alpha*add[3]/255f,mono);
         }
+        active=inherited;
     }
     static float clamp(float v){return Math.max(0,Math.min(1,v));}
 }
