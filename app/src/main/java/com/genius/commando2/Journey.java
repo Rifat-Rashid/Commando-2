@@ -14,11 +14,13 @@ final class Journey {
     float rooster=435,roostY=295,target;
     int face=-1,roostTime,roostPose=1,standing,pig1,pig2;
     boolean boarded,bridgeDown,shaftClear,doorOpen,spikes;
+    int doorArrow;
     final ArrayList<Device> devices=new ArrayList<>();
     static final class Device {
         Battle.Actor actor;
-        int type,power,offset,flash;
-        boolean open;
+        int type,offset,flash;
+        float power;
+        boolean open,active;
         Device(Battle.Actor a){
             actor=a;type=a.source.typ;
             a.frame=1+9*(type-1);
@@ -139,8 +141,7 @@ final class Journey {
             for(int i=0;i<b.actors.size();i++){
                 Battle.Actor a=b.actors.get(i);
                 if(a.id==5806&&a.source.typ==1){
-                    Device d=find(a);
-                    float left=a.x+10+(d==null?0:d.offset);
+                    float left=a.x+10;
                     if(x>=left&&x<=left+230&&y<=a.y+22)f=min(f,a.y+11);
                 }
                 if(a.id==5723&&!bridgeDown&&x>=a.x+16&&x<=a.x+372&&y<=a.y+17)f=min(f,a.y+17);
@@ -307,7 +308,34 @@ final class Journey {
         for(int j=0;j<devices.size();j++)if(devices.get(j).actor==a)return devices.get(j);
         return null;
     }
-    // enemysAction37. A powered step or shutter retracts after 15 idle ticks.
+    // Only these placements are inside the shutter's overAction callback.
+    static boolean afterShutter(Levels.Tile t,Levels.Spawn p){
+        return (t.frame==69||t.frame==75)&&p.x<t.x;
+    }
+    private void openDoor(){
+        doorOpen=true;b.arrow=61;
+        doorArrow=b.section==9?407:b.section==11?143:282;
+        if(b.section==13)return;
+        Levels.Tile tile=b.levels.tiles[3][b.section==9?69:75];
+        for(Levels.Spawn p:tile.actors){
+            if(p.mode!=min(1,b.game.difficulty)||!afterShutter(tile,p))continue;
+            b.spawn(p.id,p.x,p.y,p.dir,p.label,p.drop);
+            b.actors.get(b.actors.size()-1).source=p;
+        }
+    }
+    // enemy_move_things probes the moved shape at two points near the feet.
+    private void carry(Battle.Actor a,float dx){
+        if(b.x-b.camX+dx<=10||b.x-b.camX+dx>=580)return;
+        float x=b.x-2*dx,y=b.y+5;
+        if(b.projectiles.intersects(a,x,b.y,x,b.y)||b.projectiles.intersects(a,b.x,y,b.x,y))
+            b.x=GuardMotion.advance(b.x,dx);
+    }
+    private void moveSpikes(Battle.Actor a,float dx){
+        float old=a.x;
+        a.x=GuardMotion.advance(old,dx);
+        carry(a,a.x-old);
+    }
+    // enemysAction37 checks the previous position before each powered step.
     void devices(){
         for(int i=0;i<b.actors.size();i++){
             Battle.Actor a=b.actors.get(i);
@@ -315,25 +343,30 @@ final class Journey {
         }
         for(int i=0;i<devices.size();i++){
             Device d=devices.get(i);Battle.Actor a=d.actor;
-            if(a.enemy)a.stun=1;
             if(d.flash>0)d.flash--;
             if(d.type==7&&spikes){
                 if(d.power>0)d.power--;
-                else if(a.x<435)a.x+=(1+b.game.difficulty)*.5f;
-                if(b.strike(b.art.part(5806,55,"g"),a.x-60,a.y-16,1,25,Battle.Hit.CUT,false))
+                else if(a.originX()-b.camX<375)moveSpikes(a,(1+b.game.difficulty)*.5f);
+                if(b.strike(b.art.part(5806,55,"g"),a.originX(),a.originY(),1,25,Battle.Hit.CUT,false))
                     b.shakeTicks=8;
             }
-            if(d.open||d.type>2)continue;
+            if(!d.active||d.open)continue;
             boolean step=d.type==1;
-            int old=d.offset,limit=step?-200:-70;
-            if(d.power>0)d.offset=max(limit,old-(step?2:1));
-            else if(d.power< -15)d.offset=min(0,old+(step?2:1+b.game.difficulty));
-            if(step&&b.grounded&&b.y==a.y+11&&b.x>=a.x+10+old&&b.x<=a.x+240+old)b.x+=d.offset-old;
-            if(d.power>=-15)d.power--;
-            if(d.offset==limit){
-                d.open=true;
-                if(!step){doorOpen=true;b.arrow=61;}
+            if(d.power>0){
+                if(d.offset>(step?-200:-70))d.offset-=step?2:1;
+                else{
+                    d.open=true;b.shakeTicks=8;
+                    if(!step)openDoor();
+                }
+            }else if(d.power< -15){
+                if(d.offset<0)d.offset+=step?2:1+b.game.difficulty;
+                else d.offset=0;
             }
+            if(step&&(d.power>0||d.power< -15)){
+                a.x=a.source.x+d.offset;
+                carry(a,d.power>0?-2:2);
+            }
+            if(d.power>=-15)d.power--;
         }
     }
     boolean damage(Battle.Actor a,float damage){
@@ -341,13 +374,17 @@ final class Journey {
         if(a.id!=5806)return false;
         Device sw=find(a);
         if(sw==null)return true;
-        if(sw.type==7){sw.power=20;a.x-=damage;return true;}
-        sw.flash=8;
+        if(sw.type==7){
+            if(spikes){sw.power=20;moveSpikes(a,-damage);}
+            return true;
+        }
+        if(sw.flash==0)sw.flash=3;
         for(int i=0;i<devices.size();i++){
             Device d=devices.get(i);
-            if(sw.type==3&&d.type==7)spikes=true;
-            if(sw.type==3&&d.type==2||sw.type==4&&d.type==1&&d.actor.y+50==a.source.y)
-                d.power=max(1,round(damage));
+            if(sw.type==3&&d.type==7&&!spikes){spikes=true;b.shakeTicks=8;}
+            if(sw.type==3&&d.type==2||sw.type==4&&d.type==1&&d.actor.y+50==a.source.y){
+                d.active=true;d.power=damage;
+            }
         }
         return true;
     }
@@ -368,7 +405,7 @@ final class Journey {
             b.art.draw(5781,0,0,x+d.offset,y);
         }else if(d.type==2)b.art.draw(5783,0,0,x+d.offset,y);
         else if(d.type==7)b.art.draw(5806,55,b.time,a.x-60-b.camX,a.y-16-b.camY);
-        else b.art.draw(5806,a.frame,d.flash==0?0:9-d.flash,x,y);
+        else b.art.draw(5806,a.frame,d.flash==0?0:3-d.flash,x,y);
         return true;
     }
     void draw(){
