@@ -54,7 +54,7 @@ final class Battle {
         Levels.Spawn source;
         boolean enemy,boss,block,noScore,strong;
         int flash,flashTick=-1,contactTick=-11;
-        boolean airborneShot(){return id==6121||id==6628;}
+        boolean airborneShot(){return id==6121||id==6628||id==6669||id==6670;}
         boolean aircraft(){return id==1887||id==6128;}
         boolean emitter(){return id==5747||id==5761;}
         float originX(){return id==6121?x+9.5f:emitter()?x-face*width:x;}
@@ -71,7 +71,6 @@ final class Battle {
             if(id==2735)return age*15;
             if(enemy){
                 if(id==5774||id==3268||id==1856)return 0;
-                if(id==6670)return 90;
             }
             return vx==0&&vy==0?0:MathUtils.atan2Deg(vy,vx);
         }
@@ -138,7 +137,7 @@ final class Battle {
         a.noScore=Actors.noScore(id);
         a.block=id==3386||id==4266||id==4273||id==4335||id==1843||id==1806||id==1809||id==1827||id==1835||id==1847||id==3298||id==4346||id==4353||id==4360;
         a.hp=a.max=max(1,Actors.hp(id,game.difficulty));
-        if(id==6580||id==6629)a.crew=new RocketCrew(art,id,a.max);
+        if(id==6580||id==6629||id==6674)a.crew=new RocketCrew(art,id,a.max);
         a.frame=art.label(id,label);a.cooldown=18+random.nextInt(35);
         a.width=id==3386?120:id==4266||id==4273?66:id==1843?11:a.boss?75:id==1806?74:a.block?19:16;
         a.height=id==3386?190:id==4266||id==4273?48:id==1843?14:a.boss?116:id==1806?58:a.block?36:label.equals("grovel")?20:label.equals("crouch")?37:56;
@@ -435,7 +434,7 @@ final class Battle {
                 return a.hp-damage<a.max*(a.id==5257?.375f:.5f)?RED:WHITE;
             case 6122:return a.hp-damage<250*(game.difficulty+1)?RED:WHITE;
             case 6580:return flashes.nextBoolean()?RED:0;
-            case 4281:case 4573:case 5620:case 5806:case 6121:case 6628:return 0;
+            case 4281:case 4573:case 5620:case 5806:case 6121:case 6628:case 6670:return 0;
             default:return a.block?RED:a.hp>damage?WHITE:0;
         }
     }
@@ -456,7 +455,6 @@ final class Battle {
             case 5719:return overlaps(s,.5f,-.5f,12.5f,12.5f);
             case 5773:return overlaps(s,0,0,11,11);
             case 5774:return overlaps(s,0,-11,11,11);
-            case 6670:return overlaps(s,-3,-.5f,25,12.5f);
         }
         return abs(x-s.x)<=12&&s.y<=y&&s.y>=y-bodyHeight();
     }
@@ -470,6 +468,17 @@ final class Battle {
         for(int i=shots.size()-1;i>=0;i--){
             Shot b=shots.get(i);
             if(!b.enemy){if(projectiles.update(b))shots.remove(i);continue;}
+            if(b.id==6673){
+                if(abs(b.x-camX-295)>=295||abs(b.y-camY-150)>=250){shots.remove(i);continue;}
+                b.x+=b.vx;b.y+=b.vy;b.age++;
+                if(touches(b)){
+                    enemyHit(b.power);
+                    effect(6673,9,b.x,b.y,31);
+                    audio.play(90);
+                    shots.remove(i);
+                }
+                continue;
+            }
             if(b.id==1856){
                 if(Hazards.dropStep(this,b))shots.remove(i);
                 continue;

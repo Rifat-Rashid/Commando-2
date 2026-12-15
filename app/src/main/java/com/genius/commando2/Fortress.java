@@ -313,7 +313,7 @@ final class Fortress {
         scroll+=speed;
         for(int i=0;i<b.shots.size();i++){
             Battle.Shot s=b.shots.get(i);
-            if(!s.enemy)s.y+=speed;
+            if(!s.enemy||s.id==6673)s.y+=speed;
         }
         for(int i=0;i<b.actors.size();i++){
             Battle.Actor a=b.actors.get(i);
@@ -403,13 +403,7 @@ final class Fortress {
             if(a.crew.battery(b,a,beam==0)){beam=1;b.audio.play(79);}
             break;
         case 6674:
-            for(int i=0;i<3;i++){
-                if(roll(150-d*25)){
-                    b.shot(6669,1,a.x-90,a.y-222+64*i,0,speed-2,12,0,0,true).tracer=true;
-                    b.audio.play(40);
-                }
-                if(roll(200-d*30))b.shot(6670,1,b.x+b.random.nextInt(60)-30,scroll,0,speed+2,12,.2f,0,true);
-            }
+            a.crew.core(b,a);
             break;
         case 6763:
             if(roll(40-d*10)){
@@ -421,16 +415,6 @@ final class Fortress {
                 b.audio.play(92);
             }
             break;
-        }
-        for(int i=0;i<b.shots.size();i++){
-            Battle.Shot s=b.shots.get(i);
-            if(s.id!=6669)continue;
-            float goal=MathUtils.atan2Deg(b.y-35-s.y,b.x-s.x);
-            float angle=MathUtils.atan2Deg(s.vy-speed,s.vx);
-            float rate=2+d;
-            angle+=MathUtils.clamp((goal-angle+540)%360-180,-rate,rate);
-            s.vx=rate*MathUtils.cosDeg(angle);
-            s.vy=speed+rate*MathUtils.sinDeg(angle);
         }
     }
 
