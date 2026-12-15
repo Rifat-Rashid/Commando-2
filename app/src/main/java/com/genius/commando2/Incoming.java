@@ -4,9 +4,9 @@ import static java.lang.Math.*;
 
 /** Enemy shots with their own hit areas in the enemy display list. */
 final class Incoming extends Battle.Actor {
-    private float vx,vy,speed;
+    private double vx,vy;
+    private int speed,sound;
     private int turn,power;
-    private float centerX,centerY;
     private boolean rolling;
 
     private Incoming(Battle b,int symbol,float px,float py,int health,int damage){
@@ -15,11 +15,13 @@ final class Incoming extends Battle.Actor {
         hp=max=health*(1+d);
         power=damage+3*d;
         switch(id){
-            case 3268:case 3983:width=15;height=30;break;
-            case 5566:width=17.5f;height=20;centerX=.5f;centerY=-1;break;
-            case 5719:width=12.5f;height=25;centerX=.5f;centerY=-.5f;break;
-            case 5774:width=11;height=22;centerY=-11;break;
-            case 6465:width=37.5f;height=20;centerX=-.5f;centerY=-1;break;
+            case 3268:case 3983:case 6628:width=15;height=30;break;
+            case 5566:width=17.5f;height=20;break;
+            case 5719:width=12.5f;height=25;break;
+            case 5774:width=11;height=22;break;
+            case 6669:width=22.5f;height=25;break;
+            case 6670:width=25;height=25;break;
+            case 6465:width=37.5f;height=20;break;
         }
         b.actors.add(this);
     }
@@ -38,7 +40,7 @@ final class Incoming extends Battle.Actor {
     static Incoming roller(Battle b,float x,float y,int face){
         // The launcher rotates the nested ball at its center, 11 px above the pivot.
         Incoming a=new Incoming(b,5774,x,y-11,5,12);
-        a.rolling=true;a.centerY=0;a.vx=-2*face;a.power=12;
+        a.rolling=true;a.vx=-2*face;a.power=12;
         return a;
     }
     static Incoming rocket(Battle b,float x,float y,int face){
@@ -63,9 +65,21 @@ final class Incoming extends Battle.Actor {
         return a;
     }
 
-    boolean intersects(float left,float top,float right,float bottom){
-        return Projectiles.rotated(this,centerX,centerY,left,top,right,bottom);
+    static void shell(Battle b,float x,float y){
+        Incoming a=new Incoming(b,6628,x,y,3,5);
+        a.sound=33+b.random.nextInt(2);
+        a.vx=-5-b.random.nextInt(5);
+        a.vy=-5-b.random.nextInt(5);
+        b.audio.play(43);
     }
+    static void missile(Battle b,int id,float x,float y){
+        boolean tracking=id==6669;
+        Incoming a=new Incoming(b,id,x,y,tracking?1:3,12);
+        a.speed=2+b.game.difficulty;
+        a.rotation=tracking?-90:90;
+        if(tracking){a.turn=2;b.audio.play(40);}
+    }
+
     void damage(Battle b,float amount){
         hp-=amount;
         if(hp<=0)blocked(b);
@@ -73,15 +87,17 @@ final class Incoming extends Battle.Actor {
     }
     private void blocked(Battle b){
         if(id==3268){
-            y-=10;vy*=-.6f;power=round(power*.75f);
+            y-=10;vy*=-.6;power=round(power*.75f);
             if(abs(vx)+abs(vy)>2)b.audio.play(55);
             return;
         }
         dead=28;
-        Battle.Effect e=b.effect(id,id==5774?8:7,x,rolling?y+11:y,id==3983?7:id==5719||id==6465?27:31);
+        int impact=id==6669||id==6670?9:id==5774?8:7;
+        int life=id==3983?7:id==6628?11:id==5719||id==6465?27:31;
+        Battle.Effect e=b.effect(id,impact,x,rolling?y+11:y,life);
         e.impact=true;
         if(id==3983)e.angle=rotation;
-        if(rolling||turn!=0||abs(vx)+abs(vy)>2)b.audio.play(turn!=0?59:id==5719?56:90);
+        if(rolling||turn!=0||abs(vx)+abs(vy)>2)b.audio.play(turn!=0?59:id==5719?56:id==6628?sound:90);
     }
     private void roll(Battle b){
         float feet=y+11;
@@ -89,12 +105,12 @@ final class Incoming extends Battle.Actor {
         float ground=b.floor(x,feet-10);
         boolean landed=ground<=feet+10;
         if(landed){y=ground-11;vy=0;}
-        if(b.levels.material(b.mission,b.map,x+vx,feet-15)==1){
+        if(b.levels.material(b.mission,b.map,x+(float)vx,feet-15)==1){
             if(landed)vx=-vx;
         }else x+=landed?vx:vx*.5f;
         if(!landed){vy=min(15,vy+.85f);y+=vy;}
-        rotation=(rotation+vx*5)%360;
-        if(b.hasBody()&&intersects(b.x-12,b.y-b.bodyHeight(),b.x+12,b.y)){b.impact(power);blocked(b);}
+        rotation=(rotation+(float)vx*5)%360;
+        if(b.hasBody()&&b.projectiles.intersects(this,b.x-12,b.y-b.bodyHeight(),b.x+12,b.y)){b.impact(power);blocked(b);}
     }
     boolean rolling(){return rolling;}
     void step(Battle b){
@@ -107,29 +123,31 @@ final class Incoming extends Battle.Actor {
         // Homing contact uses the previous point. Ordinary shots use their moved bounds.
         boolean hit=tracking&&b.containsPoint(x,y);
         if(speed!=0){
-            if(tracking&&time<150)steer(b,this,turn);
-            vx=(float)(speed*cos(rotation*.01745));vy=(float)(speed*sin(rotation*.01745));
+            if(tracking&&time<150)steer(b);
+            vx=speed*cos(rotation*.01745);vy=speed*sin(rotation*.01745);
         }else if(id==5566){
-            float dy=b.y-20-y;
+            double dy=round(b.y*20)/20.0-20-round(y*20)/20.0;
             if(dy>15&&vy<dy/30||dy< -15&&vy>dy/30)vy=dy/30;
         }else{
-            vy+=.4f;
-            if(id==3268)rotation=(rotation+15)%360;
+            vy+=.4;
+            if(id==3268||id==6628)rotation=(rotation+(id==3268?15:40))%360;
         }
-        x+=vx;y+=vy;
-        if(b.levels.material(b.mission,b.map,x,y)==1)blocked(b);
-        if(hit||!tracking&&dead==0&&b.hasBody()&&intersects(b.x-12,b.y-b.bodyHeight(),b.x+12,b.y)){
+        x=GuardMotion.advance(x,vx);
+        y=GuardMotion.advance(y,vy);
+        if(b.shotMaterial(x,y,tracking)==1)blocked(b);
+        if(hit||!tracking&&dead==0&&b.hasBody()&&b.projectiles.intersects(this,b.x-12,b.y-b.bodyHeight(),b.x+12,b.y)){
             b.impact(power);
             if(dead==0)blocked(b);
         }
     }
 
-    // The source tries decreasing whole degrees until the turn is less than the error.
-    static void steer(Battle b,Battle.Actor a,int limit){
-        double goal=atan2(b.y-35-a.y,b.x-a.x)/.01745;
-        double diff=(goal-a.rotation+540)%360-180;
-        a.rotation+=copySign((float)min(limit,max(0,ceil(abs(diff))-1)),(float)diff);
-        if(a.rotation>180)a.rotation-=360;
-        if(a.rotation< -180)a.rotation+=360;
+    // The script compares angles in (0,360] before choosing which way to turn.
+    private void steer(Battle b){
+        double goal=atan2(round(b.y*20)-700-round(y*20),round(b.x*20)-round(x*20))/.01745;
+        double delta=(goal>0?goal:goal+360)-(rotation>0?rotation:rotation+360);
+        int step=min(turn,max(0,(int)ceil(abs(delta))-1));
+        rotation+=(delta>0)==(abs(delta)<180)?step:-step;
+        if(rotation>180)rotation-=360;
+        if(rotation< -180)rotation+=360;
     }
 }

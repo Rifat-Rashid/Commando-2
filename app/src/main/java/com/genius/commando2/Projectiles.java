@@ -122,13 +122,9 @@ final class Projectiles {
             if(left==right&&top==bottom)return Fortress.crownHit(a,left,top);
             return left<=a.x+128&&right>=a.x-100&&top<=a.y+85&&bottom>=a.y-83;
         }
-        if(a instanceof Incoming)return ((Incoming)a).intersects(left,top,right,bottom);
-        if(a.id==6628||a.id==6669||a.id==6670){
-            float dx=a.id==6628?0:a.id==6669?-4.5f:-3,dy=a.id==6628?0:-.5f;
-            return rotated(a,dx,dy,left,top,right,bottom);
-        }
+        if(a.airborneShot())return intercept(a,left,top,right,bottom);
         if(a.crew!=null&&a.crew.left>0)return a.crew.hits(b,a,left,top,right,bottom)!=0;
-        Art.Part p=a.id==6121||a.id==5806?null:b.art.body(a);
+        Art.Part p=a.id==5806?null:b.art.body(a);
         if(p!=null){
             boolean tall=p.id==1851||p.id==4954;
             float x=a.originX()+a.face*p.m.m02,y=a.originY()+p.m.m12;
@@ -142,9 +138,42 @@ final class Projectiles {
                 // Several entrances and evasive poses have no live body.
                 return false;
             case 1843:return left<=a.x+15&&right>=a.x-15&&top<=a.y+15&&bottom>=a.y-15;
-            case 6121:return left<=a.x+a.width&&right>=a.x-a.width&&top<=a.y&&bottom>=a.y-a.height;
         }
         return left<=a.x+a.width&&right>=a.x-a.width&&top<=a.y+3&&bottom>=a.y-a.height;
+    }
+    // check_enemy_parts uses the rotated g bounds for area contact. For point
+    // hits Flash first rejects points outside those bounds, then inverts the
+    // placement and rounds the point and translation separately in twips.
+    private boolean intercept(Battle.Actor a,float left,float top,float right,float bottom){
+        if(left>a.x+65||right<a.x-65||top>a.y+65||bottom<a.y-65)return false;
+        Art.Part p=b.art.part(a.id,a.frame,"g");
+        if(p==null)return false;
+        double rad=toRadians(a.id==6121?180:a.rotation);
+        double c=cos(rad),s=sin(rad),sx=p.m.m00,sy=p.m.m11;
+        int tx=round(p.m.m02*20),ty=round(p.m.m12*20);
+        int lo=0,w=700,h=700;
+        if(p.id==1851){w=420;h=1160;}
+        else if(p.id==4954){
+            Affine2 child=b.art.clips[p.id].frames[0][0].m;
+            sx*=child.m00;sy*=child.m11;
+        }else if(p.id==5773){
+            lo=-220;w=h=440;
+            if(((Incoming)a).rolling())ty=0;
+        }
+        double x=round((a.originX()-b.camX)*20)+rint(c*tx-s*ty);
+        double y=round((a.originY()-b.camY)*20)+rint(s*tx+c*ty);
+        double x0=lo*(c*sx-s*sy),y0=lo*(s*sx+c*sy);
+        double u=c*sx*w,v=-s*sy*h;
+        int l=round((left-b.camX)*20),t=round((top-b.camY)*20);
+        if(l>x+rint(x0+max(0,u)+max(0,v))
+                ||round((right-b.camX)*20)<x+rint(x0+min(0,u)+min(0,v)))return false;
+        u=s*sx*w;v=c*sy*h;
+        if(t>y+rint(y0+max(0,u)+max(0,v))
+                ||round((bottom-b.camY)*20)<y+rint(y0+min(0,u)+min(0,v)))return false;
+        if(left!=right||top!=bottom)return true;
+        u=rint((l*c+t*s)/sx)-rint((x*c+y*s)/sx);
+        v=rint((t*c-l*s)/sy)-rint((y*c-x*s)/sy);
+        return u>lo&&u<=lo+w&&v>=lo&&v<lo+h;
     }
     // Point attacks test the local shape. Area attacks use its transformed bounds.
     static boolean rotated(Battle.Actor a,float dx,float dy,float left,float top,float right,float bottom){
