@@ -28,7 +28,7 @@ final class Battle {
     int mission,section,time,score,hp,lives,weapon,cycle,hit,death,passed,intro,face;
     int legs=1,legTime,legFace=1;
     float vx;
-    boolean duck,grounded;
+    boolean duck,grounded,standHitHead;
     private boolean fallen;
     float x,y,camX,camY,angle,shift;
     double vy;
@@ -181,7 +181,7 @@ final class Battle {
         }
         shakeTicks=0;shakeX=shakeY=vx=0;legs=1;legTime=0;legFace=face;
         defeat=null;captor=null;restartFlash=splashUp=splashDown=0;
-        time=cycle=death=passed=intro=warning=arrow=0;water=false;grounded=true;duck=fallen=false;
+        time=cycle=death=passed=intro=warning=arrow=0;water=false;grounded=true;duck=fallen=standHitHead=false;
         audio.stageFrame(mission,map.tiles.get(0).frame);
         activate();
         if(mission==4)fortress=new Fortress(this);else journey=new Journey(this);
@@ -391,19 +391,22 @@ final class Battle {
         if(captor!=null){move=0;jump=down=false;}
         if(hit>PROTECTION){move=0;jump=down=false;}
         if(arrow>0)arrow--;
-        // Check standing height even when the crouch clip is shorter.
-        boolean overhead=grounded&&(jump||duck)&&levels.material(mission,map,x,y-54)==1;
-        duck=grounded&&(down||duck&&overhead);
-        if(jump&&grounded&&!duck&&!overhead){grounded=false;vy=-15;audio.play(57);}
+        // Input reads the previous standing probe. The new crouch clip's mask
+        // takes effect after this horizontal move, even if the speed changed.
+        float oldHeight=bodyHeight();
+        duck=grounded&&(down||duck&&standHitHead);
+        if(jump&&grounded&&!duck&&!standHitHead){grounded=false;vy=-15;audio.play(57);}
         if(move!=0){
             legFace=move;
             vx=move*(duck?1.5f:6)*(water?.5f:1);
         }else vx=grounded?0:round(vx*95)/100f;
+        standHitHead=solidAt(x,y-54);
         // In-air coasting keeps hundredths of speed but the clip moves in twips.
         float nx=x+vx;
         if(!grounded&&move==0&&vx!=0)nx=(int)((round(x*20)/20.0+round(vx*100)/100.0)*20)/20f;
         nx=MathUtils.clamp(nx,map.minX+6,map.maxX+584);
-        if(cliff()&&(vx<0&&(x+vx<=130||x+vx<=camX+10)||vx>0&&x+vx>=camX+580))nx=x;
+        // Reject the entire step at the viewport limits, including exact ties.
+        if(vx<0&&(x+vx<=camX+10||cliff()&&x+vx<=130)||vx>0&&x+vx>=camX+580)nx=x;
         if(elephant!=null)nx=elephant.limit(x,nx);
         if(gate!=null&&gate.time==0&&nx>=550)nx=x;
         if(fortress!=null)nx=fortress.platformLimit(nx);
@@ -413,8 +416,7 @@ final class Battle {
         if(vx!=0){
             // Probe ahead for solid walls even while airborne. One-way floors let us pass.
             float ahead=x+2*vx;
-            if(levels.material(mission,map,ahead,y-15)==1||
-                    levels.material(mission,map,ahead,y-bodyHeight())==1||Landing.blocks(this,ahead))nx=x;
+            if(solidAt(ahead,y-15)||solidAt(ahead,y-oldHeight)||Landing.blocks(this,ahead))nx=x;
         }
         // moveX_action checks standing support before translating. The fall
         // clip then starts the jumper at +5 at the new horizontal position.
@@ -479,6 +481,13 @@ final class Battle {
         if(fortress!=null){if(fortress.step()&&!wiping)passed=1;}
         else {journey.step();if(city!=null)city.step();if(!wiping)exit();}
         if(passed==25)passed=0;
+    }
+    private boolean solidAt(float px,float py){
+        float u=round(px*20)/20f,v=round(py*20)/20f;
+        // A shape hit includes the right edge. The subsequent pixel read
+        // drops the final 1.25 pixels at the right and bottom of a solid.
+        return levels.material(mission,map,u-.05f,v)==1&&
+                levels.material(mission,map,u+1.25f,v+1.25f)==1;
     }
     private boolean surface(float px,float py){
         return (mission==1&&section==1||mission==3&&section==7)&&levels.material(mission,map,px,py)==-1;
@@ -575,7 +584,7 @@ final class Battle {
             if(grounded&&!water)vy=5;
             grounded=false;
             if(vy<0){
-                if(levels.material(mission,map,x,y-54)==1){vy=3;return;}
+                if(solidAt(x,y-54)){vy=3;return;}
                 if(water&&(surface(x,before-5)||surface(x,before)||surface(x,before+5))){
                     water=false;
                     if(time>=splashUp)splashUp=splash(x,probe);
