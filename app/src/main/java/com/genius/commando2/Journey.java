@@ -317,14 +317,13 @@ final class Journey {
                 Battle.Actor a=b.actors.get(i);
                 if(a.id==5720)bomber(a);
                 if(a.id==5723&&a.dead>0)a.y+=5+a.dead;
-                if(a.id==4838&&train==null){train=a;b.audio.loop(77);}
+                if(a.id==4838&&train==null){train=a;train.x+=10;b.audio.loop(77);}
             }
-            if(train!=null)rideTrain();
+            if(boarded&&b.time!=boardTick)rideTrain();
         }
     }
 
     void rideTrain(){
-        if(!boarded||b.time==boardTick){train.x+=10;return;}
         // At the repeat point keep local coordinates bounded and scroll the trestle.
         float dx=min(10,7970-train.x);
         railOffset=(railOffset+10-(int)dx)%590;

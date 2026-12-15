@@ -505,7 +505,12 @@ final class Battle {
         if(fortress!=null)fortress.restrictWalk();
         if(!canWalk(vx))nx=x;
         if(elephant!=null)nx=elephant.limit(x,nx);
-        if(journey!=null&&journey.onTrain())nx=journey.trainLimit(nx);
+        if(journey!=null&&journey.train!=null){
+            // The side probe sees the approaching car before it moves.
+            // The jumper checks the roof after it moves, even on a miss.
+            nx=journey.trainLimit(nx);
+            if(!journey.boarded)journey.train.x+=10;
+        }
         if(vx!=0){
             // Probe ahead for solid walls even while airborne. One-way floors let us pass.
             float ahead=x+2*vx;
