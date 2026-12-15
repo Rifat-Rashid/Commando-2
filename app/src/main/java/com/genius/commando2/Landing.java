@@ -22,7 +22,7 @@ final class Landing {
         float y=b.y-15;
         for(int i=b.actors.size()-1;i>=0;i--){
             Battle.Actor a=b.actors.get(i);
-            if(a.dead!=0||Math.abs(a.x-ahead)>180||Math.abs(a.y-y)>240)continue;
+            if(a.dead!=0||Math.abs(a.x-ahead)>(a.id==6518?195:180)||Math.abs(a.y-y)>240)continue;
             if(a.rifle!=null&&a.rifle.hidden())continue;
             Art.Part p=mask(b.art,a);
             if(p!=null&&solid(a,p,ahead,y)&&!solid(a,p,b.x,y))return true;
@@ -55,6 +55,7 @@ final class Landing {
     }
 
     static Art.Part mask(Art art,Battle.Actor a){
+        if(a.id==6518&&a.width==0)return null;
         Art.Part[][] frames=art.clips[a.id].frames;
         if(frames==null||a.frame<1||a.frame>frames.length)return null;
         return art.part(a.id,a.frame,"g");
@@ -82,6 +83,7 @@ final class Landing {
         switch(id){
             case 1851:return x<=21&&y<58;
             case 1019:return x<=35&&y<35;
+            case 6517:return x<=390&&y<110&&(x>283||y>=69.9f);
             case 1737:
                 if(x>159||y>=65.15f)return false;
                 if(x<=21)return y>=29;

@@ -22,6 +22,12 @@ Jump onto the elephant when it kneels. You can move along its back, jump and fir
 
 ![Crossing the jungle on the elephant](screenshots/elephant.png)
 
+### Mission 4 encounters
+
+| Convoy | Fortress |
+| --- | --- |
+| ![Jumping from the truck bed to face the flying guard](screenshots/convoy.png) | ![Dodging the fortress miniboss as planes fly overhead](screenshots/fortress.png) |
+
 ## Controls
 
 Tap **Play** and choose or create a profile. The last unlocked mission is selected by default. Tap the top-left mission to start on Easy.
