@@ -55,7 +55,7 @@ final class Projectiles {
         }
     }
 
-    void launched(Battle.Shot s,int w) {
+    void launched(Battle.Shot s,int w,float speed,double degrees) {
         s.weapon=w;
         s.remaining=b.weapons.totalPower[w];
         if(w==3||w==4){
@@ -69,7 +69,7 @@ final class Projectiles {
             r.bounce=w==4?2:0;
             return;
         }
-        s.speed=(float)hypot(s.vx,s.vy);
+        s.speed=speed;
         if(lastTick!=b.time||lastWeapon!=w)ordinal=0;
         lastTick=b.time;lastWeapon=w;
         int i=ordinal++%max(1,b.weapons.count[w]);
@@ -83,6 +83,7 @@ final class Projectiles {
             double direction=aim+toRadians((1-i)*(90+b.angle)*b.random.nextFloat()*.1);
             s.vx=b.face*s.speed*(float)cos(direction);
             s.vy=s.speed*(float)sin(direction);
+            degrees=toDegrees(direction);
         }
         if(w==38) {
             if(i==0)pairSpeed=s.speed;
@@ -99,12 +100,13 @@ final class Projectiles {
             side=3+i*6;
             if(i==1&&++bonus==6) {
                 bonus=0;b.audio.play(41);
-                b.shot(1335,1,s.x-6*dy*b.face,s.y+6*dx*b.face,30*dx,30*dy,15,0,.05f,false);
-                Battle.Shot extra=b.shots.get(b.shots.size()-1);
-                extra.weapon=44;extra.remaining=30;extra.speed=30;smoke(extra);
+                Battle.Flight extra=(Battle.Flight)b.shot(1335,1,s.x-6*dy*b.face,s.y+6*dx*b.face,30*dx,30*dy,15,0,.05f,false);
+                extra.weapon=44;extra.remaining=30;extra.speed=30;
+                extra.aim(b.angle);smoke(extra);
             }
         }
         s.x+=side*dy*b.face;s.y-=side*dx*b.face;
+        if(s instanceof Battle.Flight)((Battle.Flight)s).aim(degrees);
         if(w>=37&&w<=45||w==52||w==54||w==58)smoke(s);
         if(w==35||w==36)s.frame=1;
         if(w==53)s.frame=1+b.random.nextInt(4);
@@ -112,7 +114,12 @@ final class Projectiles {
 
     private void smoke(Battle.Shot s){
         Battle.Effect e=b.effect(1228,0,s.x,s.y,22);
+        orient(s,e);
+    }
+
+    private void orient(Battle.Shot s,Battle.Effect e){
         e.impact=true;e.angle=s.rotation();e.submerged=s.submerged;
+        if(s instanceof Battle.Flight&&((Battle.Flight)s).mirror){e.face=-1;e.angle+=180;}
     }
 
     private boolean active(Battle.Actor a) {
@@ -211,9 +218,6 @@ final class Projectiles {
         float sx=w*abs(c)+h*abs(s),sy=h*abs(c)+w*abs(s);
         return left<=x+sx&&right>=x-sx&&top<=y+sy&&bottom>=y-sy;
     }
-    private boolean solid(float x,float y) {
-        return b.levels.floor(b.mission,b.map,x,y)==y;
-    }
     // Return the number of targets charged against the attack's remaining power.
     int hit(Battle.Actor a,float l,float t,float r,float d,float power,int points) {
         return hit(a,l,t,r,d,power,points,Defeat.Cause.NORMAL);
@@ -277,14 +281,39 @@ final class Projectiles {
         }
     }
 
+    // Flight uses the clip rotation from the previous update, including
+    // the original degree conversion and twip truncation on every write.
+    private void fly(Battle.Flight f){
+        double theta=f.heading*.01745;
+        double speed=f.speed+(f.age-1)*f.accel;
+        double dx=speed*cos(theta),dy=speed*sin(theta)+f.gravity;
+        f.x=GuardMotion.advance(f.x,dx);
+        f.y=GuardMotion.advance(f.y,dy);
+        f.vx=(float)dx;f.vy=(float)dy;
+        f.heading=atan2(dy,dx)/.01745;
+        if(f.heading>180)f.heading-=360;
+        if(f.heading< -180)f.heading+=360;
+    }
+
+    private void adjust(Battle.Shot s){
+        // Back out in five-pixel steps until the pivot clears the solid mask.
+        double theta=s.rotation()*.01745;
+        double dx=-5*cos(theta),dy=-5*sin(theta);
+        do{
+            s.x=GuardMotion.advance(s.x,dx);
+            s.y=GuardMotion.advance(s.y,dy);
+            if(s.x<b.camX||s.x>b.camX+590||s.y<b.camY||s.y>b.camY+400)break;
+        }while(b.playerMaterial(s.x,s.y)==1);
+    }
+
     private boolean toss(Battle.Round r){
         r.x=GuardMotion.advance(r.x,r.horizontal);
         r.y=GuardMotion.advance(r.y,r.vertical);
         r.angle=r.age*15;
         r.vertical+=.85;
-        int material=b.tossMaterial(r.x,r.y);
+        int material=b.playerMaterial(r.x,r.y);
         if(material==1){
-            if(r.bounce>=2||b.tossMaterial(r.x,r.y-45)!=0)return detonate(r);
+            if(r.bounce>=2||b.playerMaterial(r.x,r.y-45)!=0)return detonate(r);
             r.bounce++;
             r.horizontal*=.6;r.vertical*=-.35;
         }
@@ -336,12 +365,12 @@ final class Projectiles {
             // A hit removes the movement callback while the remaining frames play.
             if(s.bounce!=0){s.age++;return false;}
         }
-        if((w==3||w==4)&&s.born==b.time)return false;
+        if((s instanceof Battle.Flight||w==3||w==4)&&s.born==b.time)return false;
         if(abs(s.x-b.camX+b.shift-295)>=295+b.art.side||abs(s.y-b.camY-175)>=275||++s.age>300)return true;
         if(w==38)trace(s);
         if(w==3||w==4)return toss((Battle.Round)s);
-        float x0=s.x,y0=s.y;
-        if(w==45)walk(s);
+        if(s instanceof Battle.Flight)fly((Battle.Flight)s);
+        else if(w==45)walk(s);
         else {
             double theta=atan2(s.vy,s.vx);
             s.vx=s.speed*(float)cos(theta);
@@ -350,18 +379,16 @@ final class Projectiles {
             s.speed+=s.accel;
         }
         if(w==35||w==36||w==53)return sweep(s);
-        if(b.city!=null&&b.section==6&&w!=45&&b.levels.material(2,b.map,s.x,s.y)==-2){
+        int material=w==45?0:b.playerMaterial(s.x,s.y);
+        if(material==-2){
             b.splash(s.x,s.y);
-            b.city.splash(s.x,s.y);
+            if(b.city!=null)b.city.splash(s.x,s.y);
             return true;
         }
-        if(w!=45)b.crossWater(s);
-        // The source tests the new point, once per tick, against stage masks first.
-        if(w!=45&&solid(s.x,s.y)) {
-            float steps=max(abs(s.x-x0),abs(s.y-y0));
-            for(int i=0;i<steps&&solid(s.x,s.y);i++){
-                s.x-=s.vx/steps;s.y-=s.vy/steps;
-            }
+        if(material==-1)b.crossWater(s);
+        else if(material<0)b.audio.play(85);
+        if(material==1){
+            adjust(s);
             finish(s,false);
             return s.bounce>=0;
         }
@@ -457,18 +484,22 @@ final class Projectiles {
         // Keep the original shot alive for nested frame actions in 1331.
         if(id==1332){
             s.bounce=-life;s.frame=frame;s.vx=s.vy=0;s.age=0;
-        } else b.effect(id,frame,s.x,s.y,life).submerged=s.submerged;
-        if(explode){b.explosion(s.weapon);pulse(s,l,t,r,bottom);}
+        }else{
+            Battle.Effect e=b.effect(id,frame,s.x,s.y,life);
+            e.submerged=s.submerged;
+            if(s instanceof Battle.Flight){
+                e.impact=true;e.life--; // The last child frame removes the parent.
+                if(!explode)orient(s,e);
+            }
+        }
+        if(explode)pulse(s,l,t,r,bottom);
     }
 
     private void pulse(Battle.Shot s,float l,float t,float r,float bottom) {
-        // A thrown clip checks remaining power after each eligible actor,
+        b.explosion(s.weapon);
+        if(s.id==1332)b.audio.play(90);
+        // The script checks remaining power after each eligible actor,
         // even if a previous frame already spent the last point.
-        if(s.weapon==3||s.weapon==4)b.explosion(s.weapon);
-        else {
-            if(s.bounce<0)b.audio.play(90);
-            if(s.remaining<=0)return;
-        }
         for(int i=b.actors.size()-1;i>=0;i--) {
             Battle.Actor a=b.actors.get(i);
             if(!active(a))continue;

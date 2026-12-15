@@ -136,6 +136,16 @@ final class Battle {
             return vx==0&&vy==0?0:MathUtils.atan2Deg(vy,vx);
         }
     }
+    static final class Flight extends Shot {
+        double heading;
+        boolean mirror;
+        void aim(double degrees){
+            heading=mirror?-(180+degrees):degrees;
+            if(heading< -180)heading+=360;
+            x=(int)(x*20)/20f;y=(int)(y*20)/20f;
+        }
+        @Override float rotation(){return bounce<0?0:(float)heading;}
+    }
     // Moving clips retain double precision between writes to the twip grid.
     static final class Round extends Shot {
         double horizontal,vertical;
@@ -612,8 +622,8 @@ final class Battle {
         float localX=x-levels.tiles[1][15].x;
         return localX>=270&&localX<350&&y>=325&&y<345&&solidAt(x,y-height);
     }
-    private enum Probe { WALL, PIT, ROUND, TOSS, TRACKING }
-    int tossMaterial(float px,float py){return terrainContact(px,py,Probe.TOSS);}
+    private enum Probe { WALL, PIT, ROUND, PLAYER, TRACKING }
+    int playerMaterial(float px,float py){return terrainContact(px,py,Probe.PLAYER);}
     int shotMaterial(float px,float py,boolean tracking){
         return terrainContact(px,py,tracking?Probe.TRACKING:Probe.ROUND);
     }
@@ -626,7 +636,7 @@ final class Battle {
         for(int i=0;i<map.tiles.size();i++){
             Levels.Tile t=map.tiles.get(i);
             // Some ground shapes extend past the 590-pixel panel.
-            int margin=probe==Probe.ROUND||probe==Probe.TOSS||probe==Probe.TRACKING?10:0;
+            int margin=probe==Probe.ROUND||probe==Probe.PLAYER||probe==Probe.TRACKING?10:0;
             if(px<t.x-margin||px>t.x+590+margin||py<t.y||py>t.y+t.height)continue;
             float u=round((px-t.x)*20)/20f,v=round((py-t.y)*20)/20f;
             int shape=g.material(mission,t.frame,u,v,true);
@@ -638,9 +648,12 @@ final class Battle {
                 continue;
             }
             int right=g.material(mission,t.frame,u+1.75f,v+1.25f);
+            // A solid pixel just inside a bank wins even if the shape
+            // hit at the pivot came from the adjoining water.
+            if(probe==Probe.PLAYER&&left==1&&right==1)return 1;
             if(probe==Probe.PIT){
                 if(right<=-2&&(left==right||left==0))return right;
-            }else if((probe==Probe.TOSS||shape==1||shape==-1)&&(left==shape||right==shape)
+            }else if((probe==Probe.PLAYER||shape==1||shape==-1)&&(left==shape||right==shape)
                     &&(left==right||left==0||right==0))return shape;
         }
         return 0;
@@ -1016,8 +1029,10 @@ final class Battle {
         for(int i=0;i<weapons.count[w];i++){
             float direction=angle+(random.nextFloat()*2-1)*weapons.spread[w]*(90+angle)/90;
             float speed=weapons.speed[w]+random.nextInt(max(1,weapons.variation[w]));
-            shot(weapons.symbol[w],weapons.frame[w],ox,oy,face*speed*MathUtils.cosDeg(direction),speed*MathUtils.sinDeg(direction),weapons.power[w],weapons.gravity[w],weapons.acceleration[w],false);
-            projectiles.launched(shots.get(shots.size()-1),w);
+            Shot clipShot=shot(weapons.symbol[w],weapons.frame[w],ox,oy,
+                face*speed*MathUtils.cosDeg(direction),speed*MathUtils.sinDeg(direction),
+                weapons.power[w],weapons.gravity[w],weapons.acceleration[w],false);
+            projectiles.launched(clipShot,w,speed,direction);
         }
     }
     Round aimedShot(int id,float px,float py,double degrees,int speed,int power){
@@ -1032,7 +1047,19 @@ final class Battle {
         return r;
     }
     Shot shot(int id,int frame,float px,float py,float vx,float vy,float power,float g,float accel,boolean enemy){
-        Shot b=id==6473?new Lob():id==1856?new Drop(vy):(enemy||id==1256||id==1337)?new Round():new Shot();
+        Shot b;
+        if(id==6473)b=new Lob();
+        else if(id==1856)b=new Drop(vy);
+        else if(enemy||id==1256||id==1337)b=new Round();
+        // Area, electric, homing and walking clips have separate movement callbacks.
+        else if(id==1046||id==1380||id==1295||id==1364)b=new Shot();
+        else{
+            Flight f=new Flight();
+            f.mirror=face<0;
+            f.heading=toDegrees(atan2(vy,vx));
+            if(f.heading==180)f.heading=-180;
+            b=f;
+        }
         if(b instanceof Round){Round r=(Round)b;r.horizontal=vx;r.vertical=vy;}
         b.born=time;b.id=id;b.frame=frame;b.x=px;b.y=py;b.vx=vx;b.vy=vy;b.power=power;b.gravity=g;b.accel=accel;b.enemy=enemy;b.submerged=!enemy&&water;shots.add(b);return b;
     }
@@ -1491,8 +1518,10 @@ final class Battle {
             if(b instanceof Lob)art.lob((Lob)b,camX,camY);
             else {
                 float scale=b.scale();
-                boolean flip=(b.weapon==35||b.weapon==36||b.weapon==53)&&b.vx<0;
-                art.draw(b.id,b.frame,b.age,b.x-camX,b.y-camY,scale,flip?-scale:scale,b.rotation(),b.submerged);
+                boolean flip=b instanceof Flight?((Flight)b).mirror&&b.bounce>=0:(b.weapon==35||b.weapon==36||b.weapon==53)&&b.vx<0;
+                // The first frame is a flash. The next frame selects the moving artwork.
+                int flash=b.age==0&&!b.enemy?(b.id==954?986:b.id==1005?1017:0):0;
+                art.draw(flash==0?b.id:flash,flash==0?b.frame:1,b.age,b.x-camX,b.y-camY,scale,flip?-scale:scale,b.rotation(),b.submerged);
             }
         }
         for(int i=0;i<effects.size();i++){
