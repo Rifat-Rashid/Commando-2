@@ -179,8 +179,9 @@ final class Journey {
         for(int i=0;i<camera.size();i++){
             int[] p=camera.get(i);if(b.camX>p[2])target=p[3];
         }
-        float d=target-b.camY;
-        b.camY+=abs(d)<=2?d:signum(d)*max(1,abs(d)/30);
+        // Scripted pans write the display position back in whole twips each tick.
+        double y=round(b.camY*20)/20.0,d=target-y;
+        b.camY=abs(d)<=2?target:(int)((y+signum(d)*max(1,abs(d)/30))*20)/20f;
         return true;
     }
     void killed(Battle.Actor a){
