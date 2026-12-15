@@ -170,7 +170,7 @@ final class Art {
     private static final float[] MONO={.3086f,.6094f,.082f,0, .3086f,.6094f,.082f,0, .3086f,.6094f,.082f,0};
     int beamFrame,launchFrame=1,cannonFrame=1;
     private RocketCrew crew;
-    private Opponents jeep;
+    private Opponents opponent;
     private Truck truck;
     private Airship airship;
     private int actorTick;
@@ -369,11 +369,11 @@ final class Art {
         crew=a.crew;
         airship=a instanceof Airship?(Airship)a:null;
         truck=a instanceof Truck?(Truck)a:null;
-        jeep=a.id==4581?a.opponent:null;
+        opponent=a.opponent;
         actorTick=tick;
         if(a.submerged&&flash==0)blue(a.id,a.frame,a.time,alpha);
         else render(a.id,a.frame,a.time,0,scale,scale,scale,alpha,dr,dg,db,0,filter);
-        gear=4;crew=null;jeep=null;truck=null;airship=null;
+        gear=4;crew=null;opponent=null;truck=null;airship=null;
         int age=tick-a.contactTick;
         if(age>=0&&age<11){
             stack[0].translate(0,-a.contactHeight*.5f);
@@ -533,6 +533,7 @@ final class Art {
             if(id==2037&&(p.id==181||p.id==269||p.id==378||p.id==467||p.id==425))continue;
             if(id!=5774&&id!=4249&&p.name.equals("g")||p.id==2051||p.id==2105||p.id==1851)continue;
             Affine2 child=stack[depth+1].setToProduct(m,p.m);
+            if(id==4339&&p.id==2348&&opponent!=null)child.translate(-opponent.windowSlide,0);
             if(id==425&&p.id==390)child.setToTrnRotScl(-side,0,0,1+2*side/590,1);
             if(id==126){
                 // Scale only the painted layers, keeping logo, faces and hit targets independent.
@@ -676,12 +677,12 @@ final class Art {
                 // The wheel placements already reflect the horizontal axis.
                 if(p.id==1729&&!truck.block)child.rotate(60*(truck.time%6));
             }
-            if(id==4581&&jeep!=null){
-                if(p.id==4580)child.rotate(jeep.wheel);
+            if(id==4581&&opponent!=null){
+                if(p.id==4580)child.rotate(opponent.wheel);
                 if(p.id==3193){
-                    if(jeep.manFrame==0)continue;
-                    child.scale(jeep.manFace,1);
-                    f=jeep.manFrame;t=jeep.manAge;
+                    if(opponent.manFrame==0)continue;
+                    child.scale(opponent.manFace,1);
+                    f=opponent.manFrame;t=opponent.manAge;
                 }
             }
             if(p.id==3923)t=Math.min(t,35);
