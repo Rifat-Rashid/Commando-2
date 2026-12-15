@@ -17,10 +17,11 @@ final class Opponents {
     private Battle.Effect reticle;
     private int interval;
     private boolean fleeing;
+    Rolling load;
 
     static boolean tick(Battle b,Battle.Actor a) {
         switch(a.id) {
-            case 3382:case 3472:case 3792:case 4252:case 4565:
+            case 3472:case 3792:case 4252:case 4565:
             case 6245:case 6314:case 6415:case 6474:case 5775:
             case 1806:case 2869:case 3093:case 3193:case 3359:case 4232:case 5589:case 6435:
             case 3388:case 3463:case 4339:case 4508:case 4581:
@@ -36,7 +37,6 @@ final class Opponents {
         src=a.source==null?new Levels.Spawn():a.source;
         moves=src.moves;fixed=src.fixed;inAir=src.inAir;prone="grovel".equals(a.stance);
         switch(a.id) {
-            case 3382: a.width=18;a.height=37;show(1);if(moves!=0)a.face=moves;break;
             case 3472: a.width=19;a.height=38;show(1);break;
             case 3792: show(src.come==1?34:1);break;
             case 4252: interval=60+b.random.nextInt(20)-20*d;show(1);break;
@@ -69,7 +69,7 @@ final class Opponents {
     private void step() {
         screen=a.x-b.camX;distance=hypot(a.x-b.x,a.y-b.y);f=a.time+1;
         switch(a.id) {
-            case 3382:case 3472: barrel();break;
+            case 3472: barrel();break;
             case 3792: runner();break;
             case 4252: airborne();break;
             case 4565: scope();break;
@@ -165,7 +165,11 @@ final class Opponents {
             case 1:case 30:
                 move(0);
                 if(light&&moves==0) {
-                    if(screen<590){moves=1;if(visible())show(prone?45:16);}
+                    if(screen<590){
+                        moves=1;
+                        if(load!=null&&load.dead==0)show(67);
+                        else if(visible())show(prone?45:16);
+                    }
                     return;
                 }
                 turn();
@@ -203,7 +207,12 @@ final class Opponents {
                 if(f>=28)rest();
                 return;
             case 67:
-                move(0);if(f==9)b.strike(a,f,12,Battle.Hit.SHOT);
+                move(0);
+                if(f==9){
+                    b.strike(a,f,12,Battle.Hit.SHOT);
+                    if(load!=null&&load.dead==0){b.audio.play(55);load.kick();}
+                    load=null;
+                }
                 if(f>=26)rest();
                 return;
             case 35:
@@ -479,14 +488,9 @@ final class Opponents {
         }
     }
 
-    // Actions 15 and 25
+    // Action 25
     private void barrel() {
-        if(a.id==3382) {
-            if(moves==0){a.time=0;return;}
-            if(!struck)struck=b.strike(b.art.part(3382,1,"g"),a.x,a.y,a.face,12,Battle.Hit.SHOT,true);
-            move(-4*a.face);
-            if(a.face==1?screen< -50:screen>640)a.dead=29;
-        } else if(a.frame==1) {
+        if(a.frame==1) {
             if(first&&(a.hp<a.max||distance<200&&chance(300-100*d)))show(8);
         } else {
             if(f==17)b.audio.play(88);

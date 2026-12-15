@@ -140,12 +140,20 @@ final class Battle {
                     actors.get(actors.size()-1).source=src;
                 }
             }
+            Rolling waiting=null;
             for(Levels.Spawn p:t.actors){
                 if(mission==1&&(t.frame==11&&p.id==1887||t.frame==27&&p.id==3359||t.frame==33&&p.id==3093))continue;
                 if(p.mode!=min(1,game.difficulty)||p.id==6580||p.id==6629||p.id==6674||p.id==6763)continue;
                 spawn(p.id,p.x,p.y,p.dir,p.label,p.drop);
                 Actor actor=actors.get(actors.size()-1);
                 actor.source=p;
+                if(actor instanceof Rolling){
+                    Rolling r=(Rolling)actor;
+                    if(r.place(t))waiting=r;
+                }else if(p.id==2869&&waiting!=null&&p.moves==0){
+                    actor.opponent=new Opponents(this,actor);
+                    actor.opponent.load=waiting;waiting=null;
+                }
                 if(p.id==5806&&(p.typ==5||p.typ==6)){
                     gate=actor;gate.frame=p.typ==5?37:46;
                 }
@@ -158,7 +166,7 @@ final class Battle {
         }
     }
     void spawn(int id,float px,float py,int dir,String label,String drop){
-        Actor a=new Actor();a.id=id;a.x=px;a.y=py;a.face=dir;a.stance=label;a.drop=drop;
+        Actor a=id==3372||id==3382?new Rolling():new Actor();a.id=id;a.x=px;a.y=py;a.face=dir;a.stance=label;a.drop=drop;
         a.boss=section==LAST[mission]&&(id==3269||id==3984||id==5257||id==6580||id==6629||id==6674||id==6763);
         a.enemy=a.boss||Actors.hostile(id);
         a.noScore=Actors.noScore(id);
@@ -193,6 +201,10 @@ final class Battle {
         for(int i=0;i<actors.size();i++){
             Actor a=actors.get(i);
             if(a.dead!=0||a.id==1843||a.id==4804||a.id==3386||!a.block)continue;
+            if(a.id==3372){
+                if(px>=a.x-32&&px<=a.x+24&&py<=a.y-70)f=min(f,a.y-70);
+                continue;
+            }
             float h=a.block?a.y-a.height:a.y;
             if(abs(px-a.x)<(a.block?a.width:55)&&py<=h)f=min(f,h);
         }
@@ -591,6 +603,13 @@ final class Battle {
             return;
         }
         if(Hazards.damage(this,a,damage))return;
+        if(a instanceof Rolling){
+            a.hp-=damage;
+            if(a.hp>0){a.flash=WHITE;return;}
+            a.flash=0;a.dead=1;a.time=0;a.frame=8;
+            audio.play(56);shakeTicks=8;rewards.drop(a);
+            return;
+        }
         a.hp-=damage;a.stun=3;
         if(a.hp>0){audio.play(34);return;}
         a.dead=1;a.time=0;
@@ -736,6 +755,10 @@ final class Battle {
         for(int i=actors.size()-1;i>=0;i--){
             Actor a=actors.get(i);
             if(a==gate||a.dead>0&&a.boss&&passed>0)continue;
+            if(a instanceof Rolling){
+                if(((Rolling)a).step(this))actors.remove(i);
+                continue;
+            }
             a.time++;
             if(a.dead>0){
                 if(a.defeat!=null){

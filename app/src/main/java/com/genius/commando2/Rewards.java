@@ -47,7 +47,7 @@ final class Rewards {
         int d=battle.game.difficulty;
         if(random.nextInt(60-15*d)==0)return random.nextBoolean()?1+d+random.nextInt(4+2*d):0;
         int kind=PRIZE+random.nextInt(5+2*d);
-        boolean definite=a.block&&a.id!=1806;
+        boolean definite=a.block&&a.id!=1806&&a.id!=3372;
         return definite||random.nextInt(2+d)>0?kind:-1;
     }
 
