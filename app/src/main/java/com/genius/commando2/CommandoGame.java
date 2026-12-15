@@ -385,7 +385,7 @@ public final class CommandoGame extends ApplicationAdapter {
     @Override public void resize(int width,int height){
         scale=Math.min(width/590f,height/400f);left=(width-590*scale)/2;top=(height-400*scale)/2;
         margin=Math.max(0,Math.min(112,(left-Math.max(Gdx.graphics.getSafeInsetLeft(),Gdx.graphics.getSafeInsetRight()))/scale));
-        art.side=left/scale;
+        art.side=left/scale;art.verticalMargin=top/scale;
         batch.setProjectionMatrix(new Matrix4().setToOrtho(-left/scale,590+left/scale,400+top/scale,-top/scale,-1,1));
     }
     void rect(float x,float y,float w,float h,float r,float g,float b,float a){

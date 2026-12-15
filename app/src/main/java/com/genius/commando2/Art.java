@@ -3,6 +3,7 @@ import com.badlogic.gdx.Gdx;
 import com.badlogic.gdx.graphics.*;
 import com.badlogic.gdx.graphics.g2d.*;
 import com.badlogic.gdx.math.Affine2;
+import com.badlogic.gdx.math.Matrix4;
 import com.badlogic.gdx.graphics.glutils.ShaderProgram;
 import java.io.*;
 import java.util.zip.InflaterInputStream;
@@ -152,7 +153,7 @@ final class Art {
     final Affine2[] stack=new Affine2[40];
     final SpriteBatch batch;
     int clock,bytes,weapon=15,fire,sex,slot=1,mission=1,difficulty;
-    float aim,side,worldOffset;
+    float aim,side,verticalMargin,worldOffset;
     boolean checkHints,menuSound,menuMusic,emptyProfiles;
     int portrait,boxFrame;
     private static final float[] IDENTITY={1,0,0,0, 0,1,0,0, 0,0,1,0};
@@ -414,12 +415,26 @@ final class Art {
         float scale=flash?0:1,add=flash?1:0;
         render(id,frame,time,0,scale,scale,scale,alpha,add,add,add,0,null);
     }
+    // Project both edge vectors, including flipped, rotated and sheared art.
+    // Leave one stage pixel at each edge for rasterization and rounding.
+    static boolean outside(float origin,float u,float v,float margin,int extent){
+        return origin+Math.max(0,u)+Math.max(0,v)<-margin-1
+                ||origin+Math.min(0,u)+Math.min(0,v)>extent+margin+1;
+    }
+    private boolean offscreen(Clip s,Affine2 m){
+        // Battle translates the whole batch for widescreen scrolling and shake.
+        float[] world=batch.getTransformMatrix().val;
+        return outside(m.m02+world[Matrix4.M03],s.w*m.m00,s.h*m.m01,side,590)
+                ||outside(m.m12+world[Matrix4.M13],s.w*m.m10,s.h*m.m11,verticalMargin,400);
+    }
     private void render(int id,int frame,int time,int depth,float r,float g,float b,float alpha,
                         float dr,float dg,float db,float da,float[] matrix){
         Clip s=clips[id];if(s==null||depth>=38||alpha<=0&&da<=0)return;
         Affine2 m=stack[depth];
         boolean snapshot=id==429&&photo!=null;
         if(s.data!=null||snapshot){
+            // Shadow padding and offsets can extend past the source rectangle.
+            if(shadow==0&&offscreen(s,m))return;
             if(snapshot&&s.region==null){
                 Texture texture=new Texture(photo);
                 filter(s,texture);
