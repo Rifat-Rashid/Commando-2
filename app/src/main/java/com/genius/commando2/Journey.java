@@ -269,8 +269,6 @@ final class Journey {
             }
             b.arrow=0;
         }
-        if(b.mission==1&&b.section==1&&a.id==3359&&b.levels.tiles[1][15].actors.contains(a.source))
-            b.guide(1,480,270);
         if(tower&&a.armored())shaftClear=true;
         if(b.mission==3&&b.section==9&&a.id==1806){
             shaftClear=true;b.arrow=61;
