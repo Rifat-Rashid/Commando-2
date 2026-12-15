@@ -348,7 +348,10 @@ public final class CommandoGame extends ApplicationAdapter {
         batch.setColor(r,g,b,a);batch.draw(white,x,y,w,h);
     }
     void center(String s,float x,float y,float size){
-        letters.keys.draw(batch,s,x,y+11*size,14*size,526,.5f,Color.WHITE);
+        center(s,x,y,size,Color.WHITE);
+    }
+    private void center(String s,float x,float y,float size,Color tint){
+        letters.keys.draw(batch,s,x,y+11*size,14*size,526,.5f,tint);
     }
     void backdrop(){
         float side=left/scale;
@@ -442,20 +445,32 @@ public final class CommandoGame extends ApplicationAdapter {
     void digits(int value,int x,int y,int step,int id){
         for(int i=7;i>=0;i--){art.draw(id,1+value%10,0,x+step*i,y);value/=10;}
     }
+    private final Color controlTint=new Color();
+    // Dim only buttons that approach the player. Keep the hit regions fixed.
+    float controlOpacity(float x,float y,float size){
+        if(paused)return 1;
+        float dx=Math.max(0,Math.abs(x-(battle.x-battle.camX+battle.shift))-12);
+        float dy=battle.y-battle.camY-y;
+        dy=Math.max(-dy,Math.max(0,dy-battle.bodyHeight()));
+        float gap=(float)Math.sqrt(dx*dx+dy*dy)-size*.5f;
+        return MathUtils.clamp(.2f+gap*.04f,.2f,1);
+    }
     void control(float x,float y,float d,String title){
         boolean pressed=movement>=0&&((title.equals("<")&&mx<75-margin&&my<=365)||(title.equals(">")&&mx>=75-margin&&my<=365)||(title.equals("v")&&my>365));
-        batch.setColor(pressed?Color.GOLD:Color.WHITE);batch.draw(button,x-d/2,y-d/2,d,d);
+        float alpha=controlOpacity(x,y,d);
+        controlTint.set(pressed?Color.GOLD:Color.WHITE).a=alpha;
+        batch.setColor(controlTint);batch.draw(button,x-d/2,y-d/2,d,d);
         if(title.equals("II")){
-            rect(x-5,y-7,3,14,1,.94f,.77f,.95f);rect(x+2,y-7,3,14,1,.94f,.77f,.95f);
+            rect(x-5,y-7,3,14,1,.94f,.77f,.95f*alpha);rect(x+2,y-7,3,14,1,.94f,.77f,.95f*alpha);
         }else if(title.length()==1){
             int direction=title.equals("<")?-1:1;
             float size=d*.16f;
-            batch.setColor(1,.94f,.77f,.95f);
+            batch.setColor(1,.94f,.77f,.95f*alpha);
             for(int sign=-1;sign<=1;sign+=2){
                 float a=title.equals("v")?90:direction==1?0:180;
                 batch.draw(white,x+MathUtils.cosDeg(a)*size*.45f,y+MathUtils.sinDeg(a)*size*.45f-1.7f,0,1.7f,size*1.35f,3.4f,1,1,a+sign*138,0,0,1,1,false,false);
             }
-        }else center(title,x,y-6,.94f);
+        }else center(title,x,y-6,.94f,controlTint);
     }
     void controls(){
         if(battle.restartFlash>0)rect(-left/scale,0,590+2*left/scale,400,0,0,0,.55f);
