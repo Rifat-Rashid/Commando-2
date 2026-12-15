@@ -61,13 +61,16 @@ final class Projectiles {
     // registration point and mirror both edges when the actor turns.
     boolean intersects(Battle.Actor a,float left,float top,float right,float bottom) {
         if(a.width<=0||a.height<=0)return false;
-        if(a.id==6628){
+        if(a.id==6628||a.id==6669||a.id==6670){
             double angle=toRadians(a.rotation);
             float c=(float)cos(angle),s=(float)sin(angle);
-            float x=(left+right)*.5f-a.x,y=(top+bottom)*.5f-a.y;
-            if(left==right&&top==bottom)return abs(x*c+y*s)<=15&&abs(y*c-x*s)<=15;
-            float span=15*(abs(c)+abs(s));
-            return left<=a.x+span&&right>=a.x-span&&top<=a.y+span&&bottom>=a.y-span;
+            float dx=a.id==6628?0:a.id==6669?-4.5f:-3,dy=a.id==6628?0:-.5f;
+            float w=a.width,h=a.height*.5f;
+            float x=a.x+c*dx-s*dy,y=a.y+s*dx+c*dy;
+            if(left==right&&top==bottom)
+                return abs((left-x)*c+(top-y)*s)<=w&&abs((top-y)*c-(left-x)*s)<=h;
+            float sx=w*abs(c)+h*abs(s),sy=h*abs(c)+w*abs(s);
+            return left<=x+sx&&right>=x-sx&&top<=y+sy&&bottom>=y-sy;
         }
         if(a.crew!=null&&a.crew.left>0)return a.crew.hits(b,a,left,top,right,bottom)!=0;
         Art.Part p=a.id==6121||a.id==5806?null:b.art.body(a);
@@ -114,7 +117,7 @@ final class Projectiles {
                 s.target=a;
                 s.targetPart=-1;
                 if(a.crew!=null&&a.crew.left>0){
-                    for(int k=3;k>=0;k--)if(a.crew.hp[k]>0){
+                    for(int k=a.crew.limit-1;k>=a.crew.first;k--)if(a.crew.hp[k]>0){
                         s.targetPart=k;
                         if(b.random.nextBoolean())break;
                     }
@@ -125,8 +128,7 @@ final class Projectiles {
             double heading=atan2(s.vy,s.vx);
             float tx=s.target.x,ty=s.target.y;
             if(s.targetPart>=0){
-                Art.Part mount=s.target.crew.mounts[s.targetPart];
-                tx+=mount.m.m02;ty+=mount.m.m12;
+                tx+=s.target.crew.x[s.targetPart];ty+=s.target.crew.y[s.targetPart];
             }
             double delta=atan2(ty-s.y-35,tx-s.x)-heading;
             double degrees=toDegrees(atan2(sin(delta),cos(delta)));

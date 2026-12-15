@@ -42,6 +42,7 @@ final class Hazards {
         switch(a.id){
             case 6121:a.hazard.track(b,a);return true;
             case 6628:a.hazard.shellStep(b,a);return true;
+            case 6669:case 6670:missileStep(b,a);return true;
             case 1887:case 6128:case 4249:case 4573:case 4985:case 5620:case 5644:
             case 5664:case 5747:case 5761:break;
             default:return false;
@@ -251,7 +252,7 @@ final class Hazards {
         Battle.Actor a=new Battle.Actor();
         a.id=6628;a.face=a.frame=1;a.enemy=a.noScore=true;a.stance=a.drop="";
         a.hp=a.max=3*(b.game.difficulty+1);
-        a.x=x;a.y=y;a.width=a.height=15;
+        a.x=x;a.y=y;a.width=15;a.height=30;
         a.hazard=new Hazards(b,a);
         a.hazard.wait=33+b.random.nextInt(2);
         a.hazard.vx=-5-b.random.nextInt(5);
@@ -269,6 +270,42 @@ final class Hazards {
             intercept(b,a);
         }
     }
+    static void missile(Battle b,int id,float x,float y){
+        Battle.Actor a=new Battle.Actor();
+        a.id=id;a.x=x;a.y=y;a.face=a.frame=1;a.stance=a.drop="";
+        a.enemy=a.noScore=true;
+        a.rotation=id==6669?-90:90;
+        a.hp=a.max=(id==6669?1:3)*(b.game.difficulty+1);
+        a.width=id==6669?22.5f:25;a.height=25;
+        b.actors.add(a);
+        if(id==6669)b.audio.play(40);
+    }
+    private static void missileStep(Battle b,Battle.Actor a){
+        boolean tracking=a.id==6669;
+        if(tracking?abs(a.x-b.camX-295)>=395||abs(a.y-b.camY-250)>=250:outside(b,a.x,a.y)){
+            a.dead=28;return;
+        }
+        float speed=2+b.game.difficulty;
+        if(tracking){
+            // The script tests the previous point and turns at most two degrees.
+            boolean hit=abs(a.x-b.x)<=12&&a.y<=b.y&&a.y>=b.y-b.bodyHeight();
+            if(a.time<150){
+                double goal=atan2(b.y-35-a.y,b.x-a.x)/.01745;
+                double diff=(goal-a.rotation+540)%360-180;
+                a.rotation+=copySign((float)min(2,max(0,ceil(abs(diff))-1)),(float)diff);
+                if(a.rotation>180)a.rotation-=360;
+                if(a.rotation< -180)a.rotation+=360;
+            }
+            a.x+=speed*cos(a.rotation*.01745);
+            a.y+=speed*sin(a.rotation*.01745);
+            if(!hit)return;
+        }else{
+            a.y+=speed;
+            if(a.x+13<b.x-12||a.x-12>b.x+12||a.y+22<b.y-b.bodyHeight()||a.y-28>b.y)return;
+        }
+        b.enemyHit(12);
+        intercept(b,a);
+    }
     private static void intercept(Battle b,Battle.Actor a){
         a.dead=28;
         if(a.id==6628){
@@ -276,8 +313,8 @@ final class Hazards {
             b.audio.play(a.hazard.wait);
             return;
         }
-        b.effect(6121,9,a.originX(),a.originY(),31);
-        b.audio.play(59);
+        b.effect(a.id,9,a.originX(),a.originY(),31);
+        b.audio.play(a.id==6670?90:59);
     }
     private void track(Battle b,Battle.Actor a){
         if(outside(b,a.originX(),a.originY())){a.dead=28;return;}
