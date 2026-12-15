@@ -58,6 +58,17 @@ final class Projectiles {
     void launched(Battle.Shot s,int w) {
         s.weapon=w;
         s.remaining=b.weapons.totalPower[w];
+        if(w==3||w==4){
+            Battle.Round r=(Battle.Round)s;
+            // Preserve the script's angle conversion and the clip's twip precision.
+            double theta=(b.face==1?b.angle:-(180+b.angle))*.01745;
+            r.horizontal=b.weapons.speed[w]*cos(theta);
+            r.vertical=b.weapons.speed[w]*sin(theta);
+            r.vx=(float)r.horizontal;r.vy=(float)r.vertical;
+            r.x=(int)(r.x*20)/20f;r.y=(int)(r.y*20)/20f;
+            r.bounce=w==4?2:0;
+            return;
+        }
         s.speed=(float)hypot(s.vx,s.vy);
         if(lastTick!=b.time||lastWeapon!=w)ordinal=0;
         lastTick=b.time;lastWeapon=w;
@@ -65,7 +76,6 @@ final class Projectiles {
         double aim=toRadians(b.angle);
         float dx=b.face*(float)cos(aim),dy=(float)sin(aim);
         float side=0;
-        if(w==3||w==4)s.bounce=w==4?2:0;
         if(w==30||w==31) {
             int offset=w==30?45:49;
             s.x+=offset*dx;s.y+=offset*dy;
@@ -267,12 +277,57 @@ final class Projectiles {
         }
     }
 
+    private boolean toss(Battle.Round r){
+        r.x=GuardMotion.advance(r.x,r.horizontal);
+        r.y=GuardMotion.advance(r.y,r.vertical);
+        r.angle=r.age*15;
+        r.vertical+=.85;
+        int material=b.tossMaterial(r.x,r.y);
+        if(material==1){
+            if(r.bounce>=2||b.tossMaterial(r.x,r.y-45)!=0)return detonate(r);
+            r.bounce++;
+            r.horizontal*=.6;r.vertical*=-.35;
+        }
+        r.vx=(float)r.horizontal;r.vy=(float)r.vertical;
+        if(material==-1)b.crossWater(r);
+        else if(material==-2){
+            b.splash(r.x,r.y);b.audio.play(90);
+            return true;
+        }else if(material<0)b.audio.play(85);
+        // The first bounce can still touch an enemy on this frame.
+        if(r.bounce<2)for(int i=b.actors.size()-1;i>=0;i--){
+            Battle.Actor a=b.actors.get(i);
+            if(active(a)&&intersects(a,r.x,r.y,r.x,r.y))return detonate(r);
+        }
+        return false;
+    }
+
+    private boolean detonate(Battle.Round r){
+        r.angle=0;
+        r.vx=r.vy=0;r.age=0;
+        b.audio.play(90);
+        if(r.weapon==3){
+            r.frame=5;r.bounce=-27;
+            pulse(r,-72.5f,-278,74.5f,22);
+        }else{
+            r.frame=6;r.bounce=-35;
+            // The parent and flame child both call exploding on impact.
+            pulse(r,-49,-87,71,22);
+            pulse(r,-49,-87,71,22);
+            b.audio.play(90);
+        }
+        return false;
+    }
+
     boolean update(Battle.Shot s) {
         if(s.bounce<0) {
             int n=++s.age+1;
             if(s.id==1332&&n==5)pulse(s,-119,-87,141,22);
             if(s.id==1332&&n==10)pulse(s,-179,-87,201,22);
-            if(s.id==1337&&n==5)pulse(s,-133,-87,155,22);
+            if(s.id==1337&&n==5){
+                pulse(s,-133,-87,155,22);
+                b.audio.play(90);
+            }
             return n>=-s.bounce;
         }
         int w=s.weapon;
@@ -281,12 +336,12 @@ final class Projectiles {
             // A hit removes the movement callback while the remaining frames play.
             if(s.bounce!=0){s.age++;return false;}
         }
+        if((w==3||w==4)&&s.born==b.time)return false;
         if(abs(s.x-b.camX+b.shift-295)>=295+b.art.side||abs(s.y-b.camY-175)>=275||++s.age>300)return true;
         if(w==38)trace(s);
-        boolean thrown=w==3||w==4;
+        if(w==3||w==4)return toss((Battle.Round)s);
         float x0=s.x,y0=s.y;
         if(w==45)walk(s);
-        else if(thrown){s.x+=s.vx;s.y+=s.vy;s.vy+=.85f;}
         else {
             double theta=atan2(s.vy,s.vx);
             s.vx=s.speed*(float)cos(theta);
@@ -297,39 +352,28 @@ final class Projectiles {
         if(w==35||w==36||w==53)return sweep(s);
         if(b.city!=null&&b.section==6&&w!=45&&b.levels.material(2,b.map,s.x,s.y)==-2){
             b.splash(s.x,s.y);
-            if(!thrown)b.city.splash(s.x,s.y);
+            b.city.splash(s.x,s.y);
             return true;
         }
         if(w!=45)b.crossWater(s);
         // The source tests the new point, once per tick, against stage masks first.
         if(w!=45&&solid(s.x,s.y)) {
-            if(thrown&&s.bounce<2&&!solid(s.x,s.y-45)) {
-                s.bounce++;s.vx*=.6f;s.vy*=-.35f;
-                return false;
-            }
-            if(!thrown) {
-                float steps=max(abs(s.x-x0),abs(s.y-y0));
-                for(int i=0;i<steps&&solid(s.x,s.y);i++){
-                    s.x-=s.vx/steps;s.y-=s.vy/steps;
-                }
+            float steps=max(abs(s.x-x0),abs(s.y-y0));
+            for(int i=0;i<steps&&solid(s.x,s.y);i++){
+                s.x-=s.vx/steps;s.y-=s.vy/steps;
             }
             finish(s,false);
             return s.bounce>=0;
         }
-        if(thrown&&s.bounce>=2)return false;
         for(int j=b.actors.size()-1;j>=0;j--){
             Battle.Actor a=b.actors.get(j);
             if(!active(a))continue;
-            if(thrown){
-                if(!intersects(a,s.x,s.y,s.x,s.y))continue;
-            }else{
-                if((w==44||w==58)&&a.hp<s.power&&intersects(a,s.x,s.y,s.x,s.y)&&b.random.nextInt(8)!=0){
-                    hit(a,s.x,s.y,s.x,s.y,s.power,100,Defeat.Cause.FLY);
-                    b.audio.play(55);
-                    return false;
-                }
-                if(hit(a,s.x,s.y,s.x,s.y,s.power,w==38?10:100,Defeat.cause(w))==0)continue;
+            if((w==44||w==58)&&a.hp<s.power&&intersects(a,s.x,s.y,s.x,s.y)&&b.random.nextInt(8)!=0){
+                hit(a,s.x,s.y,s.x,s.y,s.power,100,Defeat.Cause.FLY);
+                b.audio.play(55);
+                return false;
             }
+            if(hit(a,s.x,s.y,s.x,s.y,s.power,w==38?10:100,Defeat.cause(w))==0)continue;
             finish(s,true);
             return s.bounce>=0;
         }
@@ -375,12 +419,11 @@ final class Projectiles {
     private void finish(Battle.Shot s,boolean hit) {
         int id=s.id==954?986:s.id==1005?1017:s.id==1340?1341:s.id;
         int w=s.weapon;
-        boolean thrown=id==1256||id==1337;
-        if(id==1337||id==1332){} // Sound belongs to the child event.
-        else if(thrown||id==1341)b.audio.play(90);
+        if(id==1332){} // Sound belongs to the child event.
+        else if(id==1341)b.audio.play(90);
         else if(id==986||id==1017)b.audio.play(w==10||w==11||w==17||w==18||w==25||w==26||w==46||w==47?34:33);
         else b.audio.play(w==58?56:59);
-        switch(id*4+(thrown?2:hit?1:0)) {
+        switch(id*4+(hit?1:0)) {
             // Generated impact entries
             case 3944: impact(s,986,8,10,-31.0f,-9.0f,1.0f,9.0f,false); break;
             case 3945: impact(s,986,14,11,-10.0f,-11.0f,13.0f,12.0f,false); break;
@@ -406,27 +449,32 @@ final class Projectiles {
             case 5537: impact(s,1384,12,31,-49.0f,-86.0f,71.0f,23.0f,true); break;
             case 5708: impact(s,1427,6,31,-94.0f,-115.0f,94.0f,63.0f,true); break;
             case 5709: impact(s,1427,13,31,-94.0f,-115.0f,94.0f,63.0f,true); break;
-            case 5026: impact(s,1256,5,27,-72.5f,-278.0f,74.5f,22.0f,true); break;
-            case 5350: impact(s,1337,6,35,-49.0f,-87.0f,71.0f,22.0f,true); break;
             // End impact entries
         }
     }
 
     private void impact(Battle.Shot s,int id,int frame,int life,float l,float t,float r,float bottom,boolean explode) {
-        // Keep the original shot alive for nested frame actions in 1331 and 1336.
-        if(id==1337||id==1332){
+        // Keep the original shot alive for nested frame actions in 1331.
+        if(id==1332){
             s.bounce=-life;s.frame=frame;s.vx=s.vy=0;s.age=0;
         } else b.effect(id,frame,s.x,s.y,life).submerged=s.submerged;
         if(explode){b.explosion(s.weapon);pulse(s,l,t,r,bottom);}
     }
 
     private void pulse(Battle.Shot s,float l,float t,float r,float bottom) {
-        if(s.bounce<0)b.audio.play(90);
-        for(int i=b.actors.size()-1;i>=0&&s.remaining>0;i--) {
+        // A thrown clip checks remaining power after each eligible actor,
+        // even if a previous frame already spent the last point.
+        if(s.weapon==3||s.weapon==4)b.explosion(s.weapon);
+        else {
+            if(s.bounce<0)b.audio.play(90);
+            if(s.remaining<=0)return;
+        }
+        for(int i=b.actors.size()-1;i>=0;i--) {
             Battle.Actor a=b.actors.get(i);
             if(!active(a))continue;
             int points=s.weapon==3||s.weapon==4||s.weapon==38?100:50;
             s.remaining-=s.power*hit(a,s.x+l,s.y+t,s.x+r,s.y+bottom,s.power,points,Defeat.Cause.BLAST);
+            if(s.remaining<=0)break;
         }
     }
 }
