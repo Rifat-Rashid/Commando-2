@@ -135,7 +135,7 @@ final class Journey {
                 if(b.section==16){
                     if(!bridgeDown)b.camY=0;
                     else if(b.y-b.camY>=180){
-                        float speed=abs(b.vy)+round((b.y-b.camY-180)/10);
+                        float speed=(float)abs(b.vy)+round((b.y-b.camY-180)/10);
                         b.camY=min(1200,b.camY+(speed==0?8:speed));
                     }
                     return true;

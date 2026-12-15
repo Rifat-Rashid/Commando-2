@@ -32,7 +32,7 @@ final class Landing {
     static boolean rebound(Battle b){
         if(b.death!=0||b.captor!=null)return false;
         boolean injured=b.hit>Battle.PROTECTION;
-        float feet=b.y+(b.grounded?10:b.vy);
+        float feet=b.y+(b.grounded?10:(float)b.vy);
         for(int i=b.actors.size()-1;i>=0;i--){
             Battle.Actor a=b.actors.get(i);
             if(a.dead!=0||!spring(a)&&!(a instanceof Boulder)||Math.abs(a.x-b.x)>180||Math.abs(a.y-feet)>240)continue;
@@ -52,7 +52,7 @@ final class Landing {
                 if(a.id==4985&&a.hazard!=null)a.hazard.wake(b,a);
             }
             b.grounded=false;
-            b.vy=injured?-.85f:-5;
+            b.vy=injured?-.85:-5;
             return true;
         }
         return false;

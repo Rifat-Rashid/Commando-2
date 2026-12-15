@@ -30,7 +30,8 @@ final class Battle {
     float vx;
     boolean duck,grounded;
     private boolean fallen;
-    float x,y,vy,camX,camY,angle,shift;
+    float x,y,camX,camY,angle,shift;
+    double vy;
     final com.badlogic.gdx.math.Matrix4 world=new com.badlogic.gdx.math.Matrix4();
     int warning,arrow,meterPixels,meterFlash;
     private Actor meter;
@@ -446,17 +447,20 @@ final class Battle {
         if(water){
             if(grounded)vy=f>y+10?5:0;
             else vy=MathUtils.clamp(vy,-9,9);
-        }else vy=min(15,vy+.85f);
+        }else vy=grounded?0:min(15,vy+.85);
         float before=y;
         if(grounded&&elephant!=null&&elephant.land(this))return;
         if(grounded&&Landing.rebound(this))return;
-        y+=vy;
+        // AVM1 keeps speed as a Number but truncates the display position to twips.
+        if(grounded)y+=vy;
+        else y=(int)((round(y*20)/20.0+vy)*20)/20f;
+        float probe=(float)(y+vy);
         if(!grounded&&elephant!=null&&elephant.land(this))return;
         if(!grounded&&vy>=0&&Landing.rebound(this))return;
         // The descending probe is one step beyond the new foot position.
         // A platform above a pit takes priority over the background below it.
-        if(!grounded&&vy>=0&&death==0&&f>y+vy){
-            int material=pitContact(y+vy);
+        if(!grounded&&vy>=0&&death==0&&f>probe){
+            int material=pitContact(probe);
             if(material==-2){
                 hit=0;
                 impact(999,Hit.ACID);
@@ -468,16 +472,21 @@ final class Battle {
                 return;
             }
         }
-        // The spike strip ends ten pixels above its supporting floor.
-        if(vy>=0&&!grounded&&f<=y+vy&&(journey!=null&&f==journey.boatFloor(x,before)
-                ||levels.material(mission,map,x,f-15)==-3)){
+        // A thin ledge can end between the old position and the probe.
+        // Require support at the probe except for decks and the spike base.
+        if(vy>=0&&!grounded&&!water&&f<=probe&&(journey!=null&&f==journey.boatFloor(x,before)
+                ||levels.material(mission,map,x,f-15)==-3||levels.material(mission,map,x,probe)>0)){
             vy=footAdjustment(y,f);
-            y+=vy;grounded=true;
-        }else if(vy>=0&&water&&!grounded&&f<=y+vy){
+            y+=vy;vx=0;grounded=true;
+        }else if(vy>=0&&water&&!grounded&&f<=probe){
             // landAction probes a tick ahead, then adjusts by up to five pixels.
             vy=MathUtils.clamp((float)ceil(f-y-1),-5,5);
-            y+=vy;grounded=true;
-        }else if(vy>=0&&f<=y+(water&&grounded?10:0)){
+            y+=vy;vx=0;grounded=true;
+        }else if(grounded&&!water&&f<=y+10&&levels.material(mission,map,x,y+10)>0){
+            vy=footAdjustment(y,f);
+            y+=vy;
+        }else if(vy>=0&&f<=y+(water&&grounded?10:0)
+                &&(grounded||water||f<levels.floor(mission,map,x,before))){
             y=f;vy=0;grounded=true;
         }else{
             grounded=false;
@@ -485,13 +494,13 @@ final class Battle {
                 if(levels.material(mission,map,x,y-54)==1){vy=3;return;}
                 if(water&&(surface(x,before-5)||surface(x,before)||surface(x,before+5))){
                     water=false;
-                    if(time>=splashUp)splashUp=splash(x,y+vy);
+                    if(time>=splashUp)splashUp=splash(x,probe);
                 }
                 // jump_Action tests the head in screen coordinates after moving.
                 if(y-camY<54)vy=0;
-            }else if(!water&&surface(x,y+vy)){
+            }else if(!water&&surface(x,probe)){
                 water=true;
-                if(time>=splashDown)splashDown=splash(x,y+vy);
+                if(time>=splashDown)splashDown=splash(x,probe);
             }
         }
     }

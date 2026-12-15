@@ -318,7 +318,7 @@ final class Hazards {
         if(state==0){
             a.time=0;
             if(abs(a.x-b.camX-295)<275&&drain(b,a,"hit")){
-                b.captor=a;b.vx=b.vy=0;state=1;count=1;
+                b.captor=a;b.vy=b.vx=0;state=1;count=1;
             }
         }else if(state==3){
             if(a.time>=29){state=0;a.frame=1;a.time=0;}
