@@ -19,6 +19,8 @@ final class Fortress {
     private float dropSpeed;
     int cannon=1;
     private float speed, rocketSpeed, scroll;
+    private double bob;
+    private int bobDirection,skyOffset,drift;
     float liftX=761,liftY=322;
     private final int[] vines={1,1,1,1,1,1};
     private final int[] gas={-1,-1,-1};
@@ -386,6 +388,18 @@ final class Fortress {
         b.y+=speed;
     }
 
+    private float skyMove(float y,double dy){
+        int origin=round(y*20),step=(int)round(dy*20);
+        // Repeated truncation can eventually carry the boss below the screen.
+        // Once the error reaches half the 12.1 px stroke, use whole twip steps.
+        if(drift>=121)return (origin+step)/20f;
+        int offset=skyOffset*20;
+        double world=(origin-offset)/20.0;
+        int next=(int)((world+dy)*20)+offset;
+        drift+=next-origin-step;
+        return next/20f;
+    }
+
     // Frame 142 launches the rocket. The first boss only exists once the player boards.
     private void ascent(){
         if(!riding){
@@ -418,7 +432,7 @@ final class Fortress {
         }
         // The original repeats sky tile 145 during the ascent. Rebase by its exact height.
         if(scroll<=-1200){
-            scroll+=400;b.y+=400;liftY+=400;
+            scroll+=400;skyOffset+=400;b.y+=400;liftY+=400;
             for(int i=0;i<b.actors.size();i++)if(b.actors.get(i).boss||b.actors.get(i).airborneShot())b.actors.get(i).y+=400;
             for(int i=0;i<b.shots.size();i++)b.shots.get(i).y+=400;
             for(int i=0;i<b.effects.size();i++)b.effects.get(i).y+=400;
@@ -437,11 +451,16 @@ final class Fortress {
             Battle.Actor a=b.actors.get(i);
             if(!a.boss||a.dead!=0)continue;
             if(a!=boss){
-                boss=a;rocketSpeed=-6;arrived=false;beam=0;
+                boss=a;rocketSpeed=-6;arrived=false;beam=0;bob=.5;bobDirection=1;drift=0;
                 a.width=100;a.height=a.id==6763?83:269;
                 a.enemy=false;
             }
             if(a.stun>0)a.stun--;
+            // The shake driver also finds its parent in the enemies layer.
+            // Each move truncates separately in the original sky coordinates.
+            if(bob*bobDirection>.5)bobDirection=-bobDirection;
+            bob+=.05*bobDirection;
+            a.y=skyMove(skyMove(a.y,bob),bob);
             // The child checks contact before its parent ascends. play() leaves
             // the empty first frame in place until the following tick.
             if(beam>0){
@@ -457,7 +476,7 @@ final class Fortress {
                 if(a.id==6763){beam=1;b.shakeTicks=8;b.audio.play(79);}
             }
             if(!approach)rocketSpeed=max(-10,rocketSpeed-.5f);
-            a.y+=rocketSpeed;
+            a.y=skyMove(a.y,rocketSpeed);
             if(arrived)attacks(a);
             if(released&&b.grounded&&abs(b.y-crown(b.x))<1)aboard=true;
             return;
@@ -478,7 +497,8 @@ final class Fortress {
     private void laser(Battle.Actor a){
         int n=beam/2;
         int[] bounds=BEAM[n<=6?n-1:n<22?6+(n-7)%3:n<=23?9:n-14];
-        float x=b.x-a.x+(a.id==6629?134:53),y=b.y-a.y+(a.id==6629?147:-57);
+        float x=round((b.x-a.x)*20)/20f+(a.id==6629?134:53);
+        float y=round((b.y-a.y)*20)/20f+(a.id==6629?147:-57);
         if(x+12>=bounds[0]&&x-12<=bounds[1]&&y>=bounds[2]&&y-b.bodyHeight()<=bounds[3]
                 &&b.enemyHit(a.id==6629?15:12)){
             b.contactEffect(true,b.y-30);
