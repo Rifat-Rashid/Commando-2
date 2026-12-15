@@ -5,6 +5,7 @@ import android.media.AudioFocusRequest;
 import android.media.AudioManager;
 import android.os.Build;
 import android.os.Bundle;
+import android.view.WindowManager;
 import com.badlogic.gdx.backends.android.AndroidApplication;
 import com.badlogic.gdx.backends.android.AndroidApplicationConfiguration;
 
@@ -33,7 +34,15 @@ public final class MainActivity extends AndroidApplication {
         config.useImmersiveMode = true;
         config.renderUnderCutout = true; // libGDX exposes the resulting safe insets.
         config.maxSimultaneousSounds = 24;
+        // Keep long presses on the game surface out of the keyboard's accent picker.
+        // Name entry has its own editable dialog window.
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM);
         initialize(game, config);
+    }
+
+    @Override public void onWindowFocusChanged(boolean focused) {
+        super.onWindowFocusChanged(focused);
+        if (!focused) postRunnable(game::clearControls);
     }
 
     @Override protected void onResume() {
