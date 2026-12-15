@@ -46,61 +46,76 @@ final class Bosses {
         else state.aircraft(b,a);
     }
 
-    // enemysAction20. Child 3193 and the stone thrower have independent clocks.
+    // enemy_move_things tests two points on the moved silhouette.
+    private void rollCart(Battle b,Battle.Actor a,int speed){
+        a.x+=speed;
+        if(b.wallAhead)return;
+        Art.Part body=b.art.part(a.id,1,"g");
+        float screen=b.x+speed-b.camX;
+        if(screen>10&&screen<580&&(Landing.inside(a,body,b.x-2*speed,b.y)
+                ||Landing.inside(a,body,b.x,b.y+5))){
+            b.cartSpeed=speed;
+            b.x+=speed;
+        }else b.cartSpeed=0;
+    }
+
+    // enemysAction20. Nested clips advance and fire before the cart moves.
     private void cart(Battle b,Battle.Actor a){
-        if(mode==0){
-            if(hypot(a.x-b.x,a.y-b.y)>=520)return;
-            mode=1;return;
-        }
-        if(mode==1){
-            a.x-=5;wheelTime++;
-            b.x=min(b.x,a.x-85);
-            if(a.x-b.camX<475){mode=2;wheelTime=0;}
+        manTime++;
+        if(mode<2){
+            if(mode==0){
+                if(hypot(a.x-b.x,a.y-b.y)<520)mode=1;
+            }else{
+                rollCart(b,a,-5);
+                b.walkRight=a.x-85;
+                if(a.x-b.camX<475)mode=2;
+            }
+            wheelTime=mode==2?0:wheelTime+1;
             return;
+        }
+        int delay=40-b.game.difficulty*10;
+        if(manFrame==28){
+            if(manTime>=4&&manTime<=22&&(manTime-4)%6==0){
+                b.audio.play(25);
+                b.aimedShot(2728,a.x-126,a.y-137,180,10,5);
+            }
+        }else if(manFrame==35&&manTime==12){
+            Art.Part man=b.art.part(a.id,1,"man"),mc=b.art.part(man.id,manFrame,"mc");
+            b.strike(b.art.part(mc.id,13,"killer"),a.x+man.m.m02+mc.m.m02,
+                    a.y+man.m.m12+mc.m.m12,1,10,Battle.Hit.CUT,false);
+        }
+        if(manFrame==28&&manTime==27||manFrame==35&&manTime==34){
+            manFrame=8;manTime=0;
+        }
+        // play() leaves clip 3206 on frame 1 until the following tick.
+        if(stoneWait==delay){
+            if(++stoneTime==37){
+                float speed=-2-4*b.random.nextFloat();
+                for(int i=0;i<(b.game.difficulty>0?5:3);i++){
+                    if(i>0&&!b.random.nextBoolean())continue;
+                    float dx=i==1?speed:speed+(1-i)*b.random.nextFloat();
+                    b.audio.play(32);
+                    Incoming.stone(b,a.x-77,a.y-210,dx,-3+b.random.nextInt(3));
+                }
+            }else if(stoneTime==99)stoneTime=stoneWait=0;
         }
         if(a.hp<a.max/2){
             if(++anger>250)anger=0;
             wheelTime=anger>0&&anger<100?anger-1:anger>=150&&anger<200?anger-150:0;
-            if(anger>50&&anger<100)a.x-=5;
-            if(anger>150&&anger<200)a.x+=5;
+            if(anger>50&&anger<100)rollCart(b,a,-5);
+            if(anger>150&&anger<200)rollCart(b,a,5);
         }
-        b.x=min(b.x,a.x-85);
-        int delay=40-b.game.difficulty*10;
+        b.walkRight=a.x-85;
         if(++sword>=delay/2){
             sword=0;
             if(b.strike(b.art.part(a.id,1,"sword"),a.x,a.y,1,12,Battle.Hit.CUT,false))b.shakeTicks=8;
         }
-        manTime++;
-        if(manFrame==8){
-            if(++manWait>=delay){
-                manFrame=abs(a.x-b.x)<120?35:28;
-                manTime=manWait=0;
-            }
-        }else if(manFrame==28){
-            if(manTime>=4&&manTime<=22&&(manTime-4)%6==0){
-                b.audio.play(25);
-                b.aimedShot(2728,a.x-126,a.y-136,180,10,5);
-            }
-            if(manTime>=27){manFrame=8;manTime=0;}
-        }else{
-            if(manTime==12){
-                Art.Part man=b.art.part(a.id,1,"man"),mc=b.art.part(man.id,manFrame,"mc");
-                b.strike(b.art.part(mc.id,13,"killer"),a.x+man.m.m02+mc.m.m02,
-                        a.y+man.m.m12+mc.m.m12,1,10,Battle.Hit.CUT,false);
-            }
-            if(manTime>=34){manFrame=8;manTime=0;}
+        // Returning to idle counts as the first frame of the next wait.
+        if(manFrame==8&&++manWait==delay){
+            manFrame=abs(a.x-b.x)<120?35:28;
+            manTime=manWait=0;
         }
-        if(stoneTime==0){
-            if(++stoneWait>=delay){stoneWait=0;stoneTime=1;}
-        }else if(++stoneTime==37){
-            float speed=-2-4*b.random.nextFloat();
-            for(int i=0;i<(b.game.difficulty>0?5:3);i++){
-                if(i>0&&!b.random.nextBoolean())continue;
-                float dx=i==1?speed:speed+(1-i)*b.random.nextFloat();
-                b.audio.play(32);
-                Incoming.stone(b,a.x-77,a.y-210,dx,-3+b.random.nextInt(3));
-            }
-        }else if(stoneTime>=99)stoneTime=0;
+        if(stoneTime==0)stoneWait++;
     }
 
     // enemysAction32. The later rematches skip the 201-frame entrance.
