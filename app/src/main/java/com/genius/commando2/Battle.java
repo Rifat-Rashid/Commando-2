@@ -42,7 +42,7 @@ final class Battle {
     boolean water;
     static class Actor {
         int id,face,cooldown,frame,time,dead,stun;
-        float x,y,hp,max,width,height,contactHeight;
+        float x,y,hp,max,width,height,contactHeight,rotation;
         RocketCrew crew;
         String drop,stance;
         Rifleman rifle;
@@ -54,6 +54,7 @@ final class Battle {
         Levels.Spawn source;
         boolean enemy,boss,block,noScore,strong;
         int flash,flashTick=-1,contactTick=-11;
+        boolean airborneShot(){return id==6121||id==6628;}
         boolean aircraft(){return id==1887||id==6128;}
         boolean emitter(){return id==5747||id==5761;}
         float originX(){return id==6121?x+9.5f:emitter()?x-face*width:x;}
@@ -70,7 +71,6 @@ final class Battle {
             if(id==2735)return age*15;
             if(enemy){
                 if(id==5774||id==3268||id==1856)return 0;
-                if(id==6628)return age*40;
                 if(id==6670)return 90;
             }
             return vx==0&&vy==0?0:MathUtils.atan2Deg(vy,vx);
@@ -138,7 +138,7 @@ final class Battle {
         a.noScore=Actors.noScore(id);
         a.block=id==3386||id==4266||id==4273||id==4335||id==1843||id==1806||id==1809||id==1827||id==1835||id==1847||id==3298||id==4346||id==4353||id==4360;
         a.hp=a.max=max(1,Actors.hp(id,game.difficulty));
-        if(id==6580)a.crew=new RocketCrew(art,a.max);
+        if(id==6580||id==6629)a.crew=new RocketCrew(art,id,a.max);
         a.frame=art.label(id,label);a.cooldown=18+random.nextInt(35);
         a.width=id==3386?120:id==4266||id==4273?66:id==1843?11:a.boss?75:id==1806?74:a.block?19:16;
         a.height=id==3386?190:id==4266||id==4273?48:id==1843?14:a.boss?116:id==1806?58:a.block?36:label.equals("grovel")?20:label.equals("crouch")?37:56;
@@ -435,7 +435,7 @@ final class Battle {
                 return a.hp-damage<a.max*(a.id==5257?.375f:.5f)?RED:WHITE;
             case 6122:return a.hp-damage<250*(game.difficulty+1)?RED:WHITE;
             case 6580:return flashes.nextBoolean()?RED:0;
-            case 4281:case 4573:case 5620:case 5806:case 6121:return 0;
+            case 4281:case 4573:case 5620:case 5806:case 6121:case 6628:return 0;
             default:return a.block?RED:a.hp>damage?WHITE:0;
         }
     }
@@ -451,7 +451,7 @@ final class Battle {
     private boolean touches(Shot s){
         // Symbols without a named hit area and tracking shots use a point.
         if(!s.tracer)switch(s.id){
-            case 3268:case 3983:case 6628:return overlaps(s,0,0,15,15);
+            case 3268:case 3983:return overlaps(s,0,0,15,15);
             case 5566:return overlaps(s,.5f,-1,17.5f,10);
             case 5719:return overlaps(s,.5f,-.5f,12.5f,12.5f);
             case 5773:return overlaps(s,0,0,11,11);
@@ -589,7 +589,7 @@ final class Battle {
         if(city!=null)city.draw();
         for(int i=0;i<actors.size();i++){
             Actor a=actors.get(i);
-            if(a.id==6121&&a.dead!=0||a.id==6128&&a.frame==0)continue;
+            if(a.airborneShot()&&a.dead!=0||a.id==6128&&a.frame==0)continue;
             if(a.id==4335&&(a.frame>=13&&a.frame<=15||a.frame>=30&&a.frame<=32))continue;
             if(a.id==1843||a.id==4249&&(a.dead!=0||a.hazard==null||!a.hazard.visible))continue;
             if(a.rifle!=null&&a.rifle.hidden())continue;
@@ -599,7 +599,7 @@ final class Battle {
             art.beamFrame=fortress==null?0:fortress.beamFrame(a);
             if(a.id==6580)art.launchFrame=fortress.launchFrame;
             float alpha=a.id==4249?.5f:a.id==3298&&a.dead>31&&a.dead%2==1?.4f:1;
-            float tilt=a.id==6121?180:a.aircraft()&&a.hp==0&&a.dead==0?2*a.face*a.time:0;
+            float tilt=a.id==6121?180:a.aircraft()&&a.hp==0&&a.dead==0?2*a.face*a.time:a.rotation;
             art.actor(a,time,a.originX()-camX,a.originY()-camY,tilt,alpha);
             art.boss=null;art.beamFrame=0;
 

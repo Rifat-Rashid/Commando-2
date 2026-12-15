@@ -414,7 +414,31 @@ final class Art {
                     continue;
                 }
             }
-            if(id==6575&&frame==9&&p.id==1294&&time>=31)continue;
+            if(crew!=null&&id==6629&&p.name.length()==2){
+                int index=p.name.charAt(1)-'1';
+                if(p.name.charAt(0)=='g'){
+                    boolean broken=crew.hp[index]<=0;
+                    f=broken?9:1;
+                    t=broken?crew.age[index]:crew.frame[index]-1;
+                    if(crew.flash[index]==actorTick){
+                        render(p.id,f,t,depth+1,0,0,0,alpha,1,1,1,0,matrix);
+                        continue;
+                    }
+                }else if(p.name.charAt(0)=='m'){
+                    f=1;
+                    if(crew.hp[0]<=0){
+                        f=index==0?55:index==1?254:270;
+                        t=crew.age[0];
+                        if(t>=(index==0?49:index==1?52:56))continue;
+                    }else if(index==0&&crew.frame[0]>1){
+                        f=23;t=crew.frame[0]-1;
+                    }else if(index!=0&&crew.reaction>0&&(index==2||crew.reaction<=18)){
+                        f=index==1?142:160;t=crew.reaction-1;
+                    }
+                }
+            }
+            if(p.id==6591)f=1+time;
+            if((id==6575||id==6594||id==6585)&&frame==9&&p.id==1294&&time>=31)continue;
             if(id==3269&&boss!=null){
                 if(p.id==3193){f=boss.manFrame;t=boss.manTime;}
                 if(p.id==3206)t=boss.stoneTime;

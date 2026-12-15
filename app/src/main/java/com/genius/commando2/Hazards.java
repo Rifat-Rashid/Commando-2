@@ -41,6 +41,7 @@ final class Hazards {
     static boolean tick(Battle b,Battle.Actor a){
         switch(a.id){
             case 6121:a.hazard.track(b,a);return true;
+            case 6628:a.hazard.shellStep(b,a);return true;
             case 1887:case 6128:case 4249:case 4573:case 4985:case 5620:case 5644:
             case 5664:case 5747:case 5761:break;
             default:return false;
@@ -90,7 +91,7 @@ final class Hazards {
     }
 
     static boolean damage(Battle b,Battle.Actor a,float amount){
-        if(a.id==6121){
+        if(a.airborneShot()){
             a.hp-=amount;
             if(a.hp<=0)intercept(b,a);
             return true;
@@ -246,8 +247,35 @@ final class Hazards {
         a.hazard.vx=-3;a.hazard.vy=3;
         b.actors.add(a);b.audio.play(40);
     }
+    static void shell(Battle b,float x,float y){
+        Battle.Actor a=new Battle.Actor();
+        a.id=6628;a.face=a.frame=1;a.enemy=a.noScore=true;a.stance=a.drop="";
+        a.hp=a.max=3*(b.game.difficulty+1);
+        a.x=x;a.y=y;a.width=a.height=15;
+        a.hazard=new Hazards(b,a);
+        a.hazard.wait=33+b.random.nextInt(2);
+        a.hazard.vx=-5-b.random.nextInt(5);
+        a.hazard.vy=-5-b.random.nextInt(5);
+        b.actors.add(a);b.audio.play(43);
+    }
+    private void shellStep(Battle b,Battle.Actor a){
+        if(outside(b,a.x,a.y)){a.dead=28;return;}
+        a.rotation=(a.rotation+40)%360;
+        a.x+=vx;vy+=.4f;a.y+=vy;
+        double angle=toRadians(a.rotation);
+        float span=15*(float)(abs(cos(angle))+abs(sin(angle)));
+        if(abs(b.x-a.x)<=12+span&&a.y+span>=b.y-b.bodyHeight()&&a.y-span<=b.y){
+            b.enemyHit(5);
+            intercept(b,a);
+        }
+    }
     private static void intercept(Battle b,Battle.Actor a){
         a.dead=28;
+        if(a.id==6628){
+            b.effect(6628,7,a.x,a.y,11);
+            b.audio.play(a.hazard.wait);
+            return;
+        }
         b.effect(6121,9,a.originX(),a.originY(),31);
         b.audio.play(59);
     }
