@@ -521,16 +521,17 @@ final class Battle {
         }
         // moveX_action checks standing support before translating. The fall
         // clip then starts the jumper at +5 at the new horizontal position.
-        boolean standing=grounded&&!water&&!fallen;
+        boolean standing=grounded&&!fallen;
         if(standing)verticalMotion();
         x=nx;
         // Save the scroll speed before landing can zero it. Aim and collision
         // still use the view that was displayed when the input arrived.
         float travel=vx;
         if(cliff())camera(travel);
-        if(water&&mission==3&&x>levels.tiles[3][43].x+300)water=false;
         boolean steppedOff=standing&&!grounded&&vy>0;
         if(!fallen&&(!standing||steppedOff))verticalMotion();
+        // The waterfall clears immersion after the jumper finishes its step.
+        if(water&&mission==3&&x>levels.tiles[3][43].x+300)water=false;
         if(death>0)return;
         // Pit contact can interrupt input during the vertical step.
         if(hit>PROTECTION)fire=false;
@@ -632,7 +633,7 @@ final class Battle {
             if(probe==Probe.TRACKING)return 1;
             int left=g.material(mission,t.frame,u+1.25f,v+1.25f);
             if(probe==Probe.WALL){
-                if(shape==1&&left==1)return 1;
+                if((shape==1||shape==-1)&&left==1)return 1;
                 continue;
             }
             int right=g.material(mission,t.frame,u+1.75f,v+1.25f);
@@ -643,28 +644,41 @@ final class Battle {
         }
         return 0;
     }
+    private boolean riverSection(){return mission==1&&section==1||mission==3&&section==7;}
     private boolean surface(float px,float py){
-        return (mission==1&&section==1||mission==3&&section==7)&&levels.material(mission,map,px,py)==-1;
+        return riverSection()&&terrainContact(px,py,Probe.ROUND)==-1;
     }
     // adjustY probes one pixel in either direction and corrects up to five.
     static float footAdjustment(float y,float floor){
         float hi=(float)ceil(floor-y);
         return MathUtils.clamp(MathUtils.clamp(0f,hi-1,hi),-5,5);
     }
+    // The blue strip and the bank share a vertical edge. The shape gates
+    // contact, but the color sampled just inside the bank decides support.
+    private boolean landOnBank(Levels.Tile bank,float probe){
+        Ground g=levels.ground;
+        int frame=bank.frame;
+        float u=x-bank.x,v=y-bank.y,foot=probe-bank.y;
+        if(g.material(mission,frame,u,foot,true)==0||g.material(mission,frame,u+1.25f,foot+1.25f)<=0)return false;
+        // adjustY follows the actual outline, including the water strip.
+        int dy=0;
+        while(dy<5&&g.material(mission,frame,u,v+dy+1,true)==0)dy++;
+        while(dy>-5&&g.material(mission,frame,u,v+dy-1,true)!=0)dy--;
+        if(!grounded)vx=0;
+        y+=dy;vy=dy;grounded=true;
+        return true;
+    }
     // The blue fill is a 30 px surface strip. Water persists all the way
     // down to the floor. Only a rising jumper can leave through the strip.
     void verticalMotion(){
         float f=floor(x,y-(grounded?10:0),false);
-        if(water){
-            if(grounded)vy=f>y+10?5:0;
-            else vy=MathUtils.clamp(vy,-9,9);
-        }else vy=grounded?0:min(15,vy+.85);
+        if(grounded)vy=0;
+        else vy=water?MathUtils.clamp(vy,-9,9):min(15,vy+.85);
         float before=y;
         if(grounded&&elephant!=null&&elephant.land(this))return;
         if(grounded&&Landing.rebound(this))return;
         // AVM1 keeps speed as a Number but truncates the display position to twips.
-        if(grounded)y+=vy;
-        else y=(int)((round(y*20)/20.0+vy)*20)/20f;
+        if(!grounded)y=(int)((round(y*20)/20.0+vy)*20)/20f;
         float probe=(float)(y+vy);
         if(!grounded&&elephant!=null&&elephant.land(this))return;
         if(!grounded&&vy>=0&&Landing.rebound(this))return;
@@ -697,17 +711,20 @@ final class Battle {
                 return;
             }
         }
+        if(riverSection()&&vy>=0&&f<=(grounded?y+10:probe)){
+            Levels.Tile bank=mission==3?levels.tiles[3][43]:levels.tiles[1][x<levels.tiles[1][10].x?6:10];
+            if(x>=bank.x&&x<bank.x+590&&f==levels.floor(mission,map,x,grounded?y-10:before)){
+                if(landOnBank(bank,grounded?y+10:probe))return;
+                f=9999;
+            }
+        }
         // A thin ledge can end between the old position and the probe.
         // Require support at the probe except for decks and the spike base.
-        if(vy>=0&&!grounded&&!water&&f<=probe&&(journey!=null&&f==journey.boatFloor(x,before)
+        if(vy>=0&&!grounded&&f<=probe&&(water||journey!=null&&f==journey.boatFloor(x,before)
                 ||levels.material(mission,map,x,f-15)==-3||levels.material(mission,map,x,probe)>0)){
             vy=footAdjustment(y,f);
             y+=vy;vx=0;grounded=true;
-        }else if(vy>=0&&water&&!grounded&&f<=probe){
-            // landAction probes a tick ahead, then adjusts by up to five pixels.
-            vy=MathUtils.clamp((float)ceil(f-y-1),-5,5);
-            y+=vy;vx=0;grounded=true;
-        }else if(grounded&&!water&&f<=y+10&&levels.material(mission,map,x,y+10)>0){
+        }else if(grounded&&f<=y+10&&levels.material(mission,map,x,y+10)>0){
             // The 2x2 material sample loses its last covered pixel before
             // the geometric edge. An overlapping object can still support us.
             if(levels.material(mission,map,x+1.25f,y+11.25f)<=0&&f==levels.floor(mission,map,x,y-10)){
@@ -719,7 +736,7 @@ final class Battle {
                 &&(grounded||water||f<levels.floor(mission,map,x,before))){
             y=f;vy=0;grounded=true;
         }else{
-            if(grounded&&!water)vy=5;
+            if(grounded)vy=5;
             grounded=false;
             if(vy<0){
                 if(Landing.overhead(this)||solidAt(x,y-54)){vy=3;return;}
