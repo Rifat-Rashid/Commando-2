@@ -112,6 +112,11 @@ final class Art {
     boolean checkHints,menuSound,menuMusic,emptyProfiles;
     int portrait;
     private static final float[] IDENTITY={1,0,0,0, 0,1,0,0, 0,0,1,0};
+    private static final float[] STRONG={
+        .8246972f,.7837558f,-.608453f,-50f/255,
+        .0007476954f,.7727934f,.22645888f,-50f/255,
+        .6419269f,-.20214343f,.56021655f,-50f/255
+    };
     private static final float[] MONO={.3086f,.6094f,.082f,0, .3086f,.6094f,.082f,0, .3086f,.6094f,.082f,0};
     int beamFrame,launchFrame=1;
     private Pixmap photo;
@@ -212,11 +217,33 @@ final class Art {
     }
     void draw(int id,int frame,int time,float x,float y){draw(id,frame,time,x,y,1,1,0);}
     void draw(int id,int frame,int time,float x,float y,float sx,float sy,float deg){
-        draw(id,frame,time,x,y,sx,sy,deg,1);
-    }
-    void draw(int id,int frame,int time,float x,float y,float sx,float sy,float deg,float alpha){
         stack[0].setToTrnRotScl(x,y,deg,sx,sy);
-        render(id,frame,time,0,1,1,1,alpha,0,0,0,0,null);
+        render(id,frame,time,0,1,1,1,1,0,0,0,0,null);
+    }
+    Part body(Battle.Actor a){
+        Part[][] frames=clips[a.id].frames;
+        if(frames==null||a.frame<1||a.frame>frames.length)return null;
+        for(Part p:frames[a.frame-1])
+            if((p.id==1851||p.id==4954)&&p.name.equals("g"))return p;
+        return null;
+    }
+    void actor(Battle.Actor a,int tick,float x,float y,float tilt,float alpha){
+        int flash=a.flashTick==tick?a.flash:0;
+        float scale=1,dr=0,dg=0,db=0;
+        switch(flash){
+            case Battle.PINK:dr=100f/255;break;
+            case Battle.WHITE:scale=0;dr=dg=db=1;break;
+            case Battle.RED:scale=.5f;dr=185f/255;dg=-50f/255;db=-1;break;
+            case Battle.YELLOW:scale=0;dr=dg=1;break;
+        }
+        stack[0].setToTrnRotScl(x,y,tilt,a.face,1);
+        float[] filter=a.strong?STRONG:null;
+        render(a.id,a.frame,a.time,0,scale,scale,scale,alpha,dr,dg,db,0,filter);
+        int age=tick-a.contactTick;
+        if(age>=0&&age<11){
+            stack[0].translate(0,-a.contactHeight*.5f);
+            render(1205,age+1,age,0,scale,scale,scale,alpha,dr,dg,db,0,filter);
+        }
     }
     private int rewardItem,rewardValue,ammunition;
     void reward(int frame,int time,float x,float y,int item,int value,boolean blue,float alpha){

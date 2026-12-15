@@ -39,8 +39,9 @@ final class Fortress {
             for(int j=0;j<b.actors.size();j++){
                 Battle.Actor a=b.actors.get(j);
                 if(a.source==null||!t.actors.contains(a.source))continue;
-                if(frame==53||frame==58&&a.id==5567||frame==72&&a.source.x==1660||
+                if(frame==53||frame==58&&a.id==5567||frame==72&&a.id==5567&&a.source.moves==0||
                     frame==81&&a.id==5567||frame==86&&a.id==5567||frame==111&&a.id==2741){
+                    a.strong=true;
                     a.max*=20;
                     a.hp=a.max;
                 }
@@ -118,7 +119,7 @@ final class Fortress {
             if(live(72,5567)){
                 for(int i=0;i<b.actors.size();i++){
                     Battle.Actor a=b.actors.get(i);
-                    if(a.dead==0&&a.id==5567&&a.source!=null&&a.source.x==1660){
+                    if(a.dead==0&&a.strong&&a.id==5567){
                         hold(1100);return false;
                     }
                 }
@@ -354,7 +355,7 @@ final class Fortress {
             if(a.dead!=0){a.y+=speed;return;}
             if(a.stun>0)a.stun--;
             if(!arrived&&a.y-scroll>(a.id==6763?185:290)){
-                a.enemy=true;arrived=true;
+                a.enemy=true;arrived=true;a.flash=Battle.YELLOW;a.flashTick=b.time;
                 if(a.id==6763){beam=1;b.audio.play(79);}
             }
             if(arrived)rocketSpeed=max(-10,rocketSpeed-.5f);
