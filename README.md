@@ -18,7 +18,9 @@ A landscape Android game built with Java and libGDX. Play four missions offline 
 
 ## Controls
 
-Tap **Play** and choose or create a profile. Pick a mission and difficulty on the left. To change equipment, tap an inventory slot on the right and choose an item in the center.
+Tap **Play** and choose or create a profile. The last unlocked mission is selected by default. Tap the top-left mission to start on Easy.
+
+The first two inventory slots are fixed. Tap an item on the right to free a slot, then pick a replacement from the center tabs. **Start** fills all four optional slots with the default gear if you leave them all empty. You can change equipment again before tapping **Next Mission**.
 
 ![Mission selection and inventory](screenshots/missions.png)
 

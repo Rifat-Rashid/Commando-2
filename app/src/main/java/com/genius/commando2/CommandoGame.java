@@ -18,7 +18,7 @@ public final class CommandoGame extends ApplicationAdapter {
     final Color nameInk=new Color(0x3c1c11ff);
     boolean skipHints;
     float scale,left,top,margin,elapsed;
-    int screen=1,clock,dialog,slot,quality,tab,chosen,sex,mission=1,difficulty;
+    int screen=1,clock,dialog,slot,quality,sex,mission=1,difficulty;
     boolean paused,music,sound;
     String draft="COMMANDO",nameError="";
     // All twelve mission choices are available for new profiles.
@@ -80,6 +80,7 @@ public final class CommandoGame extends ApplicationAdapter {
     void clearControls(){runKeys.clear();movement=shoot=-1;jump=false;}
     Battle battle;
     Weapons weapons;
+    final Inventory equipment=new Inventory(this);
 
     @Override public void create(){
         batch=new SpriteBatch();
@@ -103,7 +104,7 @@ public final class CommandoGame extends ApplicationAdapter {
         prefs=Gdx.app.getPreferences("userSave_file");
         for(int i=0;i<4;i++){
             names[i]=prefs.getString("name"+i,"");characters[i]=prefs.getInteger("sex"+i);
-            progress[i]=names[i].isEmpty()?0:Math.max(INITIAL_PROGRESS,prefs.getInteger("progress"+i));
+            progress[i]=names[i].isEmpty()?0:MathUtils.clamp(prefs.getInteger("progress"+i,INITIAL_PROGRESS),1,13);
         }
         slot=prefs.getInteger("slot",0);
         music=prefs.getBoolean("music",true);sound=prefs.getBoolean("sound",true);quality=prefs.getInteger("quality",2);
@@ -166,6 +167,7 @@ public final class CommandoGame extends ApplicationAdapter {
         if(screen==0){audio.stop(109);audio.stop(77);}
         clock=0;binding=advance=-1;art.endClock=-1;screen=state;dialog=0;clearControls();
         if(state==11){java.util.Arrays.fill(slotFrame,1);chooseProfile();}
+        if(state==40)equipment.open(0);
         if(state==40&&prefs.getBoolean("hints"+slot,true)){
             skipHints=false;
             openDialog(14);
@@ -200,9 +202,11 @@ public final class CommandoGame extends ApplicationAdapter {
     }
     void select(){
         if(names[slot].isEmpty()){newPlayer();return;}
-        sex=characters[slot];mission=1;difficulty=0;
-        for(int i=0;i<6;i++)loadout[i]=prefs.getInteger("w"+slot+"-"+i,DEFAULT[i]);
-        chosen=1;tab=0;go(40);save();
+        sex=characters[slot];
+        int last=MathUtils.clamp(progress[slot],1,12)-1;
+        mission=last%4+1;difficulty=last/4;
+        equipment.restore();
+        go(40);save();
     }
     static final int[] DEFAULT={1,15,22,30,37,43};
     void tap(float x,float y){
@@ -216,7 +220,7 @@ public final class CommandoGame extends ApplicationAdapter {
             }
             return;
         }
-        audio.play(53);
+        if(dialog!=0||screen!=40&&screen!=62)audio.play(53);
         if(dialog!=0){
             if(dialog==4&&x>=188&&x<=409&&y>125&&y<226){sex=x>295?1:0;return;}
             if(dialog==4&&x>=215&&x<410&&y>=226&&y<269){
@@ -266,29 +270,21 @@ public final class CommandoGame extends ApplicationAdapter {
                 configure();save();break;
             case 30:go(1);break;
             case 40:
-                if(x<0||x>590)break;
-                if(x<195){
-                    int d=MathUtils.clamp((int)((y-55)/112),0,2),m=MathUtils.clamp((int)((x-22)/39),0,3);
-                    if(d*4+m<progress[slot]){mission=m+1;difficulty=d;}
-                }else if(y>350){
-                    if(x<390)go(11);
-                    else{for(int i=0;i<6;i++)prefs.putInteger("w"+slot+"-"+i,loadout[i]);save();go(0);battle.start();}
-                }else if(x>462)chosen=MathUtils.clamp((int)((y-45)/46),0,5);
-                else if(y<74)tab=MathUtils.clamp((int)((x-209)/26),0,8);
-                else{
-                    int row=(int)((y-75)/49);
-                    if(row>=0&&row<weapons.tabs[tab].length){
-                        int w=weapons.tabs[tab][row];
-                        if(w>0&&weapons.level[w]<=progress[slot]+1){
-                            for(int i=0;i<6;i++)if(loadout[i]==w)loadout[i]=loadout[chosen];
-                            loadout[chosen]=w;
-                        }
-                    }
-                }break;
+                if(x>=22&&x<178&&y>=69&&y<377&&(y-69)%112<84){
+                    int d=(int)((y-69)/112),m=(int)((x-22)/39);
+                    if(d*4+m<progress[slot]){mission=m+1;difficulty=d;audio.play(91);}
+                }else if(y>=354&&y<=399&&x>=220&&x<=378){audio.play(53);go(11);}
+                else if(y>=354&&y<=399&&x>=393&&x<=551){
+                    audio.play(53);equipment.save(true);go(0);battle.start();
+                }else equipment.tap(x-196,y-9);
+                break;
             case 62:
-                if(mission==4){if(advance<0)advance=0;break;}
-                if(clock<133){clock=133;break;}
-                if(advance<0)advance=0;
+                if(advance>=0)break;
+                if(mission==4){advance=0;break;}
+                if(clock<137){clock=137;break;}
+                if(x>=198&&x<=398&&y>=354&&y<=399){
+                    audio.play(53);equipment.save(false);advance=0;
+                }else equipment.tap(x-40,y-9);
                 break;
             case 87:
                 if(art.endClock<0){art.endClock=0;break;}
@@ -308,8 +304,11 @@ public final class CommandoGame extends ApplicationAdapter {
             capture.dispose();
             art.setPhoto(photo);
         }
-        if(won){progress[slot]=Math.max(progress[slot],difficulty*4+mission);save();}
+        int unlock=difficulty*4+mission+1;
+        boolean gained=won&&unlock>progress[slot];
+        if(gained){progress[slot]=unlock;save();}
         audio.music(won?10:11);go(won?62:74);
+        if(won)equipment.open(gained?unlock:0);
     }
     @Override public void resize(int width,int height){
         scale=Math.min(width/590f,height/400f);left=(width-590*scale)/2;top=(height-400*scale)/2;
@@ -374,20 +373,12 @@ public final class CommandoGame extends ApplicationAdapter {
             center("Copyright 2008 Miniclip Ltd",295,323,.86f);
         }else if(screen==40)inventory();
         else if(screen==62){
-            int frame=advance<0?Math.min(133,clock+1):Math.min(195,142+advance);
+            int frame=advance<0?Math.min(133,clock+1):(mission==4?142:133)+advance;
+            art.boxFrame=advance<0?Math.min(19,clock-118):Math.min(26,19+advance);
             art.draw(425,frame,clock,0,0);
-            if(frame>=120&&advance<0&&mission!=4){
-                float dx=40-Math.max(0,138-clock)*23.88f;
-                art.draw(271,1,0,dx,9);
-                int row=0;
-                for(int w=1;w<weapons.name.length&&row<5;w++){
-                    if(weapons.level[w]!=difficulty*4+mission+1)continue;
-                    int y=75+49*row++;
-                    art.draw(292,1,0,dx+18,y);art.draw(367,w,0,dx+48,y+22);
-                    text(weapons.name[w],dx+78,y+7,.9f,Color.WHITE);
-                    text("UNLOCKED",dx+78,y+24,.72f,Color.GOLD);
-                }
-                for(int i=0;i<6;i++)art.draw(367,loadout[i],0,dx+294+(i%2)*12,65+46*i);
+            if(mission!=4&&frame>=120&&frame<142&&art.boxFrame<=25){
+                Art.Part panel=art.clips[416].frames[art.boxFrame-1][0];
+                equipment.draw(40+panel.m.m02,9+panel.m.m12);
             }
         }else if(screen==74||screen==87&&art.endClock>=0){
             digits(battle.score,317,302,30,450);art.draw(196,1,0,354,350);
@@ -413,26 +404,12 @@ public final class CommandoGame extends ApplicationAdapter {
         }
     }
     void inventory(){
-        art.draw(237,1,0,7,9);art.draw(271,1,0,196,9);
-        for(int i=0;i<5;i++)art.draw(292,1,0,214,75+i*49);
+        art.draw(237,1,0,7,9);equipment.draw(196,9);
         for(int i=0;i<12;i++){
             int x=22+i%4*39,y=69+i/4*112;
             art.draw(262,i+1,0,x,y);
             if(i>=progress[slot])art.draw(267,1,0,x,y);
             if(i==difficulty*4+mission-1)art.draw(265,1,0,x,y);
-        }
-        for(int i=0;i<9;i++)art.draw(290,i+1,0,209+i*26,49);
-        line(209+tab*26,70,23,2);
-        for(int i=0;i<6;i++){
-            int y=65+46*i;art.draw(367,loadout[i],0,490+(i%2)*10,y);
-            if(i==chosen)line(478,y+19,90,2);
-        }
-        int[] group=weapons.tabs[tab];
-        for(int i=0;i<group.length;i++){
-            int w=group[i],y=75+i*49;if(w==0)continue;
-            art.draw(292,1,0,214,y);art.draw(367,w,0,244,y+22);
-            text(weapons.name[w],275,y+8,.87f,Color.WHITE);
-            if(weapons.level[w]>progress[slot]+1)text("LOCKED",275,y+25,.7f,Color.TAN);
         }
     }
 
@@ -473,7 +450,7 @@ public final class CommandoGame extends ApplicationAdapter {
             // Frame 120 jumps to the exit label at 142 on the final mission.
             if(clock==119&&advance<0){advance=0;return;}
         }else battle.victory();
-        if(advance<0||++advance<54)return;
+        if(advance<0||++advance<(mission==4?54:62))return;
         if(mission==4)go(87);
         else{
             int oldScore=battle.score,oldLives=battle.lives;

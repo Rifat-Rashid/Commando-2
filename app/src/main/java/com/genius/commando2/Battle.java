@@ -157,7 +157,13 @@ final class Battle {
         }
         actors.add(a);
     }
-    void swap(int dx){weapon=(weapon+6+dx)%6;cycle=0;audio.play(53);}
+    void swap(int dx){
+        for(int i=0;i<6;i++){
+            weapon=(weapon+6+dx)%6;
+            if(game.loadout[weapon]!=0)break;
+        }
+        cycle=0;audio.play(91);
+    }
     float floor(float px,float py){
         float f=levels.floor(mission,map,px,py);
         for(int i=0;i<actors.size();i++){

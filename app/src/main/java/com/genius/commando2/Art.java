@@ -110,7 +110,7 @@ final class Art {
     int clock,bytes,weapon=15,fire,sex,slot=1,mission=1,difficulty;
     float aim,side,worldOffset;
     boolean checkHints,menuSound,menuMusic,emptyProfiles;
-    int portrait;
+    int portrait,boxFrame;
     private static final float[] IDENTITY={1,0,0,0, 0,1,0,0, 0,0,1,0};
     private static final float[] STRONG={
         .8246972f,.7837558f,-.608453f,-50f/255,
@@ -231,6 +231,11 @@ final class Art {
         return null;
     }
     private int gear=4;
+    void item(int w,float x,float y,boolean locked,boolean flash){
+        stack[0].setToTranslation(x,y);
+        float scale=locked?.25f:flash?0:1,add=!locked&&flash?1:0;
+        render(367,w,0,0,scale,scale,scale,locked?.5f:1,add,add,add,0,null);
+    }
     void dropped(Battle.Effect e,float x,float y){
         stack[0].setToTrnRotScl(x,y+e.age,e.age*20,e.face,1);
         float alpha=e.age>=6&&e.age<10?.2f:1;
@@ -380,7 +385,7 @@ final class Art {
                 if(id==6780)f=frame<100?25:frame<113?15:frame<117?16:18+frame-117;
             }
             if(p.id==588)f=endClock<0?1:Math.min(16,endClock+1);
-            if(p.id==416)f=Math.min(19,Math.max(1,time-119));
+            if(p.id==416)f=boxFrame;
             if(p.id==587)f=Math.min(140,time+1);
             if(id==451||id==454)f=1;
             if(id==202||id==269||id==378||id==181||id==180||id==268||id==290||id==374||id==367)f=1;
