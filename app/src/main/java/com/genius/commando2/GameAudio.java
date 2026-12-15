@@ -36,11 +36,22 @@ public final class GameAudio implements Disposable {
     private boolean effectsEnabled = true, musicEnabled = true;
 
     public GameAudio() {
-        // Android SoundPool loads asynchronously. Queue these before gameplay.
+        // SoundPool decodes asynchronously. The first taps need both menu cues.
+        load(53);
+        load(91);
+        load(57); // Jump
+        // A missed loop start would silence the entire scene.
+        load(77);
+        load(93);
+        load(109);
         for (int id = 12; id < sounds.length; id++) {
-            sounds[id] = Gdx.audio.newSound(Gdx.files.internal("audio/" + id + ".mp3"));
-            streams[id] = -1;
+            if (sounds[id] == null) load(id);
         }
+    }
+
+    private void load(int id) {
+        sounds[id] = Gdx.audio.newSound(Gdx.files.internal("audio/" + id + ".mp3"));
+        streams[id] = -1;
     }
 
     public void weapon(int id) {
