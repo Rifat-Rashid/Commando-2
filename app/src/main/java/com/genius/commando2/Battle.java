@@ -889,12 +889,12 @@ final class Battle {
         Art.Part arm=art.part(sex==0?879:1680,1,"r_arm");
         Art.Part clip=art.part(arm.id,w,"mc");
         // Position after movement already includes this tick's displacement.
-        hand.setToTrnRotScl(x,y-24+torsoOffset(),0,face,1).mul(arm.m).rotate(90+angle).mul(clip.m);
+        hand.setToTrnRotScl(x,y-24+torsoOffset(),0,face,1).mul(arm.m);
         if(weapons.symbol[w]==0){
-            if(w==59)hand.mul(art.part(clip.id,3,"killer").m);
-            projectiles.melee(w,hand);
+            projectiles.melee(w,clip);
             return;
         }
+        hand.rotate(90+angle).mul(clip.m);
         if(w==35||w==58)shakeTicks=8;
         float ox=hand.m02,oy=hand.m12;
         for(int i=0;i<weapons.count[w];i++){

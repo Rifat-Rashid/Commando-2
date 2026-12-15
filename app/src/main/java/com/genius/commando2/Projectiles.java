@@ -11,17 +11,39 @@ final class Projectiles {
 
     Projectiles(Battle battle){b=battle;}
 
-    // Bounds of the attack-frame shapes 679, 702, 1482 and 1501. Slot 59
-    // calls the first attack with its own nested, scaled marker (623).
+    // Local shape bounds in twips for 679, 702, 1482, 1501 and 3.
     private static final int[][] CONTACT={
-        {-11,-15,37,6},{-25,-12,41,12},{-4,-14,45,13},{-22,-40,43,10},{-12,-54,12,0}
+        {-220,-300,740,120},{-500,-240,820,240},{-80,-280,900,260},
+        {-440,-800,860,200},{-240,-519,1660,981}
     };
-    void melee(int w,Affine2 m){
+    private final Affine2 marker=new Affine2();
+    // The marker and its shape each have a separately rounded world pivot.
+    private static void place(Affine2 m,Affine2 child){
+        float x=m.m02,y=m.m12;
+        m.m02=m.m12=0;
+        m.mul(child);
+        m.m02=x+(float)rint(m.m02*20)*.05f;
+        m.m12=y+(float)rint(m.m12*20)*.05f;
+    }
+    void melee(int w,Art.Part clip){
+        Affine2 m=b.hand;
+        double angle=toRadians(90+b.angle);
+        float c=(float)cos(angle),s=(float)sin(angle);
+        m.m00=b.face*c;m.m01=-b.face*s;m.m10=s;m.m11=c;
+        if(w==59){
+            // Resolve the nested marker in arm space before rotating it.
+            Art.Part killer=b.art.part(clip.id,3,"killer");
+            place(m,marker.setToProduct(clip.m,killer.m));
+            m=marker.set(m);
+            place(m,b.art.clips[killer.id].frames[0][0].m);
+        }else place(m,clip.m);
         int[] rect=CONTACT[w==59?4:b.game.sex*2+w-1];
         float x1=m.m00*rect[0],x2=m.m00*rect[2],y1=m.m01*rect[1],y2=m.m01*rect[3];
-        float left=m.m02+min(x1,x2)+min(y1,y2),right=m.m02+max(x1,x2)+max(y1,y2);
+        float left=m.m02+(float)rint(min(x1,x2)+min(y1,y2))*.05f;
+        float right=m.m02+(float)rint(max(x1,x2)+max(y1,y2))*.05f;
         x1=m.m10*rect[0];x2=m.m10*rect[2];y1=m.m11*rect[1];y2=m.m11*rect[3];
-        float top=m.m12+min(x1,x2)+min(y1,y2),bottom=m.m12+max(x1,x2)+max(y1,y2);
+        float top=m.m12+(float)rint(min(x1,x2)+min(y1,y2))*.05f;
+        float bottom=m.m12+(float)rint(max(x1,x2)+max(y1,y2))*.05f;
         float remaining=b.weapons.totalPower[w],power=b.weapons.power[w];
         for(int i=b.actors.size()-1;i>=0&&remaining>0;i--){
             Battle.Actor a=b.actors.get(i);
@@ -31,7 +53,7 @@ final class Projectiles {
             remaining-=count*power;
             if(a.airborneShot()||a.id==3388||a.id==3472||a.id==5664)continue;
             boolean soft=Defeat.applies(a.id)||a.id==3463||a.id==4339||a.id==4581||a.id==5620;
-            b.effect(soft?1205:1393,0,m.m02,m.m12,soft?10:4).impact=true;
+            b.effect(soft?1205:1393,0,b.hand.m02,b.hand.m12,soft?10:4).impact=true;
             b.audio.play((soft?99:101)+b.random.nextInt(2));
         }
     }
@@ -89,8 +111,6 @@ final class Projectiles {
     private boolean active(Battle.Actor a) {
         return a.dead==0&&(a.enemy||a.block)&&a.width>0&&a.height>0;
     }
-    // These five collision symbols have only axis-aligned placements. Keep the
-    // registration point and mirror both edges when the actor turns.
     boolean intersects(Battle.Actor a,float left,float top,float right,float bottom) {
         if(a.width<=0||a.height<=0)return false;
         if(a instanceof Boulder&&a.frame==1){
@@ -122,35 +142,31 @@ final class Projectiles {
             if(left==right&&top==bottom)return Fortress.crownHit(a,left,top);
             return left<=a.x+128&&right>=a.x-100&&top<=a.y+85&&bottom>=a.y-83;
         }
-        if(a.airborneShot())return intercept(a,left,top,right,bottom);
+        if(a.airborneShot()){
+            if(left>a.x+65||right<a.x-65||top>a.y+65||bottom<a.y-65)return false;
+            Art.Part p=b.art.part(a.id,a.frame,"g");
+            if(p==null)return false;
+            double rad=toRadians(a.id==6121?180:a.rotation);
+            return contact(a,p,cos(rad),sin(rad),1,left,top,right,bottom);
+        }
         if(a.crew!=null&&a.crew.left>0)return a.crew.hits(b,a,left,top,right,bottom)!=0;
         Art.Part p=a.id==5806?null:b.art.body(a);
-        if(p!=null){
-            boolean tall=p.id==1851||p.id==4954;
-            float x=a.originX()+a.face*p.m.m02,y=a.originY()+p.m.m12;
-            // Round the scaled spans to twips to remove fixed-point matrix noise.
-            float x2=x+a.face*round(20*p.m.m00*(tall?21:35))*.05f;
-            float y2=y+round(20*p.m.m11*(tall?58:35))*.05f;
-            return min(x,x2)<=right&&max(x,x2)>=left&&min(y,y2)<=bottom&&max(y,y2)>=top;
-        }
+        if(p!=null)return contact(a,p,1,0,a.face,left,top,right,bottom);
         switch(a.id){
             case 2741:case 5567:case 5080:case 5177:case 3984:case 5620:
+            case 3093:case 3792:case 4339:case 4508:
                 // Several entrances and evasive poses have no live body.
                 return false;
             case 1843:return left<=a.x+15&&right>=a.x-15&&top<=a.y+15&&bottom>=a.y-15;
         }
         return left<=a.x+a.width&&right>=a.x-a.width&&top<=a.y+3&&bottom>=a.y-a.height;
     }
-    // check_enemy_parts uses the rotated g bounds for area contact. For point
-    // hits Flash first rejects points outside those bounds, then inverts the
-    // placement and rounds the point and translation separately in twips.
-    private boolean intercept(Battle.Actor a,float left,float top,float right,float bottom){
-        if(left>a.x+65||right<a.x-65||top>a.y+65||bottom<a.y-65)return false;
-        Art.Part p=b.art.part(a.id,a.frame,"g");
-        if(p==null)return false;
-        double rad=toRadians(a.id==6121?180:a.rotation);
-        double c=cos(rad),s=sin(rad),sx=p.m.m00,sy=p.m.m11;
-        int tx=round(p.m.m02*20),ty=round(p.m.m12*20);
+    // check_enemy_parts uses inclusive bounds for area contact. Point tests
+    // also invert the placement, rounding the point and translation separately.
+    private boolean contact(Battle.Actor a,Art.Part p,double c,double s,int face,
+                            float left,float top,float right,float bottom){
+        double sx=face*p.m.m00,sy=p.m.m11;
+        int tx=face*round(p.m.m02*20),ty=round(p.m.m12*20);
         int lo=0,w=700,h=700;
         if(p.id==1851){w=420;h=1160;}
         else if(p.id==4954){
