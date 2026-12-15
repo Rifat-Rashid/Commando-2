@@ -38,11 +38,11 @@ final class Battle {
     private final Random recovery=new Random(0);
     float shakeX,shakeY;
     int shakeTicks;
-    private final Random shake=new Random(0);
+    private final Random shake=new Random(0),flashes=new Random();
     boolean water;
     static class Actor {
         int id,face,cooldown,frame,time,dead,stun;
-        float x,y,hp,max,width,height;
+        float x,y,hp,max,width,height,contactHeight;
         String drop,stance;
         Rifleman rifle;
         Bosses bossState;
@@ -51,7 +51,8 @@ final class Battle {
         int limit=Integer.MIN_VALUE;
         Patrol patrol;
         Levels.Spawn source;
-        boolean enemy,boss,block,noScore;
+        boolean enemy,boss,block,noScore,strong;
+        int flash,flashTick=-1,contactTick=-11;
         boolean aircraft(){return id==1887||id==6128;}
         boolean emitter(){return id==5747||id==5761;}
         float originX(){return id==6121?x+9.5f:emitter()?x-face*width:x;}
@@ -393,6 +394,8 @@ final class Battle {
         if(a.dead!=0||a.id==1809||a.aircraft()&&a.hp<=0)return;
         if(!a.noScore)score+=points;
         if(journey!=null&&journey.damage(a,damage))return;
+        a.flashTick=time;
+        a.flash=hitColor(a,damage);
         if(Hazards.damage(this,a,damage))return;
         a.hp-=damage;a.stun=3;
         if(a.hp>0){audio.play(34);return;}
@@ -409,6 +412,30 @@ final class Battle {
                 Actor near=actors.get(j);
                 if(near.dead==0&&(near.enemy||near.block)&&abs(near.x-a.x)<85&&abs(near.y-a.y)<65)damage(near,6);
             }
+        }
+    }
+    // Flash duration follows the simulation clock, independent of AI and drawing.
+    static final int PINK=1,WHITE=2,RED=3,YELLOW=4;
+    private int hitColor(Actor a,float damage){
+        switch(a.id){
+            case 2741:case 2869:case 3093:case 3193:case 3792:case 3984:
+            case 4508:case 4565:case 4985:case 5080:case 5177:case 5567:
+            case 5644:case 6245:case 6314:case 6415:
+                if(time-a.contactTick>=11){
+                    a.contactTick=time;
+                    Art.Part body=art.body(a);
+                    a.contactHeight=body==null?a.height:21*abs(body.m.m10)+58*abs(body.m.m11);
+                }
+                return PINK;
+            case 3388:case 3463:case 4339:case 4581:return PINK;
+            case 3269:case 5257:case 6474:
+                if(a.hp<=damage||flashes.nextInt(3)!=0)return 0;
+                if(a.id==6474&&a.hp-damage>=a.max/3&&a.hp-damage<=a.max*2/3)return PINK;
+                return a.hp-damage<a.max*(a.id==5257?.375f:.5f)?RED:WHITE;
+            case 6122:return a.hp-damage<250*(game.difficulty+1)?RED:WHITE;
+            case 6580:return RED;
+            case 4281:case 4573:case 5620:case 5806:case 6121:return 0;
+            default:return a.block?RED:a.hp>damage?WHITE:0;
         }
     }
     void unlock(Actor a){
@@ -565,14 +592,14 @@ final class Battle {
             if(a.id==4335&&(a.frame>=13&&a.frame<=15||a.frame>=30&&a.frame<=32))continue;
             if(a.id==1843||a.id==4249&&(a.dead!=0||a.hazard==null||!a.hazard.visible))continue;
             if(a.rifle!=null&&a.rifle.hidden())continue;
-            if(abs(a.x-camX-295)>580||abs(a.y-camY-200)>520||a.stun==2)continue;
+            if(abs(a.x-camX-295)>580||abs(a.y-camY-200)>520)continue;
             if(journey!=null&&journey.drawActor(a))continue;
             art.boss=a.dead==0?a.bossState:null;
             art.beamFrame=fortress==null?0:fortress.beamFrame(a);
             if(a.id==6580)art.launchFrame=fortress.launchFrame;
             float alpha=a.id==4249?.5f:a.id==3298&&a.dead>31&&a.dead%2==1?.4f:1;
             float tilt=a.id==6121?180:a.aircraft()&&a.hp==0&&a.dead==0?2*a.face*a.time:0;
-            art.draw(a.id,a.frame,a.time,a.originX()-camX,a.originY()-camY,a.face,1,tilt,alpha);
+            art.actor(a,time,a.originX()-camX,a.originY()-camY,tilt,alpha);
             art.boss=null;art.beamFrame=0;
 
         }
