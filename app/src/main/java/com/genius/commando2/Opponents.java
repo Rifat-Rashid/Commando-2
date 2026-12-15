@@ -446,11 +446,13 @@ final class Opponents {
         }
     }
 
+    int windowSlide;
     private void window() {
         if(a.frame==1) {
-            if(distance<290)first=false;
-            if(first)a.time=0;
-            else if(f>=13)show(8);
+            // The proximity test installs a new callback for the following tick.
+            // Keep the child walking in place behind the fixed window mask.
+            if(first)first=distance>=290;
+            else if((windowSlide+=5)>=64)show(8);
         } else if(a.frame==8) {
             turn();
             if(chance(35-10*d)){if(visible())show(17);}
@@ -460,7 +462,7 @@ final class Opponents {
         } else {
             if(f==21) {
                 float limit=8+2*d;
-                float vx=(b.x-a.x)/45*(.9f+b.random.nextFloat()/10);
+                float vx=(b.x-a.x)/55*(.9f+b.random.nextFloat()/10);
                 b.shot(2735,1,a.x-a.face*13,a.y-34,max(-limit,min(limit,vx)),-7,5,.4f,0,true);
             }
             if(f>=32)show(8);
