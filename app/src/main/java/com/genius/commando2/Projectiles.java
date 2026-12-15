@@ -119,10 +119,7 @@ final class Projectiles {
             return y>=(x<=246.05f?132:157);
         }
         if(a.id==6763){
-            if(left==right&&top==bottom){
-                float edge=Fortress.crown(a,left);
-                return top>=edge&&top<=edge+85.6f;
-            }
+            if(left==right&&top==bottom)return Fortress.crownHit(a,left,top);
             return left<=a.x+128&&right>=a.x-100&&top<=a.y+85&&bottom>=a.y-83;
         }
         if(a instanceof Incoming)return ((Incoming)a).intersects(left,top,right,bottom);
