@@ -330,12 +330,8 @@ final class Battle {
         if(electric>0)electric--;
         advanceShake();
         if(captor!=null){move=0;jump=down=false;}
-        if(hit>PROTECTION){move=0;jump=down=fire=false;}
+        if(hit>PROTECTION){move=0;jump=down=false;}
         if(arrow>0)arrow--;
-        int material=levels.material(mission,map,x,y);
-        if(material==-2&&hit<=PROTECTION){hit=0;impact(999,Hit.ACID);}
-        if(material==-3&&impact(20,Hit.CUT))contactEffect(false,y);
-        if(death>0)return;
         duck=grounded&&(down||duck&&levels.material(mission,map,x,y-54)==1);
         if(jump&&grounded&&!duck){grounded=false;vy=-15;audio.play(57);}
         if(move!=0){
@@ -358,6 +354,7 @@ final class Battle {
         x=nx;
         if(water&&mission==3&&x>levels.tiles[3][43].x+300)water=false;
         verticalMotion();
+        if(death>0)return;
         if(y>max(map.maxY+440,camY+550)){
             // A fall bypasses protection. Return to the checkpoint if it was survivable.
             hit=electric=0;
@@ -365,6 +362,8 @@ final class Battle {
             if(death==0)enter(section);
             return;
         }
+        // Pit contact can interrupt input during the vertical step.
+        if(hit>PROTECTION)fire=false;
         int pose=grounded?(duck?15:1)+(move==0?0:7):vy>0?37:29;
         // Jump and fall share the same nested clip across the apex.
         if(pose==legs||pose>=29&&legs>=29)legTime++;
@@ -411,6 +410,23 @@ final class Battle {
         float hi=(float)ceil(floor-y);
         return MathUtils.clamp(MathUtils.clamp(0f,hi-1,hi),-5,5);
     }
+    // get_ground_hit tests the point, then reads pixel (1,1) of a 2x2
+    // draw. A pixel blended with a solid bank has no matching hazard color.
+    int pitContact(float probe){
+        for(int i=0;i<map.tiles.size();i++){
+            Levels.Tile t=map.tiles.get(i);
+            if(x<t.x||x>=t.x+590||probe<t.y||probe>t.y+t.height)continue;
+            float u=round((x-t.x)*20)/20f,v=round((probe-t.y)*20)/20f;
+            Ground g=levels.ground;
+            // The shape test includes the right edge, unlike the floor scan.
+            if(g.material(mission,t.frame,u-.05f,v)==0)continue;
+            int right=g.material(mission,t.frame,u+1.75f,v+1.25f);
+            if(right>-2)continue;
+            int left=g.material(mission,t.frame,u+1.25f,v+1.25f);
+            if(left==right||left==0)return right;
+        }
+        return 0;
+    }
     // The blue fill is a 30 px surface strip. Water persists all the way
     // down to the floor. Only a rising jumper can leave through the strip.
     void verticalMotion(){
@@ -425,7 +441,18 @@ final class Battle {
         y+=vy;
         if(!grounded&&elephant!=null&&elephant.land(this))return;
         if(!grounded&&vy>=0&&Landing.rebound(this))return;
-        if(vy>=0&&!grounded&&f<=y+vy&&journey!=null&&f==journey.boatFloor(x,before)){
+        // The descending probe is one step beyond the new foot position.
+        // A platform above a pit takes priority over the background below it.
+        if(!grounded&&vy>=0&&death==0&&f>y+vy){
+            int material=pitContact(y+vy);
+            if(material==-2){
+                hit=0;
+                impact(999,Hit.ACID);
+            }else if(material==-3&&impact(20,Hit.CUT))contactEffect(false,y);
+        }
+        // The spike strip ends ten pixels above its supporting floor.
+        if(vy>=0&&!grounded&&f<=y+vy&&(journey!=null&&f==journey.boatFloor(x,before)
+                ||levels.material(mission,map,x,f-15)==-3)){
             vy=footAdjustment(y,f);
             y+=vy;grounded=true;
         }else if(vy>=0&&water&&!grounded&&f<=y+vy){
