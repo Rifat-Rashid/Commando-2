@@ -44,8 +44,8 @@ public final class CommandoGame extends ApplicationAdapter {
     // Keep key transitions until the simulation consumes them. Some keyboards
     // send a stream of down/up pairs instead of a single held key.
     static final class RunKeys {
-        // Each direction has independent bits for the binding and its arrow key.
-        private static final int LEFT_KEYS=1|2, RIGHT_KEYS=4|8;
+        // Releasing one binding must leave its arrow and keypad aliases held.
+        private static final int LEFT_KEYS=1|2|16;
         private int held, direction, lastPress, through;
         void press(int bit,int tick){
             if((held&bit)!=0)return;
@@ -63,9 +63,7 @@ public final class CommandoGame extends ApplicationAdapter {
         }
         int move(int tick){
             if(held==0)return tick<=through?direction:0;
-            if((held&LEFT_KEYS)==0)return 1;
-            if((held&RIGHT_KEYS)==0)return -1;
-            return direction;
+            return (held&LEFT_KEYS)!=0?-1:1;
         }
         void clear(){held=direction=lastPress=through=0;}
     }
@@ -74,9 +72,53 @@ public final class CommandoGame extends ApplicationAdapter {
         if(key==keys[3])return 4;
         if(key==LEFT)return 2;
         if(key==RIGHT)return 8;
+        if(key==NUMPAD_4)return 16;
+        if(key==NUMPAD_6)return 32;
         return 0;
     }
-    void clearControls(){runKeys.clear();movement=shoot=-1;jump=false;}
+    // Read aliases as a single action on the 35 Hz tick. Preserve brief taps
+    // that begin and end between ticks, including on slower displays.
+    private final boolean[] held=new boolean[MAX_KEYCODE+1],tapped=new boolean[MAX_KEYCODE+1];
+    private boolean jumping,previous,next;
+    void gameKey(int code,boolean pressed){
+        if(code<=0||code>=held.length)return;
+        int bit=runBit(code);
+        if(pressed){
+            if(!held[code])tapped[code]=true;
+            if(bit!=0)runKeys.press(bit,clock);
+        }else runKeys.release(bit);
+        held[code]=pressed;
+    }
+    private boolean key(int code){
+        return code>0&&code<held.length&&(held[code]||tapped[code]);
+    }
+    boolean readKeys(boolean down){
+        if(battle.intro==0&&battle.passed==0&&battle.death==0&&battle.hit<=Battle.PROTECTION){
+            down|=key(keys[1])||key(DOWN)||key(NUMPAD_5);
+            if(!down&&battle.captor==null){
+                boolean up=key(keys[0])||key(UP)||key(SPACE)||key(NUMPAD_8);
+                if(up&&!jumping)jump=true;
+                jumping=up;
+            }
+            if(key(keys[4])||key(NUMPAD_7)){
+                if(!previous)battle.swap(-1);
+                previous=true;
+            }else{
+                previous=false;
+                boolean forward=key(keys[5])||key(NUMPAD_9);
+                if(forward&&!next)battle.swap(1);
+                next=forward;
+            }
+        }
+        java.util.Arrays.fill(tapped,false);
+        return down;
+    }
+    void clearControls(){
+        java.util.Arrays.fill(held,false);
+        java.util.Arrays.fill(tapped,false);
+        jumping=previous=next=false;
+        runKeys.clear();movement=shoot=-1;jump=false;
+    }
     Battle battle;
     Weapons weapons;
     final Inventory equipment=new Inventory(this);
@@ -141,16 +183,13 @@ public final class CommandoGame extends ApplicationAdapter {
                 if(key==BACK||key==ESCAPE||key==P){back();return true;}
                 if(screen==0){
                     if(paused)return true;
-                    int bit=runBit(key);
-                    if(bit!=0)runKeys.press(bit,clock);
-                    if(key==keys[0]||key==UP||key==SPACE)jump=true;
-                    if(key==keys[4]||key==keys[5])battle.swap(key==keys[4]?-1:1);
+                    gameKey(key,true);
                 }else if(key==ENTER){if(dialog==14)tap(300,256);else if(dialog==4)tap(350,280);else if(dialog!=0)return true;
                     else if(screen==1)go(11);else if(screen==11)select();else tap(450,375);}
                 return true;
             }
             public boolean keyUp(int key){
-                runKeys.release(runBit(key));
+                gameKey(key,false);
                 return true;
             }
             public boolean mouseMoved(int x,int y){
@@ -527,13 +566,13 @@ public final class CommandoGame extends ApplicationAdapter {
                 if(down&&Math.abs(mx-75+margin)<24)move=0;
                 int horizontal=runKeys.move(clock);
                 if(horizontal!=0)move=horizontal;
-                battle.step(move,jump,down||key(keys[1])||key(DOWN),shoot!=-1,tx-battle.shift,ty);jump=false;
+                down=readKeys(down);
+                battle.step(move,jump,down,shoot!=-1,tx-battle.shift,ty);jump=false;
             }}
         }
         Gdx.gl.glClearColor(.04f,.03f,.02f,1);Gdx.gl.glClear(GL20.GL_COLOR_BUFFER_BIT);
         art.next();batch.begin();if(screen==0){battle.draw();controls();}else menu();batch.end();
     }
-    boolean key(int k){return Gdx.input.isKeyPressed(k);}
     public void audioFocus(boolean gained){if(audio!=null){if(!gained||paused)audio.pause();else audio.resume();}}
     @Override public void pause(){if(screen==0)paused=true;clearControls();audio.background();art.trim();}
     @Override public void resume(){elapsed=0;if(paused)audio.pause();else audio.resume();}
