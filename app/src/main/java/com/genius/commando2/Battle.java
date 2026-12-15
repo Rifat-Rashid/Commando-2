@@ -52,6 +52,7 @@ final class Battle {
     int shakeTicks;
     private final Random shake=new Random(0),flashes=new Random();
     boolean water;
+    private int splashUp,splashDown;
     static class Actor {
         int id,face,cooldown,frame,time,dead,stun;
         float x,y,hp,max,width,height,contactHeight,rotation;
@@ -65,7 +66,7 @@ final class Battle {
         int limit=Integer.MIN_VALUE;
         Patrol patrol;
         Levels.Spawn source;
-        boolean enemy,boss,block,noScore,strong;
+        boolean enemy,boss,block,noScore,strong,submerged;
         int flash,flashTick=-1,contactTick=-11;
         boolean airborneShot(){return this instanceof Incoming||id==6121||id==6628||id==6669||id==6670;}
         boolean aircraft(){return id==1887||id==6128;}
@@ -79,7 +80,8 @@ final class Battle {
         float remaining,speed;
         Actor target;
         int targetPart=-1;
-        boolean enemy;
+        boolean enemy,submerged;
+        int nextSplash;
         float rotation(){
             if(id==2735)return age*15;
             if(id==3791)return age*60;
@@ -90,7 +92,7 @@ final class Battle {
     static class Effect {
         int id,age,life,frame,born,face=1;
         float x,y,angle;
-        boolean impact;
+        boolean impact,submerged;
     }
     final ArrayList<Actor> actors=new ArrayList<>();
     final ArrayList<Shot> shots=new ArrayList<>();
@@ -112,7 +114,7 @@ final class Battle {
         vy=camX=camY=angle=0;face=map.dir==-1?-1:1;
         damageFlash=0;frontBar=backBar=2*hp;healing=false;heal(0);
         electric=shakeTicks=0;shakeX=shakeY=vx=0;legs=1;legTime=0;legFace=face;
-        defeat=null;captor=null;restartFlash=0;
+        defeat=null;captor=null;restartFlash=splashUp=splashDown=0;
         time=cycle=hit=death=passed=intro=warning=arrow=0;water=false;grounded=true;duck=false;
         audio.stageFrame(mission,map.tiles.get(0).frame);
         activate();
@@ -140,6 +142,7 @@ final class Battle {
                 spawn(p.id,p.x,p.y,p.dir,p.label,p.drop);
                 Actor actor=actors.get(actors.size()-1);
                 actor.source=p;
+                if(mission==1&&(t.frame==7||t.frame==9)&&p.id==1827)actor.submerged=true;
                 if(mission==3&&section==16&&p.id==5567&&(t.frame==110||t.frame==113))
                     actor.y=t.y-random.nextInt(100);
                 for(int[] gate:Cues.LOCKS)
@@ -160,6 +163,7 @@ final class Battle {
         a.height=id==3386?190:id==4266||id==4273?48:id==1843?14:a.boss?116:id==1806?58:a.block?36:label.equals("grovel")?20:label.equals("crouch")?37:56;
         if(id==3298){a.width=46;a.height=170;a.drop="none";}
         if(id==1843){a.hp=a.max=5;a.width=15;a.height=15;}
+        a.submerged=id==4985&&label.equals("water");
         if(id==4804){a.block=true;a.width=27.5f;a.height=232;}
         if(id==6510){a.frame="foodB".equals(drop)?9:1;a.width=15;a.height=26;}
         if(id==1835){a.width=20;a.height=54;}
@@ -222,11 +226,9 @@ final class Battle {
         if(arrow>0)arrow--;
         if(warning>0&&(--warning==50||warning==20))audio.play(47);
         int material=levels.material(mission,map,x,y);
-        if(material==-1&&!water){effect(985,0,x,y,15);audio.play(85);water=true;}
         if(material==-2&&hit<=PROTECTION){hit=0;impact(999,Hit.ACID);}
         if(material==-3&&impact(20,Hit.CUT))contactEffect(false,y);
         if(death>0)return;
-        if(grounded&&material!=-1)water=false;
         duck=down&&grounded;
         if(jump&&grounded&&!duck){grounded=false;vy=-15;audio.play(57);}
         if(move!=0){
@@ -238,15 +240,15 @@ final class Battle {
         if(journey!=null&&journey.onTrain())nx=journey.trainLimit(nx);
         float f=floor(nx,y-(grounded?10:0));
         if(grounded&&f==y-10&&floor(nx,y-30)<y-10)nx=x;
-        x=nx;
-        vy=water?MathUtils.clamp(vy+.3f,-9,9):min(15,vy+.85f);
-        f=floor(x,y-(grounded?10:0));
-        if(vy>=0&&f<=y+vy){y=f;vy=0;grounded=true;}else{y+=vy;grounded=false;}
-        if(vy<0){
-            if(levels.material(mission,map,x,y-54)==1)vy=3;
-            else if(y<map.minY+54)vy=0;
-            if(water&&material==-1){effect(985,0,x,y,15);water=false;}
+        if(water){
+            // Check the bank two steps ahead, including while rising.
+            float ahead=x+2*vx;
+            if(levels.material(mission,map,ahead,y-15)==1||
+                    levels.material(mission,map,ahead,y-(duck?30:54))==1)nx=x;
         }
+        x=nx;
+        if(water&&mission==3&&x>levels.tiles[3][43].x+300)water=false;
+        verticalMotion();
         if(y>max(map.maxY+440,camY+550)){
             // A fall bypasses protection. Return to the checkpoint if it was survivable.
             hit=electric=0;
@@ -291,17 +293,57 @@ final class Battle {
         if(fortress!=null){if(fortress.step())passed=1;}
         else {journey.step();if(city!=null)city.step();exit();}
     }
+    private boolean surface(float px,float py){
+        return (mission==1&&section==1||mission==3&&section==7)&&levels.material(mission,map,px,py)==-1;
+    }
+    // The blue fill is a 30 px surface strip. Water persists all the way
+    // down to the floor. Only a rising jumper can leave through the strip.
+    private void verticalMotion(){
+        float f=floor(x,y-(grounded?10:0));
+        if(water){
+            if(grounded)vy=f>y+10?5:0;
+            else vy=MathUtils.clamp(vy,-9,9);
+        }else vy=min(15,vy+.85f);
+        float before=y;
+        y+=vy;
+        if(vy>=0&&water&&!grounded&&f<=y+vy){
+            // landAction probes a tick ahead, then adjusts by up to five pixels.
+            vy=MathUtils.clamp((float)ceil(f-y-1),-5,5);
+            y+=vy;grounded=true;
+        }else if(vy>=0&&f<=y+(water&&grounded?10:0)){
+            y=f;vy=0;grounded=true;
+        }else{
+            grounded=false;
+            if(vy<0){
+                if(levels.material(mission,map,x,y-54)==1)vy=3;
+                else if(y<map.minY+54)vy=0;
+                else if(water&&(surface(x,before-5)||surface(x,before)||surface(x,before+5))){
+                    water=false;
+                    if(time>=splashUp)splashUp=splash(x,y+vy);
+                }
+            }else if(!water&&surface(x,y+vy)){
+                water=true;
+                if(time>=splashDown)splashDown=splash(x,y+vy);
+            }
+        }
+    }
+    private int splash(float px,float py){
+        effect(985,0,px,py,14).impact=true;
+        audio.play(85);
+        return time+14;
+    }
+    void crossWater(Shot s){
+        if(!surface(s.x,s.y))return;
+        if(time<s.nextSplash){audio.play(85);return;}
+        s.nextSplash=splash(s.x,s.y);
+        s.submerged=s.vy>0;
+    }
     int defeatAge(){return min(death,defeat.stop)-1;}
     private void advanceDefeat(){
         death++;
         advanceShake();
         // The jumper keeps running until landing except for acid and falls.
-        if(!grounded&&defeat!=Hit.ACID&&defeat!=Hit.FALL){
-            float h=floor(x,y);
-            vy=water?min(9,vy+.3f):min(15,vy+.85f);
-            if(h<=y+vy){y=h;grounded=true;vy=0;}
-            else y+=vy;
-        }
+        if(!grounded&&defeat!=Hit.ACID&&defeat!=Hit.FALL)verticalMotion();
         updateActors();updateShots();updateEffects();
         if(backBar>0){advanceHealth();return;}
         if(--lossDelay>0)return;
@@ -507,7 +549,7 @@ final class Battle {
         }
     }
     Shot shot(int id,int frame,float px,float py,float vx,float vy,float power,float g,float accel,boolean enemy){
-        Shot b=new Shot();b.id=id;b.frame=frame;b.x=px;b.y=py;b.vx=vx;b.vy=vy;b.power=power;b.gravity=g;b.accel=accel;b.enemy=enemy;shots.add(b);return b;
+        Shot b=new Shot();b.id=id;b.frame=frame;b.x=px;b.y=py;b.vx=vx;b.vy=vy;b.power=power;b.gravity=g;b.accel=accel;b.enemy=enemy;b.submerged=!enemy&&water;shots.add(b);return b;
     }
     Effect effect(int id,int frame,float px,float py,int life){
         Effect e=new Effect();e.id=id;e.x=px;e.y=py;e.life=life;e.frame=frame;e.born=time;effects.add(e);return e;
@@ -612,6 +654,7 @@ final class Battle {
         }
         Effect e=effect(s.id,frame,s.x,s.y,life);
         e.impact=true;
+        e.submerged=s.submerged;
         if(angled)e.angle=s.rotation();
         if(abs(s.vx)+abs(s.vy)>2)audio.play(sound);
     }
@@ -653,6 +696,7 @@ final class Battle {
                 }
                 if(!remove&&levels.floor(mission,map,b.x,b.y)==b.y)remove=true;
             }
+            crossWater(b);
             if(remove){
                 shotImpact(b);
             }
@@ -792,25 +836,25 @@ final class Battle {
             game.batch.setTransformMatrix(world.idt());return;}
         float px=x-camX,py=y-camY;
         int w=game.loadout[weapon];
-        if(death>0)art.draw(game.sex==0?1428:1726,defeat.pose,defeatAge(),px,py,1,1,0);
+        if(death>0)art.draw(game.sex==0?1428:1726,defeat.pose,defeatAge(),px,py,1,1,0,water);
         else if(hit>PROTECTION){
             int age=PROTECTION+INJURY-hit;
-            art.player(game.sex==0?1428:1726,14,age,px,py,1,1,electric>0&&age>0&&age<=32&&age%5<3);
+            art.player(game.sex==0?1428:1726,14,age,px,py,1,1,electric>0&&age>0&&age<=32&&age%5<3,water);
         }else{
             float alpha=hit>0&&hit<PROTECTION&&(PROTECTION-hit)%10<5?.6f:1;
             art.weapon=w;art.aim=90+angle;art.fire=cycle;
-            art.player(game.sex==0?663:1468,legs,legTime,px-(game.sex==0?1:2),py-24,legFace,alpha,false);
+            art.player(game.sex==0?663:1468,legs,legTime,px-(game.sex==0?1:2),py-24,legFace,alpha,false,water);
             int pose=min(10,(int)(abs(art.aim)/20)+1)+(cycle>0?10:0);
-            art.player(game.sex==0?879:1680,pose,time,px,py-24+torsoOffset(),face,alpha,false);
+            art.player(game.sex==0?879:1680,pose,time,px,py-24+torsoOffset(),face,alpha,false,water);
         }
         for(int i=0;i<shots.size();i++){
-            Shot b=shots.get(i);art.draw(b.id,b.frame,b.age,b.x-camX,b.y-camY,1,1,b.rotation());
+            Shot b=shots.get(i);art.draw(b.id,b.frame,b.age,b.x-camX,b.y-camY,1,1,b.rotation(),b.submerged);
         }
         for(int i=0;i<effects.size();i++){
             Effect e=effects.get(i);
             int frame=e.id==4249?e.frame+e.age:e.frame;
             if(e.id==5312)art.dropped(e,e.x-camX,e.y-camY);
-            else art.draw(e.id,frame,e.age,e.x-camX,e.y-camY,e.face,1,e.angle);
+            else art.draw(e.id,frame,e.age,e.x-camX,e.y-camY,e.face,1,e.angle,e.submerged);
         }
         for(int[] row:Cues.FRONT){
             if(row[0]!=mission||mission==2)continue;

@@ -82,7 +82,7 @@ final class Projectiles {
 
     private void smoke(Battle.Shot s){
         Battle.Effect e=b.effect(1228,0,s.x,s.y,22);
-        e.impact=true;e.angle=s.rotation();
+        e.impact=true;e.angle=s.rotation();e.submerged=s.submerged;
     }
 
     private boolean active(Battle.Actor a) {
@@ -234,6 +234,7 @@ final class Projectiles {
             s.speed+=s.accel;
         }
         if(w==35||w==36||w==53)return sweep(s);
+        if(w!=45)b.crossWater(s);
         // The source tests the new point, once per tick, against stage masks first.
         if(w!=45&&solid(s.x,s.y)) {
             if(thrown&&s.bounce<2&&!solid(s.x,s.y-45)) {
@@ -336,7 +337,7 @@ final class Projectiles {
         // Keep the original shot alive for nested frame actions in 1331 and 1336.
         if(id==1337||id==1332){
             s.bounce=-life;s.frame=frame;s.vx=s.vy=0;s.age=0;
-        } else b.effect(id,frame,s.x,s.y,life);
+        } else b.effect(id,frame,s.x,s.y,life).submerged=s.submerged;
         if(explode)pulse(s,l,t,r,bottom);
     }
 

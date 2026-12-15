@@ -225,8 +225,16 @@ final class Art {
     }
     void draw(int id,int frame,int time,float x,float y){draw(id,frame,time,x,y,1,1,0);}
     void draw(int id,int frame,int time,float x,float y,float sx,float sy,float deg){
+        draw(id,frame,time,x,y,sx,sy,deg,false);
+    }
+    void draw(int id,int frame,int time,float x,float y,float sx,float sy,float deg,boolean submerged){
         stack[0].setToTrnRotScl(x,y,deg,sx,sy);
-        render(id,frame,time,0,1,1,1,1,0,0,0,0,null);
+        if(submerged)blue(id,frame,time,1);
+        else render(id,frame,time,0,1,1,1,1,0,0,0,0,null);
+    }
+    private void blue(int id,int frame,int time,float alpha){
+        // AVM1 Color rounds the red and green multipliers down to 8.8 fixed point.
+        render(id,frame,time,0,153f/256,204f/256,1,alpha,0,0,128f/255,0,null);
     }
     Part part(int id,int frame,String name){
         for(Part p:clips[id].frames[frame-1])if(name.equals(p.name))return p;
@@ -265,7 +273,8 @@ final class Art {
         crew=a.crew;
         jeep=a.id==4581?a.opponent:null;
         actorTick=tick;
-        render(a.id,a.frame,a.time,0,scale,scale,scale,alpha,dr,dg,db,0,filter);
+        if(a.submerged&&flash==0)blue(a.id,a.frame,a.time,alpha);
+        else render(a.id,a.frame,a.time,0,scale,scale,scale,alpha,dr,dg,db,0,filter);
         gear=4;crew=null;jeep=null;
         int age=tick-a.contactTick;
         if(age>=0&&age<11){
@@ -277,7 +286,8 @@ final class Art {
     void reward(int frame,int time,float x,float y,int item,int value,boolean blue,float alpha){
         rewardItem=item;rewardValue=value;
         stack[0].setToTranslation(x,y);
-        render(1194,frame,time,0,blue?.6f:1,blue?.8f:1,1,alpha,0,0,blue?128f/255:0,0,null);
+        if(blue)blue(1194,frame,time,alpha);
+        else render(1194,frame,time,0,1,1,1,alpha,0,0,0,0,null);
     }
     void ammo(int id,float x,int amount,boolean flash){
         ammunition=amount;
@@ -292,8 +302,9 @@ final class Art {
         float scale=red?.5f:1;
         render(1956,1,0,0,scale,scale,scale,1,red?185f/255:0,red?-50f/255:0,red?-1:0,0,null);
     }
-    void player(int id,int frame,int time,float x,float y,int face,float alpha,boolean flash){
+    void player(int id,int frame,int time,float x,float y,int face,float alpha,boolean flash,boolean submerged){
         stack[0].setToTrnRotScl(x,y,0,face,1);
+        if(submerged&&!flash){blue(id,frame,time,alpha);return;}
         float scale=flash?0:1,add=flash?1:0;
         render(id,frame,time,0,scale,scale,scale,alpha,add,add,add,0,null);
     }
