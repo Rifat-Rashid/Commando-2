@@ -184,7 +184,7 @@ final class Journey {
         }
     }
 
-    private void rideTrain(){
+    void rideTrain(){
         if(!boarded){
             if(!b.grounded||abs(b.y-roof(train,b.x))>1){train.x+=10;return;}
             boarded=true;target=1200;b.audio.play(76);

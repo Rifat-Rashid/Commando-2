@@ -422,15 +422,14 @@ final class Opponents {
         }
     }
 
-    void jeepHit(float damage,int weapon){
+    void jeepHit(float damage,Defeat.Cause cause){
         if(b.time-a.contactTick>=11){a.contactTick=b.time;a.contactHeight=130;}
         a.hp-=damage;
         if(a.hp>0)return;
         a.dead=1;
-        boolean blast=weapon==3||weapon==4||weapon==30||weapon==31||
-            weapon>=37&&weapon<=45||weapon>=52&&weapon<=58;
+        boolean blast=cause==Defeat.Cause.BLAST||cause==Defeat.Cause.ELECTRIC;
         manAge=0;manFrame=blast?47:41;
-        b.audio.play(blast?61+2*b.random.nextInt(2):weapon==35||weapon==36?61:60+b.random.nextInt(3));
+        b.audio.play(Defeat.sound(b,3193,cause));
     }
 
     boolean coast(){

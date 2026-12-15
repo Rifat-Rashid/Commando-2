@@ -333,7 +333,7 @@ public final class CommandoGame extends ApplicationAdapter {
         art.draw(235,1,0,-side,0,(590+side*2)/590,1,0);
     }
     void menu(){
-        if(screen==62&&mission==4)battle.draw();
+        if(screen==62)battle.draw();
         else{
             backdrop();
             rect(-left/scale,0,590+2*left/scale,400,.06f,.035f,.02f,.73f);
@@ -346,7 +346,7 @@ public final class CommandoGame extends ApplicationAdapter {
             art.draw(sky,1,clock,0,0,-edge,1,0);
             art.draw(sky,1,clock,590*(1+edge),0,-edge,1,0);
         }
-        if(screen!=1&&!(screen==62&&mission==4)){batch.flush();Gdx.gl.glEnable(GL20.GL_SCISSOR_TEST);
+        if(screen!=1&&screen!=62){batch.flush();Gdx.gl.glEnable(GL20.GL_SCISSOR_TEST);
         Gdx.gl.glScissor(Math.round(left),Math.round(top),Math.round(590*scale),Math.round(400*scale));}
         art.portrait=sex;art.menuMusic=music;art.menuSound=sound;
         art.emptyProfiles=true;
@@ -472,7 +472,7 @@ public final class CommandoGame extends ApplicationAdapter {
             battle.fortress.victory(clock);
             // Frame 120 jumps to the exit label at 142 on the final mission.
             if(clock==119&&advance<0){advance=0;return;}
-        }
+        }else battle.victory();
         if(advance<0||++advance<54)return;
         if(mission==4)go(87);
         else{

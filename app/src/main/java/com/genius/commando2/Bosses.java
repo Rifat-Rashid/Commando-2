@@ -19,6 +19,18 @@ final class Bosses {
         99,90,-12,156, 101,110,-39,151, 103,135,-62,144, 105,155,-77,125,
         114,135,-62,143, 116,110,-40,153, 118,90,-13,156
     };
+    static void victory(Battle b,Battle.Actor a){
+        if(a.id==3269&&a.time<80){
+            a.time++;
+            switch(a.time+1){
+                case 3:case 6:case 11:case 17:case 38:case 43:case 48:case 54:b.audio.play(56);
+            }
+        }else if(a.id==5257&&a.frame<243){
+            a.time++;a.frame++;
+            if(a.frame>=210&&a.frame<=222&&a.frame%3==0)b.audio.play(56);
+        }
+    }
+
     static void tick(Battle b,Battle.Actor a){
         if(a.bossState==null){
             Bosses m=a.bossState=new Bosses();

@@ -49,6 +49,7 @@ final class Battle {
         Bosses bossState;
         Opponents opponent;
         Hazards hazard;
+        Defeat defeat;
         int limit=Integer.MIN_VALUE;
         Patrol patrol;
         Levels.Spawn source;
@@ -75,7 +76,7 @@ final class Battle {
         }
     }
     static class Effect {
-        int id,age,life,frame,born;
+        int id,age,life,frame,born,face=1;
         float x,y,angle;
         boolean impact;
     }
@@ -183,8 +184,13 @@ final class Battle {
             if(move==0&&!jump&&!fire){intro--;return;}
             intro=0;
         }
-        if(passed>0&&mission==4&&section==24){shots.clear();effects.clear();game.finish(true);return;}
-        if(passed>0){if(++passed>=40){if(section==LAST[mission])game.finish(true);else enter(fortress!=null?fortress.next:section+1);}return;}
+        if(passed>0&&section==LAST[mission]){
+            shots.clear();
+            for(int i=actors.size()-1;i>=0;i--)if(actors.get(i).airborneShot())actors.remove(i);
+            if(mission==4)effects.clear();
+            game.finish(true);return;
+        }
+        if(passed>0){if(++passed>=40)enter(fortress!=null?fortress.next:section+1);return;}
         if(death>0){
             death++;
             if(backBar>0)advanceHealth();
@@ -198,12 +204,7 @@ final class Battle {
         if(ammoFlash>0)ammoFlash--;
         if(hit>0)hit--;
         if(electric>0)electric--;
-        if(shakeTicks>0){
-            if(--shakeTicks>0){
-                int sign=shakeTicks%2==1?1:-1;
-                shakeX=sign*shake.nextInt(3);shakeY=sign*shake.nextInt(3);
-            }else shakeX=shakeY=0;
-        }
+        advanceShake();
         if(hit>PROTECTION){move=0;jump=down=fire=false;}
         if(arrow>0)arrow--;
         if(warning>0&&(--warning==50||warning==20))audio.play(47);
@@ -250,13 +251,7 @@ final class Battle {
         if(cycle==(game.sex==0?weapons.start[w]:weapons.altStart[w]))attack(w);
         rewards.step();
         updateActors();updateShots();
-        for(int i=effects.size()-1;i>=0;i--){
-            Effect e=effects.get(i);
-            // A secondary blast can create another effect during this loop.
-            e.age=e.id==4249||e.id==1856||e.id==6121||e.impact?time-e.born:e.age+1;
-            if(e.age>=e.life)effects.remove(i);
-            else if(e.id==4249&&e.age==5)Hazards.blast(this,e);
-        }
+        updateEffects();
         camera();activate();
         if(fortress!=null){if(fortress.step())passed=1;}
         else {journey.step();if(city!=null)city.step();exit();}
@@ -265,6 +260,47 @@ final class Battle {
         if(pose==legs||pose>=29&&legs>=29)legTime++;
         else legTime=0;
         legs=pose;
+    }
+    private void advanceShake(){
+        if(shakeTicks>0){
+            if(--shakeTicks>0){
+                int sign=shakeTicks%2==1?1:-1;
+                shakeX=sign*shake.nextInt(3);shakeY=sign*shake.nextInt(3);
+            }else shakeX=shakeY=0;
+        }
+    }
+    private void updateEffects(){
+        for(int i=effects.size()-1;i>=0;i--){
+            Effect e=effects.get(i);
+            // A secondary blast can create another effect during this loop.
+            e.age=e.id==5296||e.id==5312||e.id==4249||e.id==1856||e.id==6121||e.impact?time-e.born:e.age+1;
+            if(e.age>=e.life)effects.remove(i);
+            else if(passed==0&&e.id==4249&&e.age==5)Hazards.blast(this,e);
+        }
+    }
+    // The mission-end clip is composited over the stage while the boss finishes.
+    void victory(){
+        time++;legTime++;
+        if(hit>0)hit--;
+        if(electric>0)electric--;
+        if(damageFlash>0)damageFlash--;
+        advanceShake();updateEffects();
+        if(mission==3&&journey.train!=null)journey.rideTrain();
+        if(!grounded){
+            float h=floor(x,y-10);
+            vy=min(15,vy+.85f);
+            if(vy>=0&&h<=y+vy){y=h;grounded=true;vy=0;}
+            else y+=vy;
+        }
+        for(int i=actors.size()-1;i>=0;i--){
+            Actor a=actors.get(i);
+            if(a.dead==0){a.time++;continue;}
+            if(a.defeat!=null){
+                a.time++;
+                if(a.defeat.step(this,a)&&!a.boss)actors.remove(i);
+            }else if(a.boss)Bosses.victory(this,a);
+            else if(++a.dead>28)actors.remove(i);
+        }
     }
     float bodyHeight(){return duck?40.5f:54;}
     // Y offsets from the nested leg clips, sampled every 6, 2 or 4 frames.
@@ -347,7 +383,7 @@ final class Battle {
         return impact(base+3*game.difficulty);
     }
     boolean impact(float power){
-        if(hit>0||death>0)return false;
+        if(hit>0||death>0||passed>0)return false;
         hurt(round(power*(game.difficulty+1)*.5f));
         if(vy<0)vy=3;
         if(death==0&&power>10){
@@ -395,8 +431,8 @@ final class Battle {
         Effect e=new Effect();e.id=id;e.x=px;e.y=py;e.life=life;e.frame=frame;e.born=time;effects.add(e);return e;
     }
     void damage(Actor a,float damage){damage(a,damage,0);}
-    void damage(Actor a,float damage,int points){damage(a,damage,points,0);}
-    void damage(Actor a,float damage,int points,int weapon){
+    void damage(Actor a,float damage,int points){damage(a,damage,points,Defeat.Cause.NORMAL);}
+    void damage(Actor a,float damage,int points,Defeat.Cause cause){
         if(a.dead!=0||a.id==1809||a.aircraft()&&a.hp<=0)return;
         if(a.crew!=null&&a.crew.left>0)return;
         if(a instanceof Incoming){((Incoming)a).damage(this,damage);return;}
@@ -406,14 +442,16 @@ final class Battle {
         a.flash=hitColor(a,damage);
         if(a.id==4581){
             if(a.opponent==null)a.opponent=new Opponents(this,a);
-            a.opponent.jeepHit(damage,weapon);
+            a.opponent.jeepHit(damage,cause);
             return;
         }
         if(Hazards.damage(this,a,damage))return;
         a.hp-=damage;a.stun=3;
         if(a.hp>0){audio.play(34);return;}
         a.dead=1;a.time=0;
-        a.frame=art.label(a.id,a.id==2741||a.id==5567?"die1":a.id==1806||a.id==3269?"explode":"die");
+        if(Defeat.applies(a.id))
+            a.defeat=new Defeat(this,a,cause);
+        else a.frame=art.label(a.id,a.id==1806||a.id==3269?"explode":"die");
         if(a.crew!=null){
             // The next section launches while the previous one falls behind the camera.
             a.flash=0;audio.play(56);audio.play(78);shakeTicks=8;
@@ -422,36 +460,36 @@ final class Battle {
             actors.get(actors.size()-1).enemy=false;
             return;
         }
-        if(a.id==6763){
-            passed=1;cycle=0;legs=1;duck=false;
+        if(a.boss){
+            passed=1;cycle=0;legs=1;legTime=0;duck=false;hit=electric=0;
+            if(a.id==3269||a.id==5257)shakeTicks=8;
             return;
         }
-        audio.play(a.block?88:a.boss?56:60+random.nextInt(4));
+        if(a.defeat==null)audio.play(a.block?88:60+random.nextInt(4));
         rewards.drop(a);
         unlock(a);
         if(city!=null)city.killed(a);
         if(journey!=null)journey.killed(a);
-        if(a.id==1835||a.id==1806||a.boss){
+        if(a.id==1835||a.id==1806){
             effect(973,0,a.x,a.y-26,10);audio.play(56);
             for(int j=0;j<actors.size();j++){
                 Actor near=actors.get(j);
-                if(near.dead==0&&(near.enemy||near.block)&&abs(near.x-a.x)<85&&abs(near.y-a.y)<65)damage(near,6);
+                if(near.dead==0&&(near.enemy||near.block)&&abs(near.x-a.x)<85&&abs(near.y-a.y)<65)damage(near,6,0,Defeat.Cause.BLAST);
             }
         }
     }
     // Flash duration follows the simulation clock, independent of AI and drawing.
     static final int PINK=1,WHITE=2,RED=3,YELLOW=4;
     private int hitColor(Actor a,float damage){
+        if(Defeat.applies(a.id)){
+            if(time-a.contactTick>=11){
+                a.contactTick=time;
+                Art.Part body=art.body(a);
+                a.contactHeight=body==null?a.height:21*abs(body.m.m10)+58*abs(body.m.m11);
+            }
+            return PINK;
+        }
         switch(a.id){
-            case 2741:case 2869:case 3093:case 3193:case 3792:case 3984:
-            case 4508:case 4565:case 4985:case 5080:case 5177:case 5567:
-            case 5644:case 6245:case 6314:case 6415:
-                if(time-a.contactTick>=11){
-                    a.contactTick=time;
-                    Art.Part body=art.body(a);
-                    a.contactHeight=body==null?a.height:21*abs(body.m.m10)+58*abs(body.m.m11);
-                }
-                return PINK;
             case 3388:case 3463:case 4339:case 4581:return PINK;
             case 3269:case 5257:case 6474:
                 if(a.hp<=damage||flashes.nextInt(3)!=0)return 0;
@@ -541,8 +579,14 @@ final class Battle {
     }
     void updateActors(){
         for(int i=actors.size()-1;i>=0;i--){
-            Actor a=actors.get(i);a.time++;
+            Actor a=actors.get(i);
+            if(a.dead>0&&a.boss&&passed>0)continue;
+            a.time++;
             if(a.dead>0){
+                if(a.defeat!=null){
+                    if(a.defeat.step(this,a))actors.remove(i);
+                    continue;
+                }
                 if(a.id==4581){
                     if(a.opponent.coast())actors.remove(i);
                     continue;
@@ -640,7 +684,7 @@ final class Battle {
             if(a.airborneShot()&&a.dead!=0||a.id==6128&&a.frame==0)continue;
             if(a.id==4335&&(a.frame>=13&&a.frame<=15||a.frame>=30&&a.frame<=32))continue;
             if(a.id==1843||a.id==4249&&(a.dead!=0||a.hazard==null||!a.hazard.visible))continue;
-            if(a.rifle!=null&&a.rifle.hidden())continue;
+            if(a.dead==0&&a.rifle!=null&&a.rifle.hidden())continue;
             if(abs(a.x-camX-295)>580||abs(a.y-camY-200)>520)continue;
             if(journey!=null&&journey.drawActor(a))continue;
             if(a.id==5774&&a instanceof Incoming&&((Incoming)a).rolling()){
@@ -683,7 +727,8 @@ final class Battle {
         for(int i=0;i<effects.size();i++){
             Effect e=effects.get(i);
             int frame=e.id==4249?e.frame+e.age:e.frame;
-            art.draw(e.id,frame,e.age,e.x-camX,e.y-camY,1,1,e.angle);
+            if(e.id==5312)art.dropped(e,e.x-camX,e.y-camY);
+            else art.draw(e.id,frame,e.age,e.x-camX,e.y-camY,e.face,1,e.angle);
         }
         for(int[] row:Cues.FRONT){
             if(row[0]!=mission||mission==2)continue;
@@ -708,6 +753,6 @@ final class Battle {
         game.digits(score,143,9,12,1977);
         art.draw(2029,w,0,506,31);art.ammo(2002,523,ammo[weapon],ammoFlash>0);art.ammo(2026,562,CAPACITY,ammoFlash>0);
         art.draw(2028,1,0,0,0);
-        if(passed>0&&!(mission==4&&section==24))art.draw(388,min(25,passed),passed,0,0);
+        if(passed>0&&section!=LAST[mission])art.draw(388,min(25,passed),passed,0,0);
     }
 }

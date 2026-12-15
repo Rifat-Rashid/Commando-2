@@ -121,9 +121,7 @@ final class Hazards {
                 a.frame=a.id==1887?32:27;
                 a.hazard.vy=0;
                 return true;
-            case 4985:frame=72;sound=64;break;
             case 5620:frame=23;sound=98;break;
-            case 5644:frame=17;sound=96;break;
             case 5664:frame=10;sound=52;break;
             case 5747:frame=52;sound=56;break;
             case 5761:frame=62;sound=56;break;
@@ -152,7 +150,7 @@ final class Hazards {
         for(int i=b.actors.size()-1;i>=0;i--){
             Battle.Actor a=b.actors.get(i);
             if(a.dead!=0||!a.enemy||a.x<=b.camX||a.x>=b.camX+590)continue;
-            b.projectiles.hit(a,left,top,right,bottom,10,0);
+            b.projectiles.hit(a,left,top,right,bottom,10,0,Defeat.Cause.BLAST);
         }
     }
     private void crash(Battle b,Battle.Actor a){
