@@ -7,15 +7,19 @@ final class RocketCrew {
     final float[] hp=new float[10],x=new float[10],y=new float[10];
     final int[] frame=new int[10],age=new int[10],flash=new int[10];
     final int[] vx=new int[4],vy=new int[4];
+    private final MountContact contact;
+    private final int[] symbol=new int[10];
     int first,limit,left,reaction,separation;
 
     RocketCrew(Art art,int id,float health){
+        contact=new MountContact(art);
         left=limit=id==6674?6:4;
         for(Art.Part p:art.clips[id].frames[0]){
             if(p.name.length()!=2)continue;
             int i=p.name.charAt(1)-'1';
             if(p.name.charAt(0)=='r')i+=6;
             else if(p.name.charAt(0)!='g')continue;
+            symbol[i]=p.id;
             x[i]=p.m.m02;y[i]=p.m.m12;
             frame[i]=1;flash[i]=-1;
             hp[i]=health*(id==6674?.1f:id==6580?(i==0?.7f:.1f):(i==0?.4f:.2f));
@@ -27,28 +31,12 @@ final class RocketCrew {
         for(int i=first;i<limit;i++){
             if(hp[i]<=0)continue;
             float x=a.x+this.x[i],y=a.y+this.y[i];
-            if(a.id==6674){
-                if(i>=6){
-                    if(l<=x+18&&r>=x-18&&t<=y+18&&d>=y-18)mask|=1<<i;
-                }else if(l<=x+(i<3?93:81)&&r>=x&&t<=y+(i<3?41:62)&&d>=y)mask|=1<<i;
-            }else if(a.id==6629){
-                if(i==0){
-                    if(l<=x+34&&r>=x-100&&t<=y+28&&d>=y-60)mask|=1;
-                }else{
-                    // The mounting plate changes shape on the recoil frames.
-                    boolean recoil=frame[i]==44||frame[i]==46||frame[i]==57||frame[i]==59||frame[i]==70||frame[i]==72;
-                    if(l<=x+(recoil?31.9f:29)&&r>=x-(recoil?86:83)
-                            &&t<=y+(recoil?34.8f:32)&&d>=y-(recoil?38.7f:30))mask|=1<<i;
-                }
-            }else if(i==0){
-                // Follow the moving launcher, including the slide out and back.
-                for(Art.Part p:b.art.clips[6578].frames[b.fortress.launchFrame-1]){
-                    if(!p.name.equals("canon"))continue;
-                    x+=p.m.m02;y+=p.m.m12;
-                    if(l<=x+38&&r>=x&&t<=y+173&&d>=y)mask|=1;
-                    break;
-                }
-            }else if(l<=x+17&&r>=x-15&&t<=y+4&&d>=y-56)mask|=1<<i;
+            int f=1,time=frame[i]-1;
+            if(a.id==6580){
+                f=i==0?b.fortress.launchFrame:frame[i];
+                time=i==0?f-1:age[i];
+            }
+            if(contact.touches(symbol[i],f,time,l-x,t-y,r-x,d-y))mask|=1<<i;
         }
         return mask;
     }

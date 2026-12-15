@@ -79,6 +79,13 @@ final class Art {
         boolean opaque;
         byte[] data;
         TextureRegion region;
+
+        int childAge(int parent,int frame,int age,Part child){
+            // 6645 advances continuously through its label. Each child starts at placement.
+            if((hold&&parent!=6645)||frame!=age%frames.length+1||child.id==899||child.id==1700)return age;
+            return Math.max(0,age-child.start+1);
+        }
+
         Pixmap decode()throws IOException{
             if(pal==0)return new Pixmap(data,0,data.length);
             DataInputStream z=new DataInputStream(new InflaterInputStream(new ByteArrayInputStream(data)));
@@ -415,8 +422,7 @@ final class Art {
                 float zoom=(590+2*side)/590;
                 child.setToTrnRotScl(-side,-(zoom-1)*108,0,zoom,zoom);
             }
-            int f=0,t=Math.max(0,time-p.start+1);
-            if(s.hold||frame!=time%n+1||p.id==899||p.id==1700)t=time;
+            int f=0,t=s.childAge(id,frame,time,p);
             if(p.name.equals("r_arm")){child.rotate(aim);f=weapon;}
             if(p.name.equals("l_arm")){if(weapon==3)continue;child.rotate(aim*1.15f);f=1;}
             if(id==850||id==1652)f=Math.max(1,fire);
