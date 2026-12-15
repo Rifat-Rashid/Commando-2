@@ -52,6 +52,7 @@ final class Battle {
         Patrol patrol;
         Levels.Spawn source;
         boolean enemy,boss,block,noScore;
+        boolean aircraft(){return id==1887||id==6128;}
         boolean emitter(){return id==5747||id==5761;}
         float originX(){return emitter()?x-face*width:x;}
         float originY(){return emitter()?y-height:y;}
@@ -117,7 +118,7 @@ final class Battle {
                 }
             }
             for(Levels.Spawn p:t.actors){
-                if(mission==1&&(t.frame==27&&p.id==3359||t.frame==33&&p.id==3093))continue;
+                if(mission==1&&(t.frame==11&&p.id==1887||t.frame==27&&p.id==3359||t.frame==33&&p.id==3093))continue;
                 if(p.mode!=min(1,game.difficulty)||p.id==6580||p.id==6629||p.id==6674||p.id==6763)continue;
                 spawn(p.id,p.x,p.y,p.dir,p.label,p.drop);
                 Actor actor=actors.get(actors.size()-1);
@@ -137,6 +138,7 @@ final class Battle {
         a.frame=art.label(id,label);a.cooldown=18+random.nextInt(35);
         a.width=id==3386?120:id==4266||id==4273?66:id==1843?11:a.boss?75:id==1806?74:a.block?19:16;
         a.height=id==3386?190:id==4266||id==4273?48:id==1843?14:a.boss?116:id==1806?58:a.block?36:label.equals("grovel")?20:label.equals("crouch")?37:56;
+        if(id==3298){a.width=46;a.height=170;a.drop="none";}
         if(id==1843){a.hp=a.max=5;a.width=15;a.height=15;}
         if(id==4804){a.block=true;a.width=27.5f;a.height=232;}
         if(id==6510){a.frame="foodB".equals(drop)?9:1;a.width=15;a.height=26;}
@@ -388,7 +390,7 @@ final class Battle {
     }
     void damage(Actor a,float damage){damage(a,damage,0);}
     void damage(Actor a,float damage,int points){
-        if(a.dead!=0||a.id==1809)return;
+        if(a.dead!=0||a.id==1809||a.aircraft()&&a.hp<=0)return;
         if(!a.noScore)score+=points;
         if(journey!=null&&journey.damage(a,damage))return;
         if(Hazards.damage(this,a,damage))return;
@@ -398,13 +400,7 @@ final class Battle {
         a.frame=art.label(a.id,a.id==2741||a.id==5567?"die1":a.id==1806||a.id==3269?"explode":"die");
         audio.play(a.block?88:a.boss?56:60+random.nextInt(4));
         rewards.drop(a);
-        if(a.limit!=Integer.MIN_VALUE){
-            arrow=61;
-            for(int i=0;i<actors.size();i++){
-                Actor other=actors.get(i);
-                if(other.dead==0&&other.limit==a.limit)arrow=0;
-            }
-        }
+        unlock(a);
         if(city!=null)city.killed(a);
         if(journey!=null)journey.killed(a);
         if(a.id==1835||a.id==1806||a.boss){
@@ -412,6 +408,15 @@ final class Battle {
             for(int j=0;j<actors.size();j++){
                 Actor near=actors.get(j);
                 if(near.dead==0&&(near.enemy||near.block)&&abs(near.x-a.x)<85&&abs(near.y-a.y)<65)damage(near,6);
+            }
+        }
+    }
+    void unlock(Actor a){
+        if(a.limit!=Integer.MIN_VALUE){
+            arrow=61;
+            for(int i=0;i<actors.size();i++){
+                Actor other=actors.get(i);
+                if(other.dead==0&&other.limit==a.limit)arrow=0;
             }
         }
     }
@@ -464,7 +469,11 @@ final class Battle {
         for(int i=actors.size()-1;i>=0;i--){
             Actor a=actors.get(i);a.time++;
             if(a.dead>0){
-                if(++a.dead>28){
+                if(a.aircraft()){
+                    if(Hazards.wreck(this,a))actors.remove(i);
+                    continue;
+                }
+                if(++a.dead>(a.id==3298?66:28)){
                     actors.remove(i);
                     if(a.boss){
                         if(a.id==6580||a.id==6629||a.id==6674)
@@ -556,7 +565,9 @@ final class Battle {
             if(journey!=null&&journey.drawActor(a))continue;
             art.boss=a.dead==0?a.bossState:null;
             art.beamFrame=fortress==null?0:fortress.beamFrame(a);
-            art.draw(a.id,a.frame,a.time,a.originX()-camX,a.originY()-camY,a.face,1,0,a.id==4249?.5f:1);
+            float alpha=a.id==4249?.5f:a.id==3298&&a.dead>31&&a.dead%2==1?.4f:1;
+            float tilt=a.aircraft()&&a.hp==0&&a.dead==0?2*a.face*a.time:0;
+            art.draw(a.id,a.frame,a.time,a.originX()-camX,a.originY()-camY,a.face,1,tilt,alpha);
             art.boss=null;art.beamFrame=0;
 
         }

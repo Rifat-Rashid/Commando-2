@@ -58,6 +58,9 @@ final class Projectiles {
         return a.dead==0&&(a.enemy||a.block)&&a.width>0&&a.height>0;
     }
     private boolean contains(Battle.Actor a,float x,float y) {
+        if(a.id==3298)return x>=a.x-46&&x<=a.x+34&&y>=a.y-170&&y<=a.y+10;
+        if(a.id==1887)return x>=a.x-79&&x<=a.x+81&&y>=a.y-22&&y<=a.y+8;
+        if(a.id==6128)return x>=a.x-73&&x<=a.x+77&&y>=a.y-18&&y<=a.y+27;
         if(a.id==4804)return x>=a.x-10&&x<=a.x+45&&y>=a.y-232&&y<=a.y+13;
         if(a.id==1843)return abs(x-a.x)<=15&&abs(y-a.y)<=15;
         if(a.id==4252)return x>=a.x-14&&x<=a.x+16&&y>=a.y-16&&y<=a.y+14;

@@ -111,7 +111,7 @@ final class Opponents {
 
     private boolean move(float dx) {
         float ground=inAir?a.y:b.floor(a.x,a.y-10);
-        boolean landed=vy>=0&&ground<=a.y+10;
+        boolean landed=inAir||vy>=0&&ground<=a.y+10;
         if(landed){a.y=ground;vy=0;}
         if(dx!=0&&b.levels.floor(b.mission,b.map,a.x+dx,a.y-15)==a.y-15) {
             if(landed&&a.id!=1806&&a.id!=4581){rest();return false;}
