@@ -435,28 +435,22 @@ final class Projectiles {
             }
             return n>=-s.bounce;
         }
+        // The launch frame is visible before the first movement callback.
+        if(s.born==b.time)return false;
         int w=s.weapon;
         if(w==35||w==36||w==53){
             if(++s.frame>=(w==53?6:23))return true;
             // A hit removes the movement callback while the remaining frames play.
             if(s.bounce!=0){s.age++;return false;}
         }
-        if((s instanceof Battle.Flight||w==3||w==4)&&s.born==b.time)return false;
         if(s instanceof Battle.Seeker)trace((Battle.Seeker)s);
         if(abs(s.x-b.camX+b.shift-295)>=295+b.art.side||++s.age>300)return true;
         if(w==38?abs(s.y-b.camY-200)>=200:abs(s.y-b.camY-175)>=275)return true;
         if(w==3||w==4)return toss((Battle.Round)s);
         boolean checkGround=true;
         if(s instanceof Battle.Walker)checkGround=walk((Battle.Walker)s);
-        else if(s instanceof Battle.Flight)fly((Battle.Flight)s);
-        else {
-            double theta=atan2(s.vy,s.vx);
-            s.vx=s.speed*(float)cos(theta);
-            s.vy=s.speed*(float)sin(theta)+s.gravity;
-            s.x+=s.vx;s.y+=s.vy;
-            s.speed+=s.accel;
-        }
-        if(w==35||w==36||w==53)return sweep(s);
+        else fly((Battle.Flight)s);
+        if(w==35||w==36||w==53)return sweep((Battle.Flight)s);
         int material=checkGround?b.playerMaterial(s.x,s.y):0;
         if(material==-2){
             b.splash(s.x,s.y);
@@ -485,28 +479,48 @@ final class Projectiles {
         return false;
     }
 
-    private boolean sweep(Battle.Shot s) {
+    private boolean sweep(Battle.Flight s) {
         boolean electric=s.weapon==53;
-        // Clip 1046 uses the rotated bounds of its 180 x 44 marker for both sizes.
-        float dx=s.vx/s.speed,dy=s.vy/s.speed;
-        float scale=s.scale(),cx=s.x+89*scale*dx,cy=s.y+89*scale*dy;
-        float rx=scale*(90*abs(dx)+22*abs(dy)),ry=scale*(90*abs(dy)+22*abs(dx));
+        float left=0,top=0,right=0,bottom=0;
+        double x0=0,y0=0,dx=0,dy=0;
+        if(electric){
+            x0=round((s.x-b.camX)*20)/20.0;
+            y0=round((s.y-b.camY)*20)/20.0;
+            dx=cos(s.heading*.01745)*30;
+            dy=sin(s.heading*.01745)*30;
+        }else{
+            // Clip 1046 uses the rotated bounds of its 180 x 44 marker for both sizes.
+            // Round the marker placement before transforming its corners.
+            // Its registration point is off center, including after mirroring.
+            Affine2 marker=b.art.part(s.id,s.frame,"g").m;
+            double angle=toRadians(s.rotation()),c=cos(angle),v=sin(angle);
+            double sx=s.scale(),sy=s.mirror?-sx:sx;
+            long x=round(s.x*20)+round(20*(marker.m02*sx*c-marker.m12*sy*v));
+            long y=round(s.y*20)+round(20*(marker.m02*sx*v+marker.m12*sy*c));
+            double w=700*marker.m00*sx,h=700*marker.m11*sy;
+            left=(x+round(min(0,w*c)+min(0,-h*v)))/20f;
+            right=(x+round(max(0,w*c)+max(0,-h*v)))/20f;
+            top=(y+round(min(0,w*v)+min(0,h*c)))/20f;
+            bottom=(y+round(max(0,w*v)+max(0,h*c)))/20f;
+        }
         boolean struck=false;
         for(int j=b.actors.size()-1;j>=0;j--){
             Battle.Actor a=b.actors.get(j);
             if(!active(a))continue;
             int count=0;
             if(!electric){
-                count=hit(a,cx-rx,cy-ry,cx+rx,cy+ry,s.power,50,Defeat.Cause.FLY);
+                count=hit(a,left,top,right,bottom,s.power,50,Defeat.Cause.FLY);
             }else{
                 // The scan is per enemy. After contact later enemies only test the origin.
                 for(int i=0;i<24;i++){
-                    float x=s.x+dx*30*i,y=s.y+dy*30*i;
-                    if(x<=b.camX||x>=b.camX+590||y<=b.camY||y>=b.camY+400){
+                    double x=x0+dx*i,y=y0+dy*i;
+                    if(x<=0||x>=590||y<=0||y>=400){
                         s.remaining=0;
                         break;
                     }
-                    count=hit(a,x,y,x,y,s.power,50,Defeat.Cause.ELECTRIC);
+                    // Shape hit tests truncate stage points to integral twips.
+                    float px=b.camX+(int)(x*20)/20f,py=b.camY+(int)(y*20)/20f;
+                    count=hit(a,px,py,px,py,s.power,50,Defeat.Cause.ELECTRIC);
                     if(struck||count>0)break;
                 }
             }
