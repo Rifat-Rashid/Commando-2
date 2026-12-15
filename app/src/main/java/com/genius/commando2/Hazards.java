@@ -87,7 +87,12 @@ final class Hazards {
             if(a.hp<=0)intercept(b,a);
             return true;
         }
-        if(a.hp>amount)return false;
+        if(a.id==5620){
+            Battle.Effect e=b.effect(1205,0,a.x,a.y-10,10);
+            e.impact=true;e.face=a.face;
+            a.hp-=amount;
+            if(a.hp>0)return true;
+        }else if(a.hp>amount)return false;
         if(a.id==4249){mine(b,a);b.rewards.drop(a);return true;}
         int frame,sound;
         switch(a.id){
@@ -318,18 +323,25 @@ final class Hazards {
         if(state==0){
             a.time=0;
             if(abs(a.x-b.camX-295)<275&&drain(b,a,"hit")){
-                b.captor=a;b.vy=b.vx=0;state=1;count=1;
+                b.captor=a;b.vy=b.vx=0;state=1;
             }
         }else if(state==3){
             if(a.time>=29){state=0;a.frame=1;a.time=0;}
         }else{
-            if(state==1)b.x+=(a.x-b.x)/5;
-            if(state==1&&a.time>=15||state==2&&a.time>=75){
-                if(state==2){drain(b,a,"g");count++;}
-                if(count>=1+b.game.difficulty&&b.captor==a)b.captor=null;
-                state=count>=1+b.game.difficulty?3:2;
-                a.frame=state==3?16:8;a.time=0;
+            if(state==1){
+                // Each pull truncates the new display position to a twip.
+                b.x=(4*round(b.x*20)+round(a.x*20))/5/20f;
+                if(a.time<15)return;
+                if(b.game.difficulty>0){state=2;a.frame=8;a.time=0;return;}
+            }else{
+                // The six-frame attack clip continues across the 75-tick pulses.
+                if(a.time%75!=0)return;
+                drain(b,a,"g");
+                a.flash=Battle.RED;a.flashTick=b.time+1;
+                if(a.time<75*b.game.difficulty)return;
             }
+            if(b.captor==a)b.captor=null;
+            state=3;a.frame=16;a.time=0;
         }
     }
     private boolean drain(Battle b,Battle.Actor a,String part){

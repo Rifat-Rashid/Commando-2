@@ -74,6 +74,7 @@ final class Battle {
         Patrol patrol;
         Levels.Spawn source;
         boolean enemy,boss,block,noScore,strong,submerged;
+        // Last visible flash tick. Plant drains stay red for two ticks.
         int flash,flashTick=-1,contactTick=-11;
         double fallSpeed;
         boolean hitArea,blocked;
@@ -871,8 +872,10 @@ final class Battle {
         if(a instanceof Incoming){((Incoming)a).damage(this,damage);return;}
         if(!a.noScore)score+=points;
         if(journey!=null&&journey.damage(a,damage))return;
-        a.flashTick=time;
-        a.flash=hitColor(a,damage);
+        if(a.id!=5620){
+            a.flashTick=time;
+            a.flash=hitColor(a,damage);
+        }
         if(a instanceof Robot){((Robot)a).hit(this,damage);return;}
         if(a.id==4581){
             if(a.opponent==null)a.opponent=new Opponents(this,a);
@@ -960,7 +963,7 @@ final class Battle {
                 return a.hp-damage<a.max*(a.id==5257?.375f:.5f)?RED:WHITE;
             case 6122:return a.hp-damage<250*(game.difficulty+1)?RED:WHITE;
             case 6580:return flashes.nextBoolean()?RED:0;
-            case 4281:case 4573:case 5620:case 5806:case 6121:case 6628:case 6670:return 0;
+            case 4281:case 4573:case 5806:case 6121:case 6628:case 6670:return 0;
             default:return a.block?RED:a.hp>damage?WHITE:0;
         }
     }
@@ -1090,7 +1093,7 @@ final class Battle {
                     if(Hazards.wreck(this,a))actors.remove(i);
                     continue;
                 }
-                if(++a.dead>(a.id==3298?66:a.crew!=null?30:28)){
+                if(++a.dead>(a.id==3298?66:a.id==5620?18:a.crew!=null?30:28)){
                     actors.remove(i);
                     if(a.boss&&a.crew==null)passed=1;
                 }

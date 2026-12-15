@@ -310,7 +310,7 @@ final class Art {
         render(e.id,e.frame,0,0,1,1,1,alpha,0,0,0,0,null);
     }
     void actor(Battle.Actor a,int tick,float x,float y,float tilt,float alpha){
-        int flash=a.flashTick==tick?a.flash:0;
+        int flash=a.flashTick>=tick?a.flash:0;
         float scale=1,dr=0,dg=0,db=0;
         switch(flash){
             case Battle.PINK:dr=100f/255;break;
