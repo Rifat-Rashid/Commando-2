@@ -106,20 +106,6 @@ final class Fortress {
         case 4:
             if(live(41,6415)){hold(2650);return false;}
             return exit(41,"changer",6);
-        case 5:
-            for(int i=0;i<gas.length;i++){
-                if(gas[i]<0)continue;
-                int age=++gas[i];
-                float dx=tiles[43+2*i].x+325-age;
-                int radius=i==1?340:318;
-                if(age%55==0){
-                    if(abs(b.x-dx)<=radius+13&&b.y>(i==1?105:125)&&b.hit==0){
-                        if(b.enemyHit(3,Battle.Hit.CUT))b.audio.play(110);
-                    }
-                    if(dx+radius<b.camX)gas[i]=-1;
-                }
-            }
-            break;
         case 6:
             truck();
             if(!initialized[52]||live(52,4339)||live(52,4508))return false;
@@ -360,6 +346,26 @@ final class Fortress {
 
     void beforeInput(){
         if(section==24&&riding)advanceLift(landing);
+        if(section==5&&b.time>1)advanceClouds();
+    }
+
+    // Foreground clips start moving on the tick after panel attachment.
+    private void advanceClouds(){
+        for(int i=gas.length-1;i>=0;i--){
+            if(gas[i]<0||++gas[i]%55!=0)continue;
+            float x=tiles[43+2*i].x+325-gas[i];
+            int radius=i==1?340:318;
+            // Shapes 6541 and 6543 use inclusive clip bounds against player.g.
+            if(abs(b.x-x)<=radius+12&&b.y>=(i==1?105:125)
+                    &&b.y-b.bodyHeight()<=(i==1?389:384)&&b.enemyHit(3,Battle.Hit.CUT))
+                b.audio.play(110);
+            if(x+radius<b.camX)gas[i]=-1;
+        }
+    }
+
+    void drawClouds(){
+        for(int i=0;i<gas.length;i++)if(gas[i]>=0)
+            show(6544,i==1?2:1,tiles[43+2*i].x+325-gas[i],i==1?105:125);
     }
 
     private static float shifted(float value,double delta){
@@ -569,10 +575,6 @@ final class Fortress {
         case 4:
             show(6539,b.art.label(6539,"n1"),852,106);
             show(6539,b.art.label(6539,"n2"),2032,106);
-            break;
-        case 5:
-            for(int i=0;i<3;i++)if(gas[i]>=0)
-                show(6544,i==1?2:1,tiles[43+2*i].x+325-gas[i],i==1?105:125);
             break;
         case 6:
             show(5931,door,2605,258);

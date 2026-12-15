@@ -486,8 +486,10 @@ final class Battle {
         if(hit>PROTECTION){move=0;jump=down=false;}
         if(arrow>0)arrow--;
         advanceGuide();
-        if(fortress!=null)fortress.beforeInput();
-        else if(journey.bridgeDown&&!journey.boarded)journey.descend();
+        if(fortress!=null){
+            fortress.beforeInput();
+            if(death>0)return;
+        }else if(journey.bridgeDown&&!journey.boarded)journey.descend();
         // Input reads the previous standing probe. The new crouch clip's mask
         // takes effect after this horizontal move, even if the speed changed.
         float oldHeight=bodyHeight();
@@ -1486,6 +1488,7 @@ final class Battle {
             if(row[2]==5652&&row[5]==4&&foregroundX<t.x+row[3])continue;
             art.draw(row[2],row[5],time,t.x+row[3]-camX,t.y+row[4]-camY);
         }
+        if(mission==4&&section==5)fortress.drawClouds();
         game.batch.setTransformMatrix(world.idt());
         if(warning>0)art.draw(1924,81-warning,80-warning,165,180);
         else if(meter!=null)art.bossHealth(meter.id==6763?5:mission,meterPixels,meterFlash>0);
