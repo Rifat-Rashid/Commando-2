@@ -153,6 +153,11 @@ public final class CommandoGame extends ApplicationAdapter {
                 runKeys.release(runBit(key));
                 return true;
             }
+            public boolean mouseMoved(int x,int y){
+                if(screen!=1)return false;
+                art.hover=titleButton((x-left)/scale,(y-top)/scale);
+                return true;
+            }
             public boolean touchDown(int x,int y,int id,int btn){
                 float u=(x-left)/scale,v=(y-top)/scale;
                 if(screen!=0){tap(u,v);return true;}
@@ -181,7 +186,7 @@ public final class CommandoGame extends ApplicationAdapter {
     void go(int state){
         if(screen==74&&state!=74)art.setPhoto(null);
         if(screen==0){audio.stop(109);audio.stop(77);audio.stop(93);}
-        clock=0;binding=advance=-1;art.endClock=-1;screen=state;dialog=0;clearControls();
+        art.hover=0;clock=0;binding=advance=-1;art.endClock=-1;screen=state;dialog=0;clearControls();
         if(state==11){java.util.Arrays.fill(slotFrame,1);chooseProfile();}
         if(state==40)equipment.open(0);
         if(state==40&&prefs.getBoolean("hints"+slot,true)){
@@ -224,6 +229,11 @@ public final class CommandoGame extends ApplicationAdapter {
         go(40);save();
     }
     static final int[] DEFAULT={1,15,22,30,37,43};
+    // Touch targets retain a small margin around the painted buttons.
+    static int titleButton(float x,float y){
+        if(x<202||x>390||y<252||y>394)return 0;
+        return y<305?136:y<348?141:146;
+    }
     void tap(float x,float y){
         if(dialog==14){
             if(x>=140&&x<=343&&y>=271&&y<=304){
@@ -262,7 +272,8 @@ public final class CommandoGame extends ApplicationAdapter {
         }
         switch(screen){
             case 1:
-                if(x>=202&&x<=390&&y>=252&&y<=394)go(y<305?11:y<348?21:30);
+                int buttonId=titleButton(x,y);
+                if(buttonId!=0)go(buttonId==136?11:buttonId==141?21:30);
                 break;
             case 11:
                 if(x<0||x>590)break;
@@ -362,6 +373,7 @@ public final class CommandoGame extends ApplicationAdapter {
         art.portrait=sex;art.menuMusic=music;art.menuSound=sound;
         art.emptyProfiles=true;
         if(screen==11)for(String name:names)if(!name.isEmpty()){art.emptyProfiles=false;break;}
+        art.finalScore=battle.score;
         art.draw(2037,screen,clock,0,0);
         if(screen==11){
             // Lower plates sit behind the medals on the preceding row.
@@ -392,7 +404,7 @@ public final class CommandoGame extends ApplicationAdapter {
                 equipment.draw(40+panel.m.m02,9+panel.m.m12);
             }
         }else if(screen==74||screen==87&&art.endClock>=0){
-            digits(battle.score,317,302,30,450);art.draw(196,1,0,354,350);
+            art.draw(196,1,0,354,350);
         }
         if(dialog!=0){
             int elapsedTicks=clock-dialogStart;
