@@ -212,8 +212,11 @@ final class Art {
     }
     void draw(int id,int frame,int time,float x,float y){draw(id,frame,time,x,y,1,1,0);}
     void draw(int id,int frame,int time,float x,float y,float sx,float sy,float deg){
+        draw(id,frame,time,x,y,sx,sy,deg,1);
+    }
+    void draw(int id,int frame,int time,float x,float y,float sx,float sy,float deg,float alpha){
         stack[0].setToTrnRotScl(x,y,deg,sx,sy);
-        render(id,frame,time,0,1,1,1,1,0,0,0,0,null);
+        render(id,frame,time,0,1,1,1,alpha,0,0,0,0,null);
     }
     private int rewardItem,rewardValue,ammunition;
     void reward(int frame,int time,float x,float y,int item,int value,boolean blue,float alpha){
@@ -310,7 +313,7 @@ final class Art {
             if(id==425&&p.id==419||id==416&&p.id==378)continue;
             if(id==2037&&frame==87&&endClock<0&&p.id!=588&&p.id!=469)continue;
             if(id==2037&&(p.id==181||p.id==269||p.id==378||p.id==464||p.id==467||p.id==425))continue;
-            if(id!=5774&&p.name.equals("g")||p.id==2051||p.id==2105||p.id==1851)continue;
+            if(id!=5774&&id!=4249&&p.name.equals("g")||p.id==2051||p.id==2105||p.id==1851)continue;
             Affine2 child=stack[depth+1].setToProduct(m,p.m);
             if(id==126){
                 // Scale only the painted layers, keeping logo, faces and hit targets independent.
