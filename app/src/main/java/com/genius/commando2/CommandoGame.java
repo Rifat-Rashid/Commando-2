@@ -96,7 +96,14 @@ public final class CommandoGame extends ApplicationAdapter {
         letters=new Lettering();
         letters.upload();
         Pixmap pixel=new Pixmap(1,1,Pixmap.Format.RGBA8888);
-        pixel.drawPixel(0,0,0xffffffff);white=managed(pixel);
+        pixel.drawPixel(0,0,0xffffffff);
+        // libGDX reloads this managed pixel when Android recreates the GL context.
+        white=new Texture(new PixmapTextureData(pixel,pixel.getFormat(),false,false,true)){
+            @Override protected void reload(){
+                super.reload();
+                art.contextLost();
+            }
+        };
         Pixmap pix=new Pixmap(128,128,Pixmap.Format.RGBA8888);
         pix.setBlending(Pixmap.Blending.None);
         pix.setColor(0);pix.fill();pix.setColor(0xf7db97ca);pix.fillCircle(64,64,62);
@@ -463,8 +470,16 @@ public final class CommandoGame extends ApplicationAdapter {
             mission++;go(0);battle.start();battle.score=oldScore;battle.lives=oldLives;
         }
     }
+    private float frameDelta(){
+        // A paused scene needs a draw only for input or a surface change.
+        // The first input after an idle pause can carry a multi-second delta.
+        boolean continuous=Gdx.graphics.isContinuousRendering();
+        boolean animate=!paused;
+        if(continuous!=animate)Gdx.graphics.setContinuousRendering(animate);
+        return continuous&&animate?Math.min(.14f,Gdx.graphics.getDeltaTime()):0;
+    }
     @Override public void render(){
-        elapsed+=Math.min(.14f,Gdx.graphics.getDeltaTime());
+        elapsed+=frameDelta();
         while(elapsed>=1f/35){
             elapsed-=1f/35;
             if(!paused){
@@ -491,7 +506,7 @@ public final class CommandoGame extends ApplicationAdapter {
     }
     boolean key(int k){return Gdx.input.isKeyPressed(k);}
     public void audioFocus(boolean gained){if(audio!=null){if(!gained||paused)audio.pause();else audio.resume();}}
-    @Override public void pause(){if(screen==0)paused=true;clearControls();audio.background();art.clear();}
+    @Override public void pause(){if(screen==0)paused=true;clearControls();audio.background();art.trim();}
     @Override public void resume(){elapsed=0;if(paused)audio.pause();else audio.resume();}
     @Override public void dispose(){audio.dispose();art.dispose();release(staticTile);release(white);release(button);batch.dispose();letters.dispose();}
 }

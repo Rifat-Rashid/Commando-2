@@ -219,6 +219,18 @@ final class Art {
         for(Mask mask:masks.values())mask.clear();
         bytes=0;
     }
+    // Keep only the previous draw's images while Android preserves the surface.
+    void trim(){
+        for(Clip s:clips)if(s!=null&&s.region!=null&&s.last!=clock)free(s);
+        for(Mask mask:masks.values())mask.clear();
+    }
+    void contextLost(){
+        // These unmanaged handles belonged to the old context. Deleting them
+        // here could delete new textures that reused the same handle numbers.
+        for(Clip s:clips)if(s!=null)s.region=null;
+        for(Mask mask:masks.values())mask.texture=null;
+        bytes=0;
+    }
     void free(Clip s){s.region.getTexture().dispose();s.region=null;bytes-=s.w*s.h*4;}
     void next(){
         clock++;
