@@ -202,6 +202,8 @@ final class Battle {
     }
     private Actor gate,grid,bunker;
     float walkLeft,walkRight;
+    int cartSpeed;
+    boolean wallAhead;
     void clearWalkBounds(){
         walkLeft=Float.NEGATIVE_INFINITY;
         walkRight=Float.POSITIVE_INFINITY;
@@ -259,6 +261,7 @@ final class Battle {
         shakeTicks=0;shakeX=shakeY=vx=0;legs=1;legTime=0;legFace=face;
         defeat=null;captor=null;restartFlash=splashUp=splashDown=0;
         trigger=shooting=settling=false;
+        cartSpeed=0;wallAhead=false;
         time=cycle=death=passed=intro=warning=arrow=0;water=false;grounded=true;duck=fallen=standHitHead=false;
         audio.stageFrame(mission,map.tiles.get(0).frame);
         activate();
@@ -529,11 +532,11 @@ final class Battle {
             nx=journey.trainLimit(nx);
             if(!journey.boarded)journey.train.x+=10;
         }
-        if(vx!=0){
-            // Probe ahead for solid walls even while airborne. One-way floors let us pass.
-            float ahead=x+2*vx;
-            if(solidAt(ahead,y-15)||solidAt(ahead,y-oldHeight)&&!leavingBunker(oldHeight)
-                    ||Landing.blocks(this,ahead))nx=x;
+        if(vx!=0||mission==1&&section==LAST[1]){
+            // The cart's last push affects the wall probe, not the player's input speed.
+            float ahead=x+2*(vx+cartSpeed);
+            wallAhead=solidAt(ahead,y-15)||solidAt(ahead,y-oldHeight)&&!leavingBunker(oldHeight);
+            if(wallAhead||Landing.blocks(this,ahead))nx=x;
         }
         // moveX_action checks standing support before translating. The fall
         // clip then starts the jumper at +5 at the new horizontal position.
