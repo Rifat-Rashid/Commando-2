@@ -18,7 +18,7 @@ final class Projectiles {
     };
     private final Affine2 marker=new Affine2();
     // The marker and its shape each have a separately rounded world pivot.
-    private static void place(Affine2 m,Affine2 child){
+    static void place(Affine2 m,Affine2 child){
         float x=m.m02,y=m.m12;
         m.m02=m.m12=0;
         m.mul(child);
@@ -27,9 +27,6 @@ final class Projectiles {
     }
     void melee(int w,Art.Part clip){
         Affine2 m=b.hand;
-        double angle=toRadians(90+b.angle);
-        float c=(float)cos(angle),s=(float)sin(angle);
-        m.m00=b.face*c;m.m01=-b.face*s;m.m10=s;m.m11=c;
         if(w==59){
             // Resolve the nested marker in arm space before rotating it.
             Art.Part killer=b.art.part(clip.id,3,"killer");

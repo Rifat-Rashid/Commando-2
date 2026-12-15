@@ -18,6 +18,7 @@ final class Battle {
     int ammoFlash;
     private float pointerX,pointerY;
     private int recoilX,recoilY;
+    private boolean trigger,shooting,settling;
     final com.badlogic.gdx.math.Affine2 hand=new com.badlogic.gdx.math.Affine2();
     final Projectiles projectiles=new Projectiles(this);
     final Random random=new Random();
@@ -197,6 +198,7 @@ final class Battle {
         }
         shakeTicks=0;shakeX=shakeY=vx=0;legs=1;legTime=0;legFace=face;
         defeat=null;captor=null;restartFlash=splashUp=splashDown=0;
+        trigger=shooting=settling=false;
         time=cycle=death=passed=intro=warning=arrow=0;water=false;grounded=true;duck=fallen=standHitHead=false;
         audio.stageFrame(mission,map.tiles.get(0).frame);
         activate();
@@ -319,11 +321,13 @@ final class Battle {
     private boolean missionClear(){return passed==1&&section==LAST[mission];}
     void swap(int dx){
         if(intro>0||passed!=0||!hasBody())return;
+        int old=game.loadout[weapon];
         for(int i=0;i<6;i++){
             weapon=(weapon+6+dx)%6;
             if(game.loadout[weapon]!=0)break;
         }
-        cycle=recoilX=recoilY=0;ammoFlash=2;audio.play(91);
+        if(game.loadout[weapon]!=old)cycle=0;
+        ammoFlash=2;audio.play(91);
     }
     float floor(float px,float py){return floor(px,py,true);}
     private float floor(float px,float py,boolean includeProps){
@@ -470,48 +474,60 @@ final class Battle {
         else legTime=0;
         legs=pose;
         int w=game.loadout[weapon];
-        int duration=game.sex==0?weapons.delay[w]:weapons.altDelay[w];
-        if(cycle>0&&++cycle>duration)cycle=0;
-        if(fire&&cycle==0&&ammo[weapon]>0){
-            cycle=1;ammo[weapon]--;audio.weapon(w);
-        }
-        boolean hover=game.hoverAim&&!wiping&&hit<=PROTECTION;
-        if(fire||hover){pointerX=aimX;pointerY=aimY;}
-        if(fire||cycle!=0){
-            float dx=pointerX+camX-x;
-            face=dx>=0?1:-1;
-            float dy=pointerY+camY-y+30;
-            // The second arm frame kicks the aim. Offsets settle in steps of
-            // ten stage pixels, even after a tap ends.
-            if(fire&&cycle==2){
-                if(abs(90+angle)>30)recoilY=w<=4?-80:w==59?-10:-10*(duration-2);
-                else recoilX=-50*face;
-            }else if(recoilX!=0)recoilX-=10*Integer.signum(recoilX);
-            else if(recoilY!=0)recoilY-=10*Integer.signum(recoilY);
-            angle=MathUtils.atan2Deg(dy+recoilY,(dx+recoilX)*face);
-        }else{
-            recoilX=recoilY=0;
-            if(hover){
-                // The cursor turns the torso independently of the legs.
-                // The movie uses 0.01745 and wraps the mirrored clip rotation.
-                float dx=pointerX+camX-x,dy=pointerY+camY-y+30;
-                face=dx>0?1:-1;
-                double arm=face*(90+Math.atan2(dy,dx)/.01745);
-                if(arm< -180)arm+=360;
-                angle=(float)(arm-90);
-            }else if(move!=0){face=move;angle=0;}
-        }
-        if(cycle==(game.sex==0?weapons.start[w]:weapons.altStart[w]))attack(w);
+        advanceArm(w,move,fire,aimX,aimY,game.hoverAim&&!wiping&&hasBody());
         rewards.step();
         updateActors();updateShots();
         updateEffects();
         if(death>0)return;
-        wildlife.step(this,fire&&w>=15&&cycle!=0);
+        wildlife.step(this,shooting&&w>=15&&cycle!=0);
         if(!cliff())camera(travel);
         activate();
         if(fortress!=null){if(fortress.step()&&!wiping)passed=1;}
         else {journey.step();if(city!=null)city.step();if(!wiping)exit();}
         if(passed==25)passed=0;
+    }
+    // start_shoot installs a frame handler. After release, stop_shoot keeps
+    // that handler until the offsets settle, while the arm clip finishes.
+    private void advanceArm(int w,int move,boolean fire,float aimX,float aimY,boolean hover){
+        if(fire||hover){pointerX=aimX;pointerY=aimY;}
+        if(trigger!=fire){
+            trigger=fire;
+            if(!fire){
+                shooting=false;
+                settling=hasBody();
+            }else if(!settling){
+                shooting=true;
+                // A first touch supplies the cursor position a mouse already had.
+                if(!hover)aimAtPointer();
+            }
+        }
+        int duration=game.sex==0?weapons.delay[w]:weapons.altDelay[w];
+        if(cycle>0&&++cycle>duration)cycle=0;
+        if(shooting&&cycle==0&&ammo[weapon]>0){
+            cycle=1;ammo[weapon]--;audio.weapon(w);
+        }else if(shooting&&cycle==2){
+            if(abs(90+angle)>30)recoilY=w<=4?-80:w==59?-10:-10*(duration-2);
+            else recoilX=-50*face;
+        }else if(recoilX!=0)recoilX-=10*Integer.signum(recoilX);
+        else if(recoilY!=0)recoilY-=10*Integer.signum(recoilY);
+        else settling=false;
+
+        // Both the clip actions and the firing callback see the previous
+        // arm rotation. gameControl02 then updates the pose for display.
+        if(cycle==(game.sex==0?weapons.start[w]:weapons.altStart[w]))attack(w);
+        if(fire||hover||cycle!=0||settling)aimAtPointer();
+        else if(move!=0){face=move;angle=0;}
+    }
+    private void aimAtPointer(){
+        float dx=pointerX+camX-x,dy=pointerY+camY-y+30;
+        face=dx>0?1:-1;
+        double arm=face*(90+Math.atan2(dy+recoilY,dx+recoilX)/.01745);
+        if(arm< -180)arm+=360;
+        if(arm>180)arm-=360;
+        angle=(float)(arm-90);
+    }
+    int torsoPose(){
+        return min(10,(int)(abs(90+angle)/20)+1)+(shooting?10:0);
     }
     // A jump into the tank can leave the player's head inside the roof.
     // Allow retreat toward the opening only while already wedged there.
@@ -863,6 +879,7 @@ final class Battle {
         if(vy<0)vy=3;
         if(death==0&&power>10&&captor==null){
             hit+=INJURY;
+            trigger=shooting=settling=false;
             vx=0;cycle=recoilX=recoilY=0;
         }
         return true;
@@ -887,12 +904,16 @@ final class Battle {
         Art.Part arm=art.part(sex==0?879:1680,1,"r_arm");
         Art.Part clip=art.part(arm.id,w,"mc");
         // Position after movement already includes this tick's displacement.
-        hand.setToTrnRotScl(x,y-24+torsoOffset(),0,face,1).mul(arm.m);
+        double radians=toRadians(90+angle);
+        float c=(float)cos(radians),s=(float)sin(radians);
+        hand.m00=face*c;hand.m01=-face*s;hand.m10=s;hand.m11=c;
+        hand.m02=x+face*arm.m.m02;
+        hand.m12=y-24+torsoOffset()+arm.m.m12;
         if(weapons.symbol[w]==0){
             projectiles.melee(w,clip);
             return;
         }
-        hand.rotate(90+angle).mul(clip.m);
+        Projectiles.place(hand,clip.m);
         if(w==35||w==58)shakeTicks=8;
         float ox=hand.m02,oy=hand.m12;
         for(int i=0;i<weapons.count[w];i++){
@@ -1341,7 +1362,7 @@ final class Battle {
             float alpha=playerAlpha();
             art.weapon=w;art.aim=90+angle;art.fire=cycle;
             art.player(game.sex==0?663:1468,legs,legTime,px-(game.sex==0?1:2),py-24,legFace,alpha,false,water);
-            int pose=min(10,(int)(abs(art.aim)/20)+1)+(cycle>0?10:0);
+            int pose=torsoPose();
             art.player(game.sex==0?879:1680,pose,time,px,py-24+torsoOffset(),face,alpha,false,water);
         }
         for(int i=0;i<shots.size();i++){
