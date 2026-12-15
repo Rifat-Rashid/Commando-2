@@ -69,6 +69,7 @@ final class Battle {
         boolean enemy,boss,block,noScore,strong,submerged;
         int flash,flashTick=-1,contactTick=-11;
         boolean airborneShot(){return this instanceof Incoming||id==6121||id==6628||id==6669||id==6670;}
+        boolean armored(){return id==3359||id==4232||id==5589||id==6435;}
         boolean aircraft(){return id==1887||id==6128;}
         boolean emitter(){return id==5747||id==5761;}
         float originX(){return id==6121?x+9.5f:emitter()?x-face*width:x;}
@@ -143,11 +144,13 @@ final class Battle {
             }
             Rolling waiting=null;
             for(Levels.Spawn p:t.actors){
-                if(mission==1&&(t.frame==11&&p.id==1887||t.frame==27&&p.id==3359||t.frame==33&&p.id==3093))continue;
+                if(mission==1&&(t.frame==11&&p.id==1887||t.frame==27&&p.id!=3386||t.frame==33&&p.id==3093))continue;
                 if(p.mode!=min(1,game.difficulty)||p.id==6580||p.id==6629||p.id==6674||p.id==6763)continue;
                 spawn(p.id,p.x,p.y,p.dir,p.label,p.drop);
                 Actor actor=actors.get(actors.size()-1);
                 actor.source=p;
+                if(p.id==3386)actor.drop="none";
+                if(actor.armored()&&p.moves==-1)actor.frame=1;
                 if(actor instanceof Truck)((Truck)actor).place(mission,t.frame);
                 if(actor instanceof Rolling){
                     Rolling r=(Rolling)actor;
@@ -164,7 +167,7 @@ final class Battle {
                     if(p.moves==-3)actor.y=t.y-100-random.nextInt(50);
                 }
                 if(mission==1&&(t.frame==7||t.frame==9)&&p.id==1827)actor.submerged=true;
-                if(mission==3&&section==16&&p.id==5567&&(t.frame==110||t.frame==113))
+                if(mission==3&&section==16&&p.id==5567&&(t.frame==104||t.frame==110||t.frame==113))
                     actor.y=t.y-random.nextInt(100);
                 for(int[] lock:Cues.LOCKS)
                     if(lock[0]==mission&&lock[1]==t.frame&&lock[2]==p.mode&&lock[3]==p.id&&lock[4]+t.x==p.x&&lock[5]+t.y==p.y)actor.limit=lock[6];
@@ -188,6 +191,7 @@ final class Battle {
         a.frame=art.label(id,label);a.cooldown=18+random.nextInt(35);
         a.width=id==3386?120:id==4266||id==4273?66:id==1843?11:a.boss?75:id==1806?74:a.block?19:16;
         a.height=id==3386?190:id==4266||id==4273?48:id==1843?14:a.boss?116:id==1806?58:a.block?36:label.equals("grovel")?20:label.equals("crouch")?37:56;
+        if(a.armored()){a.frame=43;a.width=70;a.height=64;}
         if(id==3298){a.width=46;a.height=170;a.drop="none";}
         if(id==1843){a.hp=a.max=5;a.width=15;a.height=15;}
         a.submerged=id==4985&&label.equals("water");
@@ -628,10 +632,10 @@ final class Battle {
             a.opponent.jeepHit(damage,cause);
             return;
         }
-        if(a instanceof Truck){
+        if(a instanceof Truck||a.armored()){
             a.hp=max(0,a.hp-damage);
             if(a.hp>0){a.flash=WHITE;return;}
-            a.flash=0;a.dead=1;a.frame=11;a.time=0;
+            a.flash=0;a.dead=1;a.frame=a.armored()?art.label(a.id,"explode"):11;a.time=0;
             shakeTicks=8;audio.play(56);
             killed(a);
             return;
@@ -806,6 +810,10 @@ final class Battle {
             }
             a.time++;
             if(a.dead>0){
+                if(a.armored()){
+                    Opponents.wreck(this,a);
+                    continue;
+                }
                 if(a.defeat!=null){
                     if(a.defeat.step(this,a))actors.remove(i);
                     continue;
@@ -829,7 +837,7 @@ final class Battle {
             if(a.boss&&mission==4||a.id==5720||a.id==4838)continue;
             if(city!=null&&city.tick(a))continue;
             if(Hazards.tick(this,a))continue;
-            if((!a.enemy&&a.id!=4252)||abs(a.x-camX-295)>(a.id==3463?1500:a.limit!=Integer.MIN_VALUE?700:a.id==4581?510:470)||!a.boss&&abs(a.y-camY-200)>380)continue;
+            if((!a.enemy&&a.id!=4252)||abs(a.x-camX-295)>(a.id==3463?1500:a.limit!=Integer.MIN_VALUE?700:a.id==4581?510:470)||!a.boss&&a.id!=3463&&abs(a.y-camY-200)>380)continue;
             if(a.stun>0){a.stun--;continue;}
             if(a.id==2741){Rifleman.tick(this,a);continue;}
             if(a.id==5567||a.id==5080||a.id==5177){Patrol.tick(this,a);continue;}
