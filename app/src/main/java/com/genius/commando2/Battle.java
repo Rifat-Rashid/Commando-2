@@ -488,6 +488,7 @@ final class Battle {
         if(hit>PROTECTION){move=0;jump=down=false;}
         if(arrow>0)arrow--;
         advanceGuide();
+        if(fortress!=null)fortress.beforeInput();
         // Input reads the previous standing probe. The new crouch clip's mask
         // takes effect after this horizontal move, even if the speed changed.
         float oldHeight=bodyHeight();
@@ -505,7 +506,6 @@ final class Battle {
         if(fortress!=null)fortress.restrictWalk();
         if(!canWalk(vx))nx=x;
         if(elephant!=null)nx=elephant.limit(x,nx);
-        if(fortress!=null)nx=fortress.platformLimit(nx);
         if(journey!=null&&journey.onTrain())nx=journey.trainLimit(nx);
         if(vx!=0){
             // Probe ahead for solid walls even while airborne. One-way floors let us pass.

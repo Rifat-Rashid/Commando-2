@@ -18,7 +18,8 @@ final class Fortress {
     private int collapse,liftStart;
     private float dropSpeed;
     int cannon=1;
-    private float speed, liftX=761, liftY=322, rocketSpeed, scroll;
+    private float speed, rocketSpeed, scroll;
+    float liftX=761,liftY=322;
     private final int[] vines={1,1,1,1,1,1};
     private final int[] gas={-1,-1,-1};
     int next,launchFrame=1;
@@ -82,10 +83,6 @@ final class Fortress {
         if(guarded){b.camY=0;b.y=max(0,b.y);return true;}
         if(!stairsOpen){stairsOpen=true;b.clearWalkBounds();}
         return false;
-    }
-    float platformLimit(float x){
-        if(section==24&&riding&&!released)return MathUtils.clamp(x,liftX-45,liftX+45);
-        return x;
     }
     private void limit(float left,float right){b.x=MathUtils.clamp(b.x,left,right);}
     private void hold(float x){b.camX=min(b.camX,x);b.x=min(b.x,x+575);}
@@ -359,6 +356,36 @@ final class Fortress {
         return u>0&&u<=4560?boss.y-83+edge(TOP,u)/20f:9999;
     }
 
+    void beforeInput(){
+        if(section==24&&riding)advanceLift(landing);
+    }
+
+    private static float shifted(float value,double delta){
+        return (int)((round(value*20)/20.0+delta)*20)/20f;
+    }
+
+    // The lift's frame event runs before gameControl, using the previous speed.
+    // On transfer the original limits stay fixed until the last approach step.
+    void advanceLift(boolean transfer){
+        if(!transfer){
+            double dx=round(b.vx*100)/100.0;
+            if(liftX+dx>650&&liftX+dx<885)liftX=shifted(liftX,dx/2);
+            b.walkLeft=liftX-45;b.walkRight=liftX+45;
+            speed=max(-10,speed-1);
+        }else if(!released){
+            double dx=(360-round((liftX-b.camX)*20)/20.0)/20;
+            double dy=(150-round((liftY-b.camY)*20)/20.0)/20;
+            liftX=shifted(liftX,dx);liftY=shifted(liftY,dy);
+            b.x=shifted(b.x,dx);b.y=shifted(b.y,dy);
+            if(abs(dx)<5){released=true;b.clearWalkBounds();}
+        }else if(aboard){
+            liftY+=dropSpeed;
+            dropSpeed+=.5f;
+        }
+        liftY+=speed;
+        b.y+=speed;
+    }
+
     // Frame 142 launches the rocket. The first boss only exists once the player boards.
     private void ascent(){
         if(!riding){
@@ -383,7 +410,6 @@ final class Fortress {
             riding=true;
             b.spawn(6580,1050,-400,1,"stand","");
         }
-        speed=max(-10,speed-1);
         scroll+=speed;
         for(int i=0;i<b.shots.size();i++)b.shots.get(i).y+=speed;
         for(int i=0;i<b.actors.size();i++){
@@ -407,21 +433,6 @@ final class Fortress {
                 case 175:lift=0;break;
             }
         }
-        if(!landing){
-            float dx=b.vx;
-            if(liftX+dx>650&&liftX+dx<885)liftX+=dx/2;
-            limit(liftX-45,liftX+45);
-        }else if(!released){
-            float dx=(950-liftX)/20,dy=(scroll-speed+150-liftY)/20;
-            liftX+=dx;liftY+=dy;b.x+=dx;b.y+=dy;
-            if(abs(dx)>=5)limit(liftX-45,liftX+45);
-            else released=true;
-        }else if(aboard){
-            liftY+=dropSpeed;
-            dropSpeed+=.5f;
-        }
-        liftY+=speed;
-        b.y+=speed;
         for(int i=0;i<b.actors.size();i++){
             Battle.Actor a=b.actors.get(i);
             if(!a.boss||a.dead!=0)continue;
