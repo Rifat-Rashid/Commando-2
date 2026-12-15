@@ -354,6 +354,7 @@ final class Battle {
         Actor a;
         if(id==4909)a=elephant=new Elephant();
         else if(id==4573)a=new Boulder();
+        else if(id==5720)a=new Airship();
         else if(id==6122)a=new Robot();
         else if(id==1806)a=new Truck();
         else if(id==4237)a=new Transport();
@@ -380,6 +381,7 @@ final class Battle {
         if(a instanceof Breakable)((Breakable)a).init(art);
         // Emitter artwork starts at the corner. Projectiles use a bottom-center anchor.
         if(a.emitter()){a.width=17.5f;a.height=35;a.x+=a.face*a.width;a.y+=a.height;}
+        if(id==5720){a.enemy=false;a.width=90;a.height=80;}
         if(id==6474){a.enemy=false;a.width=104;a.height=120;a.limit=1770;}
         if(id==6474||a.boss&&(mission!=4||id==6763)){
             meter=a;meterFlash=0;meterPixels=meterGoal=200;
@@ -1081,7 +1083,7 @@ final class Battle {
     void damage(Actor a,float damage){damage(a,damage,0);}
     void damage(Actor a,float damage,int points){damage(a,damage,points,Defeat.Cause.NORMAL);}
     void damage(Actor a,float damage,int points,Defeat.Cause cause){
-        if(a==grid||a.dead!=0||a.id==1809||a.aircraft()&&a.hp<=0||a.id==6474&&!a.enemy)return;
+        if(a==grid||a.dead!=0||a.id==1809||a.aircraft()&&a.hp<=0||(a.id==6474||a.id==5720)&&!a.enemy)return;
         if(a.crew!=null&&a.crew.left>0)return;
         if(a instanceof Boulder){((Boulder)a).push(this,damage);return;}
         if(a instanceof Incoming){((Incoming)a).damage(this,damage);return;}
@@ -1134,6 +1136,12 @@ final class Battle {
             if(a.hp>0)return;
             a.dead=1;a.time=0;a.frame=144;
             shakeTicks=8;audio.play(56);killed(a);
+            return;
+        }
+        if(a instanceof Airship){
+            if(a.hp<=0){
+                ((Airship)a).fall();shakeTicks=8;audio.play(56);killed(a);
+            }
             return;
         }
         a.stun=3;
@@ -1193,6 +1201,7 @@ final class Battle {
                 if(a.id==5257)return a.hp<a.max*.375f?RED:WHITE;
                 return a.hp-damage<a.max*.5f?RED:WHITE;
             case 6122:return a.hp-damage<250*(game.difficulty+1)?RED:WHITE;
+            case 5720:return a.hp>damage&&flashes.nextInt(3)==0?WHITE:0;
             case 6580:return flashes.nextBoolean()?RED:0;
             case 4281:case 4573:case 5806:case 6121:case 6628:case 6670:return 0;
             default:return a.block?RED:a.hp>damage?WHITE:0;
@@ -1299,6 +1308,18 @@ final class Battle {
                 else a.time++;
                 continue;
             }
+            if(a instanceof Airship){
+                if(((Airship)a).step(this))actors.remove(i);
+                continue;
+            }
+            if(a.id==5723){
+                if(a.dead>0){
+                    int age=time-journey.collapseTick;
+                    if(age>=51)actors.remove(i);
+                    else{a.rotation=-2*age;a.y+=5+age;}
+                }
+                continue;
+            }
             if(a instanceof Robot){
                 if(((Robot)a).step(this))actors.remove(i);
                 continue;
@@ -1358,7 +1379,7 @@ final class Battle {
             if(a instanceof Incoming){((Incoming)a).step(this);continue;}
             if(a.id==6474){Opponents.tick(this,a);continue;}
             if(a.id==3269||a.id==3984||a.id==5257){Bosses.tick(this,a);continue;}
-            if(a.boss&&mission==4||a.id==5720||a.id==4838)continue;
+            if(a.boss&&mission==4||a.id==4838)continue;
             if(city!=null&&city.tick(a))continue;
             if(Hazards.tick(this,a))continue;
             if((!a.enemy&&a.id!=4252)||abs(a.x-camX-295)>(a.id==3463?1500:a.limit!=Integer.MIN_VALUE?700:a.id==4581?510:470)||!a.boss&&a.id!=3463&&abs(a.y-camY-200)>380)continue;
@@ -1491,6 +1512,10 @@ final class Battle {
             if(a.id==6580)art.launchFrame=fortress.launchFrame;
             if(a.id==6763)art.cannonFrame=fortress.cannon;
             float alpha=a.id==4249?.5f:a.id==3298&&a.dead>31&&a.dead%2==1?.4f:1;
+            if(a.id==5723&&a.dead>0){
+                int age=time-journey.collapseTick;
+                if(age>15&&age%2==1)alpha=102/256f;
+            }
             if(a instanceof Breakable)alpha=((Breakable)a).opacity();
             float tilt=a.id==6121?180:a.rotation;
             art.actor(a,time,a.originX()-camX,a.originY()-camY,tilt,alpha);
@@ -1554,6 +1579,7 @@ final class Battle {
         art.health(lives,min(200,frontBar),min(200,backBar),damageFlash>0);
         game.digits(score,143,9,12,1977);
         art.equipment(w,ammo[weapon],CAPACITY,slotFlash>0,ammoFlash>0);
+        if(journey!=null&&journey.collapseTick==time)game.rect(-side,0,590+2*side,400,1,1,1,1);
         if(passed>0&&!missionClear())art.draw(388,passed,passed-1,-side,0,1+side/295,1,0);
     }
 }

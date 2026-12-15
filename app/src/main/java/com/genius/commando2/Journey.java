@@ -86,8 +86,7 @@ final class Journey {
         if(t.frame>=110)return boarded&&b.time!=boardTick&&b.camX>t.x-640;
         return true;
     }
-    float ascent=-4;
-    int burst,gunSide,gunTick,headTick;
+    int collapseTick=-1;
     Journey(Battle battle){
         b=battle;
         tower=b.mission==3&&b.section==15;
@@ -277,7 +276,7 @@ final class Journey {
         }
         if(a.id==5720){
             b.walkRight=Float.POSITIVE_INFINITY;
-            bridgeDown=true;a.frame=9;
+            bridgeDown=true;collapseTick=b.time;
             for(int i=0;i<b.actors.size();i++)if(b.actors.get(i).id==5723)b.actors.get(i).dead=1;
         }
         // Only the first crocodile placed on frame 39 releases the vertical camera.
@@ -315,8 +314,6 @@ final class Journey {
         if(b.section==16){
             for(int i=0;i<b.actors.size();i++){
                 Battle.Actor a=b.actors.get(i);
-                if(a.id==5720)bomber(a);
-                if(a.id==5723&&a.dead>0)a.y+=5+a.dead;
                 if(a.id==4838&&train==null){train=a;train.x+=10;b.audio.loop(77);}
             }
             if(boarded&&b.time!=boardTick)rideTrain();
@@ -336,35 +333,6 @@ final class Journey {
         for(int i=0;i<b.shots.size();i++)b.shots.get(i).x+=dx;
         for(int i=0;i<b.effects.size();i++)b.effects.get(i).x+=dx;
         b.rewards.carry(dx);
-    }
-    // Stage 3 frame 105 and enemysAction04. Gun sprite 5713 fires
-    // on frames 13,17,...,37. The second placement mirrors the first.
-    void bomber(Battle.Actor a){
-        if(a.dead>0){a.y+=1+a.dead;return;}
-        a.width=99;a.height=151;
-        if(b.camX<2360)return;
-        if(ascent<0){
-            a.y+=ascent;
-            if(a.y<200)ascent+=.25f;
-            return;
-        }
-        if(++burst>=80-b.game.difficulty*20){
-            burst=0;gunTick=1;
-            gunSide=a.hp<=a.max*.5f?0:b.random.nextBoolean()?1:-1;
-            if(a.hp>a.max*.5f&&a.hp<=a.max*.75f){
-                Incoming.homing(b,5566,a.x-70*gunSide,a.y,90,4,12);
-            }
-        }
-        if(gunTick>0&&++gunTick<=37&&gunTick>=13&&gunTick%4==1){
-            float angle=30+(gunTick-13)*5;
-            for(int side=-1;side<=1;side+=2)if(gunSide==0||side==gunSide)
-                b.aimedShot(2728,a.x+side*98,a.y-42,side<0?angle:180-angle,5,5);
-        }
-        if(a.hp<=a.max*.5f&&++headTick==80){
-            headTick=0;
-            float x=b.x-b.camX,angle=x<50?180:x<245?135:x<345?90:x<540?45:0;
-            Incoming.aimed(b,5719,a.x,a.y-166,angle);
-        }
     }
     Device find(Battle.Actor a){
         for(int j=0;j<devices.size();j++)if(devices.get(j).actor==a)return devices.get(j);
@@ -432,7 +400,6 @@ final class Journey {
         }
     }
     boolean damage(Battle.Actor a,float damage){
-        if(a.id==5720)return ascent<0;
         if(a.id!=5806)return false;
         Device sw=find(a);
         if(sw==null)return true;
@@ -455,10 +422,6 @@ final class Journey {
                (b.section==8||b.section==15)&&!shaftClear);
     }
     boolean drawActor(Battle.Actor a){
-        if(a.id==5723&&bridgeDown){
-            if(a.dead<16)b.art.draw(a.id,1,0,a.x-b.camX,a.y-b.camY,1,1,-2*a.dead);
-            return true;
-        }
         if(a.id!=5806)return false;
         Device d=find(a);if(d==null)return false;
         float x=a.source.x-b.camX,y=a.source.y-b.camY;

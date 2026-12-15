@@ -172,6 +172,7 @@ final class Art {
     private RocketCrew crew;
     private Opponents jeep;
     private Truck truck;
+    private Airship airship;
     private int actorTick;
     private Pixmap photo;
     private final Affine2 shadePosition=new Affine2();
@@ -366,12 +367,13 @@ final class Art {
         float[] filter=boss!=null&&boss.red?FIGHTER_RED:a.strong?STRONG:null;
         gear=Defeat.gear(a);
         crew=a.crew;
+        airship=a instanceof Airship?(Airship)a:null;
         truck=a instanceof Truck?(Truck)a:null;
         jeep=a.id==4581?a.opponent:null;
         actorTick=tick;
         if(a.submerged&&flash==0)blue(a.id,a.frame,a.time,alpha);
         else render(a.id,a.frame,a.time,0,scale,scale,scale,alpha,dr,dg,db,0,filter);
-        gear=4;crew=null;jeep=null;truck=null;
+        gear=4;crew=null;jeep=null;truck=null;airship=null;
         int age=tick-a.contactTick;
         if(age>=0&&age<11){
             stack[0].translate(0,-a.contactHeight*.5f);
@@ -588,6 +590,10 @@ final class Art {
                     f=p.name.equals("hp1")?1:2;
                     child.m02+=(f==1?frontBar:backBar)-200;
                 }
+            }
+            if(id==5720&&airship!=null){
+                if(p.id==5713)f=p.name.equals("gun1")?airship.left:airship.right;
+                if(p.id==5692)f=airship.center;
             }
             if(p.id==6623)f=beamFrame;
             if(p.id==6681){f=cannonFrame;t=f-1;}
