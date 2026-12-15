@@ -184,6 +184,7 @@ public final class CommandoGame extends ApplicationAdapter {
         });
     }
     void go(int state){
+        if(screen==11&&state!=11)letters.bevel.clear();
         if(screen==74&&state!=74)art.setPhoto(null);
         if(screen==0){audio.stop(109);audio.stop(77);audio.stop(93);}
         art.hover=0;clock=0;binding=advance=-1;art.endClock=-1;screen=state;dialog=0;clearControls();
@@ -382,10 +383,11 @@ public final class CommandoGame extends ApplicationAdapter {
                 float x=art.clips[181].frames[slotFrame[i]-1][0].m.m02;
                 art.draw(154,1,0,x,y);
                 if(!names[i].isEmpty()){
+                    letters.bevel.portrait(art,characters[i],x+26,y+7);
                     art.draw(179,characters[i]+1,0,x+26,y+7);
                     art.draw(168,progress[i]+1,0,x+83,y+62);
                 }
-                letters.slot(batch,names[i],x,y);
+                letters.slot(batch,i,names[i],x,y);
             }
         }else if(screen==21){
             for(int i=0;i<6;i++)letters.key(batch,binding==i?"PRESS A KEY":keyNames[i],i);
