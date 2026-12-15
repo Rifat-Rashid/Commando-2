@@ -17,6 +17,7 @@ final class Lettering {
         GOLD=new Color(0xffcc00ff), INK=new Color(0x35291cff), CREDIT=new Color(0x241102ff);
     private static final Color GLOW=new Color(0xac9a7bff);
     final Face impact,keys,inventory;
+    final ProfileBevel bevel=new ProfileBevel();
 
     Lettering(){
         try(DataInputStream in=new DataInputStream(new BufferedInputStream(Gdx.files.internal("letters.bin").read()))){
@@ -31,11 +32,13 @@ final class Lettering {
         inventory.upload(true);
     }
     void dispose(){
-        impact.dispose();keys.dispose();inventory.dispose();
+        bevel.clear();impact.dispose();keys.dispose();inventory.dispose();
     }
-    void slot(SpriteBatch batch,String name,float x,float y){
+    void slot(SpriteBatch batch,int slot,String name,float x,float y){
         boolean empty=name.isEmpty();
-        impact.draw(batch,empty?"EMPTY SAVE SLOT":name,x+164,y+49,25,181,.5f,empty?EMPTY:SAVED);
+        String label=empty?"EMPTY SAVE SLOT":name;
+        bevel.name(batch,slot,impact,label,x+164,y+49);
+        impact.draw(batch,label,x+164,y+49,25,181,.5f,empty?EMPTY:SAVED);
     }
     void draft(SpriteBatch batch,String name){
         impact.shadowed(batch,name,322,254,20,181,.5f,GOLD);
@@ -110,7 +113,8 @@ final class Lettering {
             for(Glyph g:glyphs)if(g!=null&&g.w>0)
                 for(int i=0;i<g.h;i++)
                     System.arraycopy(alpha,(g.y+i)*width+g.x,pixels,(g.ySoft+border+i)*512+g.xSoft+border,g.w);
-            alpha=null;
+            // Profile names reuse the 50 px Impact coverage after the dialog closes.
+            if(em!=50)alpha=null;
             SoftMask.blur(pixels,512,height,kernel,glow?3:1);
             Pixmap map=new Pixmap(512,height,glow?Pixmap.Format.LuminanceAlpha:Pixmap.Format.Alpha);
             java.nio.ByteBuffer data=map.getPixels();
@@ -154,6 +158,30 @@ final class Lettering {
             int total=0;
             for(int i=0;i<text.length();i++)total+=advance(glyphs[index(text.charAt(i))],text,i);
             return total*size/20480f;
+        }
+        // Lettering uses 50 samples per em for this 25 px field.
+        // Composite before filtering so adjacent letters share one silhouette.
+        byte[] slotMask(String text){
+            int stride=ProfileBevel.NAME_WIDTH;
+            byte[] mask=new byte[stride*ProfileBevel.NAME_HEIGHT];
+            float length=width(text,25),sx=length>181?181/length:1;
+            float pen=stride/2f-Math.min(length,181);
+            for(int i=0;i<text.length();i++){
+                Glyph g=glyphs[index(text.charAt(i))];
+                float left=pen+g.dx*sx;
+                for(int v=0;v<g.h;v++)for(int x=(int)left;x<=left+g.w*sx;x++){
+                    float src=(x+.5f-left)/sx-.5f;
+                    int u=(int)Math.floor(src);
+                    int j=(g.y+v)*width+g.x+u;
+                    int a=u>=0&&u<g.w?alpha[j]&255:0;
+                    int b=u>=-1&&u+1<g.w?alpha[j+1]&255:0;
+                    int c=Math.round(a+(b-a)*(src-u));
+                    int k=(ProfileBevel.BASELINE+g.dy+v)*stride+x;
+                    mask[k]=(byte)(c+((255-c)*(mask[k]&255)+127)/255);
+                }
+                pen+=advance(g,text,i)*sx*50/20480f;
+            }
+            return mask;
         }
         void shadowed(SpriteBatch batch,String text,float x,float baseline,float size,float limit,float align,Color color){
             if(text.isEmpty())return;
