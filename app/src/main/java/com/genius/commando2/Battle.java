@@ -15,7 +15,7 @@ final class Battle {
     final Rewards rewards=new Rewards(this);
     static final int CAPACITY=99_999_999;
     final int[] ammo=new int[6];
-    int ammoFlash;
+    int ammoFlash,slotFlash;
     private float pointerX,pointerY;
     private int recoilX,recoilY;
     private boolean trigger,shooting,settling;
@@ -205,7 +205,7 @@ final class Battle {
         // start or a checkpoint recovery clears the injury timers.
         if(!keepMeter||n==section)hit=electric=damageFlash=0;
         section=n;map=levels.maps[mission][n];
-        actors.clear();shots.clear();effects.clear();rewards.clear();ammoFlash=recoilX=recoilY=0;
+        actors.clear();shots.clear();effects.clear();rewards.clear();slotFlash=ammoFlash=recoilX=recoilY=0;
         for(Levels.Tile t:map.tiles)t.active=false;
         x=n==1?X[mission]:map.sx;y=n==1?Y[mission]:map.sy;
         vy=camX=camY=angle=0;face=map.dir==-1?-1:1;
@@ -339,13 +339,19 @@ final class Battle {
     private boolean missionClear(){return passed==1&&section==LAST[mission];}
     void swap(int dx){
         if(intro>0||passed!=0||!hasBody())return;
-        int old=game.loadout[weapon];
+        int slot=weapon;
         for(int i=0;i<6;i++){
-            weapon=(weapon+6+dx)%6;
-            if(game.loadout[weapon]!=0)break;
+            slot=(slot+6+dx)%6;
+            if(game.loadout[slot]!=0)break;
         }
-        if(game.loadout[weapon]!=old)cycle=0;
-        ammoFlash=2;audio.play(91);
+        // Input arrives before step decrements the two-tick highlight.
+        selectSlot(slot);
+        slotFlash++;
+    }
+    private void selectSlot(int slot){
+        if(game.loadout[slot]!=game.loadout[weapon])cycle=0;
+        weapon=slot;
+        slotFlash=2;audio.play(91);
     }
     float floor(float px,float py){return floor(px,py,true);}
     private float floor(float px,float py,boolean includeProps){
@@ -410,6 +416,7 @@ final class Battle {
         }
         advanceHealth();
         if(ammoFlash>0)ammoFlash--;
+        if(slotFlash>0)slotFlash--;
         advanceInjury();
         // Foreground and grid callbacks use the position before player input.
         foregroundX=x;
@@ -524,7 +531,14 @@ final class Battle {
         }
         int duration=game.sex==0?weapons.delay[w]:weapons.altDelay[w];
         if(cycle>0&&++cycle>duration)cycle=0;
-        if(shooting&&cycle==0&&ammo[weapon]>0){
+        if(shooting&&ammo[weapon]==0){
+            // Let the last clip finish. The fallback always selects the
+            // second inventory slot and cannot fire until the next tick.
+            if(cycle==0&&random.nextBoolean()){
+                audio.play(22);
+                if(random.nextInt(10)==0)selectSlot(1);
+            }
+        }else if(shooting&&cycle==0){
             cycle=1;ammo[weapon]--;audio.weapon(w);
         }else if(shooting&&cycle==2){
             if(abs(90+angle)>30)recoilY=w<=4?-80:w==59?-10:-10*(duration-2);
@@ -1415,8 +1429,7 @@ final class Battle {
         if(section>1&&time<=116&&warning==0&&!bossInView())art.draw(1902,time,time,5,374);
         art.health(lives,min(200,frontBar),min(200,backBar),damageFlash>0);
         game.digits(score,143,9,12,1977);
-        art.draw(2029,w,0,506,31);art.ammo(2002,523,ammo[weapon],ammoFlash>0);art.ammo(2026,562,CAPACITY,ammoFlash>0);
-        art.draw(2028,1,0,0,0);
+        art.equipment(w,ammo[weapon],CAPACITY,slotFlash>0,ammoFlash>0);
         if(passed>0&&!missionClear())art.draw(388,passed,passed-1,-side,0,1+side/295,1,0);
     }
 }
