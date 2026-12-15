@@ -499,11 +499,15 @@ public final class CommandoGame extends ApplicationAdapter {
         float gap=(float)Math.sqrt(dx*dx+dy*dy)-size*.5f;
         return MathUtils.clamp(.2f+gap*.04f,.2f,1);
     }
-    void control(float x,float y,float d,String title){
-        boolean pressed=movement>=0&&((title.equals("<")&&mx<75-margin&&my<=365)||(title.equals(">")&&mx>=75-margin&&my<=365)||(title.equals("v")&&my>365));
+    void control(float x,float y,float d,String title,boolean background){
         float alpha=controlOpacity(x,y,d);
-        controlTint.set(pressed?Color.GOLD:Color.WHITE).a=alpha;
-        batch.setColor(controlTint);batch.draw(button,x-d/2,y-d/2,d,d);
+        if(background){
+            boolean pressed=movement>=0&&((title.equals("<")&&mx<75-margin&&my<=365)
+                ||(title.equals(">")&&mx>=75-margin&&my<=365)||(title.equals("v")&&my>365));
+            controlTint.set(pressed?Color.GOLD:Color.WHITE).a=alpha;
+            batch.setColor(controlTint);batch.draw(button,x-d/2,y-d/2,d,d);
+            return;
+        }
         if(title.equals("II")){
             rect(x-5,y-7,3,14,1,.94f,.77f,.95f*alpha);rect(x+2,y-7,3,14,1,.94f,.77f,.95f*alpha);
         }else if(title.length()==1){
@@ -514,13 +518,24 @@ public final class CommandoGame extends ApplicationAdapter {
                 float a=title.equals("v")?90:direction==1?0:180;
                 batch.draw(white,x+MathUtils.cosDeg(a)*size*.45f,y+MathUtils.sinDeg(a)*size*.45f-1.7f,0,1.7f,size*1.35f,3.4f,1,1,a+sign*138,0,0,1,1,false,false);
             }
-        }else center(title,x,y-6,.94f,controlTint);
+        }else{
+            controlTint.set(Color.WHITE).a=alpha;
+            center(title,x,y-6,.94f,controlTint);
+        }
     }
     void controls(){
         if(battle.restartFlash>0)rect(-left/scale,0,590+2*left/scale,400,0,0,0,.55f);
         if(battle.intro>0&&!paused)return;
-        control(38-margin,330,67,"<");control(112-margin,330,67,">");control(75-margin,375,41,"v");
-        control(544+margin,330,78,"JUMP");control(536+margin,37,55,"SWAP");control(33-margin,60,38,"II");
+        // Buttons never overlap. Batch their circles, strokes and labels by texture.
+        for(int pass=0;pass<2;pass++){
+            boolean background=pass==0;
+            control(38-margin,330,67,"<",background);
+            control(112-margin,330,67,">",background);
+            control(75-margin,375,41,"v",background);
+            control(33-margin,60,38,"II",background);
+            control(544+margin,330,78,"JUMP",background);
+            control(536+margin,37,55,"SWAP",background);
+        }
         if(paused){
             rect(-left/scale,0,590+2*left/scale,400,0,0,0,.72f);
             center("PAUSED",295,132,2);center("RESUME",295,200,1.25f);center("SELECT MISSION",295,250,1.15f);
