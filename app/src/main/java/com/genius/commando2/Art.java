@@ -224,7 +224,7 @@ final class Art {
         Part[][] frames=clips[a.id].frames;
         if(frames==null||a.frame<1||a.frame>frames.length)return null;
         for(Part p:frames[a.frame-1])
-            if((p.id==1851||p.id==4954)&&p.name.equals("g"))return p;
+            if(p.name.equals("g")&&(p.id==1851||p.id==4954||p.id==1019||p.id==1842||p.id==488))return p;
         return null;
     }
     void actor(Battle.Actor a,int tick,float x,float y,float tilt,float alpha){

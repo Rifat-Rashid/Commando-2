@@ -57,17 +57,30 @@ final class Projectiles {
     private boolean active(Battle.Actor a) {
         return a.dead==0&&(a.enemy||a.block)&&a.width>0&&a.height>0;
     }
+    // These five collision symbols have only axis-aligned placements. Keep the
+    // registration point and mirror both edges when the actor turns.
+    boolean intersects(Battle.Actor a,float left,float top,float right,float bottom) {
+        if(a.width<=0||a.height<=0)return false;
+        Art.Part p=a.id==6121||a.id==5806||a.id==6580?null:b.art.body(a);
+        if(p!=null){
+            boolean tall=p.id==1851||p.id==4954;
+            float x=a.originX()+a.face*p.m.m02,y=a.originY()+p.m.m12;
+            // Round the scaled spans to twips to remove fixed-point matrix noise.
+            float x2=x+a.face*round(20*p.m.m00*(tall?21:35))*.05f;
+            float y2=y+round(20*p.m.m11*(tall?58:35))*.05f;
+            return min(x,x2)<=right&&max(x,x2)>=left&&min(y,y2)<=bottom&&max(y,y2)>=top;
+        }
+        switch(a.id){
+            case 2741:case 5567:case 5080:case 5177:case 3984:
+                // Several entrances and evasive poses have no live body.
+                return false;
+            case 1843:return left<=a.x+15&&right>=a.x-15&&top<=a.y+15&&bottom>=a.y-15;
+            case 6121:return left<=a.x+a.width&&right>=a.x-a.width&&top<=a.y&&bottom>=a.y-a.height;
+        }
+        return left<=a.x+a.width&&right>=a.x-a.width&&top<=a.y+3&&bottom>=a.y-a.height;
+    }
     private boolean contains(Battle.Actor a,float x,float y) {
-        if(a.id==3298)return x>=a.x-46&&x<=a.x+34&&y>=a.y-170&&y<=a.y+10;
-        if(a.id==1887)return x>=a.x-79&&x<=a.x+81&&y>=a.y-22&&y<=a.y+8;
-        if(a.id==6121)return abs(x-a.x)<=a.width&&y<=a.y&&y>=a.y-a.height;
-        if(a.id==6128)return x>=a.x-73&&x<=a.x+77&&y>=a.y-18&&y<=a.y+27;
-        if(a.id==4804)return x>=a.x-10&&x<=a.x+45&&y>=a.y-232&&y<=a.y+13;
-        if(a.id==1843)return abs(x-a.x)<=15&&abs(y-a.y)<=15;
-        if(a.id==4252)return x>=a.x-14&&x<=a.x+16&&y>=a.y-16&&y<=a.y+14;
-        if(a.emitter())return abs(a.x-x)<=a.width&&y<=a.y&&y>=a.originY();
-        if(a.id==5257)return abs(a.x-x)<91&&abs(a.y-y)<55;
-        return abs(a.x-x)<a.width&&y<=a.y+3&&y>=a.y-a.height;
+        return intersects(a,x,y,x,y);
     }
     private boolean solid(float x,float y) {
         return b.levels.floor(b.mission,b.map,x,y)==y;
@@ -239,7 +252,7 @@ final class Projectiles {
         if(s.bounce<0)b.audio.play(90);
         for(int i=b.actors.size()-1;i>=0&&s.remaining>0;i--) {
             Battle.Actor a=b.actors.get(i);
-            if(!active(a)||a.x+a.width<s.x+l||a.x-a.width>s.x+r||a.y+(a.id==4252?14:0)<s.y+t||a.y-(a.id==4252?16:a.height)>s.y+bottom)continue;
+            if(!active(a)||!intersects(a,s.x+l,s.y+t,s.x+r,s.y+bottom))continue;
             apply(s,a,s.weapon==3||s.weapon==4||s.weapon==38?100:50);
             s.remaining-=s.power;
         }
