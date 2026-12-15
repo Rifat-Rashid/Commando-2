@@ -12,6 +12,7 @@ final class Fortress {
     private Battle.Actor vehicle,boss;
     private Robot robot;
     private boolean repeating,wrapped;
+    private boolean forkShown;
     private int bridge=1, door=1, launch=1, lift, beam;
     private boolean arrived, riding, landing, aboard, released;
     private int collapse,liftStart;
@@ -110,7 +111,7 @@ final class Fortress {
         case 6:
             truck();
             if(!initialized[52]||live(52,4339)||live(52,4508))return false;
-            if(door==1)b.audio.play(108);
+            if(door==1){b.audio.play(108);b.guide(2,304,213);}
             door=min(14,door+1);
             break;
         case 7:
@@ -246,6 +247,7 @@ final class Fortress {
             }else if(vines[i]>1&&vines[i]<13)vines[i]++;
         }
         if(!initialized[35]||live(35,0)){limit(2410,2870);return false;}
+        if(!forkShown){forkShown=true;b.guide(0,544,200);}
         return exit(35,"changer1",4)||exit(35,"changer2",5);
     }
 
@@ -514,10 +516,6 @@ final class Fortress {
         case 3:
             if(bridge<79)show(6491,bridge,2383,321);
             for(int i=0;i<6;i++)if(vines[i]<=12)show(i%2==0?6500:6509,vines[i],2382,VINE_Y[i]);
-            if(initialized[35]&&!live(35,0)){
-                b.art.draw(1899,0,b.time,47,200,-1,1,0);
-                b.art.draw(1899,0,b.time,544,200);
-            }
             break;
         case 4:
             show(6539,b.art.label(6539,"n1"),852,106);
@@ -529,7 +527,6 @@ final class Fortress {
             break;
         case 6:
             show(5931,door,2605,258);
-            if(door>1)b.art.draw(1899,0,b.time,304,213,1,1,90);
             break;
         case 24:
             if(!riding)show(6069,launch,887,.5f);
