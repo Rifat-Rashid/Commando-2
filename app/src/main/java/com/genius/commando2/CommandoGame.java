@@ -113,7 +113,9 @@ public final class CommandoGame extends ApplicationAdapter {
         java.util.Arrays.fill(tapped,false);
         return down;
     }
+    int resultPointer=-1;
     void clearControls(){
+        if(resultPointer!=-1){art.pressed=art.hover=0;resultPointer=-1;}
         java.util.Arrays.fill(held,false);
         java.util.Arrays.fill(tapped,false);
         jumping=previous=next=false;
@@ -171,7 +173,10 @@ public final class CommandoGame extends ApplicationAdapter {
         configure();
         weapons=new Weapons();battle=new Battle(this);
         Gdx.input.setCatchKey(BACK,true);
-        Gdx.input.setInputProcessor(new InputAdapter(){
+        Gdx.input.setInputProcessor(inputAdapter());
+    }
+    InputAdapter inputAdapter(){
+        return new InputAdapter(){
             public boolean keyDown(int key){
                 if(screen==21&&binding>=0){
                     if(key!=BACK&&key!=ESCAPE&&key!=P&&key>0&&Input.Keys.toString(key)!=null){
@@ -185,7 +190,10 @@ public final class CommandoGame extends ApplicationAdapter {
                     if(paused)return true;
                     gameKey(key,true);
                 }else if(key==ENTER){if(dialog==14)tap(300,256);else if(dialog==4)tap(350,280);else if(dialog!=0)return true;
-                    else if(screen==1)go(11);else if(screen==11)select();else tap(450,375);}
+                    else if(screen==1)go(11);else if(screen==11)select();
+                    else if(screen==62)tap(295,375);
+                    else if(screen==74||screen==87)tap(150,370);
+                    else tap(450,375);}
                 return true;
             }
             public boolean keyUp(int key){
@@ -197,12 +205,20 @@ public final class CommandoGame extends ApplicationAdapter {
                     hoverAim=true;tx=(x-left)/scale;ty=(y-top)/scale;
                     return true;
                 }
-                if(screen!=1)return false;
-                art.hover=titleButton((x-left)/scale,(y-top)/scale);
+                if(screen!=1&&screen!=62&&screen!=74&&screen!=87)return false;
+                float u=(x-left)/scale,v=(y-top)/scale;
+                art.hover=screen==1?titleButton(u,v):resultButton(u,v);
                 return true;
             }
             public boolean touchDown(int x,int y,int id,int btn){
                 float u=(x-left)/scale,v=(y-top)/scale;
+                if(screen==74||screen==87&&art.endClock>=0){
+                    if(resultPointer==-1){
+                        art.pressed=art.hover=resultButton(u,v);
+                        if(art.pressed!=0)resultPointer=id;
+                    }
+                    return true;
+                }
                 if(screen!=0){tap(u,v);return true;}
                 hoverAim=false;
                 if(paused){
@@ -216,16 +232,27 @@ public final class CommandoGame extends ApplicationAdapter {
                 return true;
             }
             public boolean touchDragged(int x,int y,int id){
+                if(id==resultPointer)art.hover=resultButton((x-left)/scale,(y-top)/scale);
                 if(id==movement){mx=(x-left)/scale;my=(y-top)/scale;}
                 if(id==shoot){tx=(x-left)/scale;ty=(y-top)/scale;}
                 return true;
             }
             public boolean touchUp(int x,int y,int id,int btn){
+                if(id==resultPointer){
+                    float u=(x-left)/scale,v=(y-top)/scale;
+                    boolean activate=resultButton(u,v)==art.pressed;
+                    touchCancelled(x,y,id,btn);
+                    if(activate)tap(u,v);
+                    return true;
+                }
+                return touchCancelled(x,y,id,btn);
+            }
+            public boolean touchCancelled(int x,int y,int id,int btn){
+                if(id==resultPointer){resultPointer=-1;art.pressed=art.hover=0;}
                 if(id==movement)movement=-1;if(id==shoot)shoot=-1;return true;
             }
-            public boolean touchCancelled(int x,int y,int id,int btn){return touchUp(x,y,id,btn);}
             public boolean scrolled(float x,float y){if(screen==0)battle.swap(y<0?-1:1);return true;}
-        });
+        };
     }
     void go(int state){
         if(screen==11&&state!=11)letters.bevel.clear();
@@ -279,6 +306,12 @@ public final class CommandoGame extends ApplicationAdapter {
         if(x<202||x>390||y<252||y>394)return 0;
         return y<305?136:y<348?141:146;
     }
+    int resultButton(float x,float y){
+        if(screen==62)return mission!=4&&advance<0&&clock>=132&&x>=198&&x<=398&&y>=354&&y<=399?424:0;
+        if(screen!=74&&(screen!=87||art.endClock<15)||y<342||y>390)return 0;
+        if(x>=62&&x<=262)return screen==74?459:474;
+        return x>=346&&x<=502?196:0;
+    }
     void tap(float x,float y){
         if(dialog==14){
             if(x>=140&&x<=343&&y>=271&&y<=304){
@@ -290,7 +323,7 @@ public final class CommandoGame extends ApplicationAdapter {
             }
             return;
         }
-        if(dialog!=0||screen!=40&&screen!=62)audio.play(53);
+        if(dialog!=0||screen!=40&&screen!=62&&screen!=74&&screen!=87)audio.play(53);
         if(dialog!=0){
             if(dialog==4&&x>=188&&x<=409&&y>125&&y<226){sex=x>295?1:0;return;}
             if(dialog==4&&x>=215&&x<410&&y>=226&&y<269){
@@ -351,17 +384,22 @@ public final class CommandoGame extends ApplicationAdapter {
                 }else equipment.tap(x-196,y-9);
                 break;
             case 62:
-                if(advance>=0)break;
-                if(mission==4){advance=0;break;}
-                if(clock<137){clock=137;break;}
-                if(x>=198&&x<=398&&y>=354&&y<=399){
-                    audio.play(53);equipment.save(false);advance=0;
-                }else equipment.tap(x-40,y-9);
+                if(advance>=0||mission==4)break;
+                if(resultButton(x,y)==424){
+                    audio.play(53);equipment.save(false);advance=0;art.hover=0;
+                }else if(clock<132)clock=137;
+                else if(clock>=137)equipment.tap(x-40,y-9);
                 break;
-            case 87:
-                if(art.endClock<0){art.endClock=0;break;}
-                if(art.endClock>14){go(1);audio.music(9);}break;
-            case 74:audio.music(9);if(x<295)select();else go(1);break;
+            case 74:case 87:
+                if(screen==87&&art.endClock<0){
+                    if(x>=0&&x<590&&y>=0&&y<400)art.endClock=0;
+                    break;
+                }
+                int action=resultButton(x,y);
+                if(action==0)break;
+                battle.score=0;audio.play(53);audio.music(9);
+                if(action==459)select();else go(1);
+                break;
             default:audio.music(9);select();
         }
     }
@@ -410,7 +448,7 @@ public final class CommandoGame extends ApplicationAdapter {
         }
         if(screen==87&&art.side>0){
             // Only reflect the outer scenery or fabric, keeping the lettering inside the stage.
-            boolean escape=art.endClock<15;
+            boolean escape=art.endClock<=0;
             int sky=escape?477:469;
             float edge=escape?1:Math.max(1,art.side/67);
             art.draw(sky,1,clock,0,0,-edge,1,0);
@@ -446,14 +484,12 @@ public final class CommandoGame extends ApplicationAdapter {
         }else if(screen==40)inventory();
         else if(screen==62){
             int frame=advance<0?Math.min(133,clock+1):(mission==4?142:133)+advance;
-            art.boxFrame=advance<0?Math.min(19,clock-118):Math.min(26,19+advance);
+            art.boxFrame=inventoryFrame();
             art.draw(425,frame,clock,0,0);
             if(mission!=4&&frame>=120&&frame<142&&art.boxFrame<=25){
                 Art.Part panel=art.clips[416].frames[art.boxFrame-1][0];
                 equipment.draw(40+panel.m.m02,9+panel.m.m12);
             }
-        }else if(screen==74||screen==87&&art.endClock>=0){
-            art.draw(196,1,0,354,350);
         }
         if(dialog!=0){
             int elapsedTicks=clock-dialogStart;
@@ -540,6 +576,12 @@ public final class CommandoGame extends ApplicationAdapter {
             rect(-left/scale,0,590+2*left/scale,400,0,0,0,.72f);
             center("PAUSED",295,132,2);center("RESUME",295,200,1.25f);center("SELECT MISSION",295,250,1.15f);
         }
+    }
+    int inventoryFrame(){
+        // Next can be pressed five ticks before the panel stops at frame 19.
+        // Only a panel already stopped there plays its exit on that press.
+        if(advance<0||clock-advance<137)return Math.min(19,clock-118);
+        return Math.min(26,19+advance);
     }
     void ending(){
         if(art.endClock>=0)art.endClock++;
