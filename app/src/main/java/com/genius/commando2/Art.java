@@ -113,7 +113,7 @@ final class Art {
     int portrait;
     private static final float[] IDENTITY={1,0,0,0, 0,1,0,0, 0,0,1,0};
     private static final float[] MONO={.3086f,.6094f,.082f,0, .3086f,.6094f,.082f,0, .3086f,.6094f,.082f,0};
-    int beamFrame;
+    int beamFrame,launchFrame=1;
     private Pixmap photo;
     void setPhoto(Pixmap pixels){
         Clip slot=clips[429];
@@ -365,6 +365,8 @@ final class Art {
                 }
             }
             if(p.id==6623)f=beamFrame;
+            if(p.id==6578){f=launchFrame;t=f-1;}
+            if(p.id==6575)f=1;
             if(id==3269&&boss!=null){
                 if(p.id==3193){f=boss.manFrame;t=boss.manTime;}
                 if(p.id==3206)t=boss.stoneTime;

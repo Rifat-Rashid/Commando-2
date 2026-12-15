@@ -54,8 +54,8 @@ final class Battle {
         boolean enemy,boss,block,noScore;
         boolean aircraft(){return id==1887||id==6128;}
         boolean emitter(){return id==5747||id==5761;}
-        float originX(){return emitter()?x-face*width:x;}
-        float originY(){return emitter()?y-height:y;}
+        float originX(){return id==6121?x+9.5f:emitter()?x-face*width:x;}
+        float originY(){return id==6121?y-13:emitter()?y-height:y;}
     }
     static class Shot {
         float x,y,vx,vy,power,gravity,accel;
@@ -66,7 +66,7 @@ final class Battle {
         float rotation(){
             if(id==2735)return age*15;
             if(enemy){
-                if(id==5774||id==3268)return 0;
+                if(id==5774||id==3268||id==1856)return 0;
                 if(id==6628)return age*40;
                 if(id==6670)return 90;
             }
@@ -245,7 +245,7 @@ final class Battle {
         for(int i=effects.size()-1;i>=0;i--){
             Effect e=effects.get(i);
             // A secondary blast can create another effect during this loop.
-            e.age=e.id==4249?time-e.born:e.age+1;
+            e.age=e.id==4249||e.id==1856||e.id==6121?time-e.born:e.age+1;
             if(e.age>=e.life)effects.remove(i);
             else if(e.id==4249&&e.age==5)Hazards.blast(this,e);
         }
@@ -428,7 +428,6 @@ final class Battle {
             case 5719:return overlaps(s,.5f,-.5f,12.5f,12.5f);
             case 5773:return overlaps(s,0,0,11,11);
             case 5774:return overlaps(s,0,-11,11,11);
-            case 6121:return overlaps(s,9.5f,-.5f,27.5f,12.5f);
             case 6670:return overlaps(s,-3,-.5f,25,12.5f);
         }
         return abs(x-s.x)<=12&&s.y<=y&&s.y>=y-bodyHeight();
@@ -443,6 +442,10 @@ final class Battle {
         for(int i=shots.size()-1;i>=0;i--){
             Shot b=shots.get(i);
             if(!b.enemy){if(projectiles.update(b))shots.remove(i);continue;}
+            if(b.id==1856){
+                if(Hazards.dropStep(this,b))shots.remove(i);
+                continue;
+            }
             b.vy+=b.gravity;
             if(b.accel!=0){float speed=(float)hypot(b.vx,b.vy);if(speed>0){b.vx+=b.accel*b.vx/speed;b.vy+=b.accel*b.vy/speed;}}
             boolean remove=++b.age>110;
@@ -558,6 +561,7 @@ final class Battle {
         if(city!=null)city.draw();
         for(int i=0;i<actors.size();i++){
             Actor a=actors.get(i);
+            if(a.id==6121&&a.dead!=0||a.id==6128&&a.frame==0)continue;
             if(a.id==4335&&(a.frame>=13&&a.frame<=15||a.frame>=30&&a.frame<=32))continue;
             if(a.id==1843||a.id==4249&&(a.dead!=0||a.hazard==null||!a.hazard.visible))continue;
             if(a.rifle!=null&&a.rifle.hidden())continue;
@@ -565,8 +569,9 @@ final class Battle {
             if(journey!=null&&journey.drawActor(a))continue;
             art.boss=a.dead==0?a.bossState:null;
             art.beamFrame=fortress==null?0:fortress.beamFrame(a);
+            if(a.id==6580)art.launchFrame=fortress.launchFrame;
             float alpha=a.id==4249?.5f:a.id==3298&&a.dead>31&&a.dead%2==1?.4f:1;
-            float tilt=a.aircraft()&&a.hp==0&&a.dead==0?2*a.face*a.time:0;
+            float tilt=a.id==6121?180:a.aircraft()&&a.hp==0&&a.dead==0?2*a.face*a.time:0;
             art.draw(a.id,a.frame,a.time,a.originX()-camX,a.originY()-camY,a.face,1,tilt,alpha);
             art.boss=null;art.beamFrame=0;
 

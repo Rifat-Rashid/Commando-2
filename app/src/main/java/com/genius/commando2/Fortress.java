@@ -15,7 +15,7 @@ final class Fortress {
     private float speed, liftX=761, liftY=322, rocketSpeed, scroll;
     private final int[] vines={1,1,1,1,1,1};
     private final int[] gas={-1,-1,-1};
-    int next;
+    int next,launchFrame=1;
 
     Fortress(Battle battle) {
         b=battle;
@@ -314,10 +314,14 @@ final class Fortress {
             Battle.Shot s=b.shots.get(i);
             if(!s.enemy)s.y+=speed;
         }
+        for(int i=0;i<b.actors.size();i++){
+            Battle.Actor a=b.actors.get(i);
+            if(a.id==6121)a.y+=speed;
+        }
         // The original repeats sky tile 145 during the ascent. Rebase by its exact height.
         if(scroll<=-1200){
             scroll+=400;b.y+=400;liftY+=400;
-            for(int i=0;i<b.actors.size();i++)if(b.actors.get(i).boss)b.actors.get(i).y+=400;
+            for(int i=0;i<b.actors.size();i++)if(b.actors.get(i).boss||b.actors.get(i).id==6121)b.actors.get(i).y+=400;
             for(int i=0;i<b.shots.size();i++)b.shots.get(i).y+=400;
             for(int i=0;i<b.effects.size();i++)b.effects.get(i).y+=400;
         }
@@ -392,10 +396,7 @@ final class Fortress {
         }
         switch(a.id){
         case 6580:
-            if(roll(80-d*20)){
-                b.shot(6121,1,a.x-86,a.y-240,-3,speed+3,12,0,0,true);
-                b.audio.play(40);
-            }
+            if(launchFrame>1||roll(80-d*20))advanceLauncher(a);
             for(int i=0;i<3;i++)if(roll(40-d*10)){
                 float x=a.x+35*i,y=a.y-140;
                 if(b.random.nextBoolean()){
@@ -433,13 +434,25 @@ final class Fortress {
         }
         for(int i=0;i<b.shots.size();i++){
             Battle.Shot s=b.shots.get(i);
-            if(s.id!=6669&&s.id!=6121)continue;
+            if(s.id!=6669)continue;
             float goal=MathUtils.atan2Deg(b.y-35-s.y,b.x-s.x);
             float angle=MathUtils.atan2Deg(s.vy-speed,s.vx);
-            float rate=(s.id==6669?2:5)+d;
+            float rate=2+d;
             angle+=MathUtils.clamp((goal-angle+540)%360-180,-rate,rate);
             s.vx=rate*MathUtils.cosDeg(angle);
             s.vy=speed+rate*MathUtils.sinDeg(angle);
+        }
+    }
+
+    void advanceLauncher(Battle.Actor a){
+        Art.Part[][] timeline=b.art.clips[6578].frames;
+        if(++launchFrame>timeline.length)launchFrame=1;
+        if(launchFrame==14||launchFrame==115)b.audio.play(68);
+        if(launchFrame<84||launchFrame>105||launchFrame%3!=0)return;
+        for(Art.Part p:timeline[launchFrame-1]){
+            if(!p.name.equals("point"))continue;
+            Hazards.launch(b,a.x-86+p.m.m02,a.y-262+p.m.m12);
+            break;
         }
     }
 
