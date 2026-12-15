@@ -184,7 +184,7 @@ final class Battle {
             if(mission==4&&t.frame==31&&camX<t.x)continue;
             // The previous panel must be within 50 px of the left edge.
             if(mission==4&&section==6&&t.frame>=51&&(fortress==null||!fortress.roadOpen()))continue;
-            if(mission==4&&t.frame==140&&t.x-camX>=640)continue;
+            if((mission==4&&t.frame==140||mission==2&&t.frame==8)&&t.x-camX>=640)continue;
             if(mission==3&&section==16&&t.frame>=109&&(journey==null||!journey.ready(t)))continue;
             t.active=true;
             wildlife.activate(mission,t);
@@ -358,7 +358,10 @@ final class Battle {
             legFace=move;
             vx=move*(duck?1.5f:6)*(water?.5f:1);
         }else vx=grounded?0:round(vx*95)/100f;
-        float nx=MathUtils.clamp(x+vx,map.minX+6,map.maxX+584);
+        // In-air coasting keeps hundredths of speed but the clip moves in twips.
+        float nx=x+vx;
+        if(!grounded&&move==0&&vx!=0)nx=(int)((round(x*20)/20.0+round(vx*100)/100.0)*20)/20f;
+        nx=MathUtils.clamp(nx,map.minX+6,map.maxX+584);
         if(elephant!=null)nx=elephant.limit(x,nx);
         if(gate!=null&&gate.time==0&&nx>=550)nx=x;
         if(fortress!=null)nx=fortress.platformLimit(nx);
@@ -371,12 +374,14 @@ final class Battle {
             if(levels.material(mission,map,ahead,y-15)==1||
                     levels.material(mission,map,ahead,y-bodyHeight())==1||Landing.blocks(this,ahead))nx=x;
         }
-        // On the train moveX_action tests the current support before translating.
-        boolean onRoof=grounded&&journey!=null&&journey.onTrain();
-        if(onRoof&&!fallen)verticalMotion();
+        // moveX_action checks standing support before translating. The fall
+        // clip then starts the jumper at +5 at the new horizontal position.
+        boolean standing=grounded&&!water&&!fallen;
+        if(standing)verticalMotion();
         x=nx;
         if(water&&mission==3&&x>levels.tiles[3][43].x+300)water=false;
-        if(!fallen&&!onRoof)verticalMotion();
+        boolean steppedOff=standing&&!grounded&&vy>0;
+        if(!fallen&&(!standing||steppedOff))verticalMotion();
         if(death>0)return;
         // Pit contact can interrupt input during the vertical step.
         if(hit>PROTECTION)fire=false;
@@ -460,6 +465,14 @@ final class Battle {
         float probe=(float)(y+vy);
         if(!grounded&&elephant!=null&&elephant.land(this))return;
         if(!grounded&&vy>=0&&Landing.rebound(this))return;
+        if(fortress!=null&&vy>=0){
+            float deck=fortress.landingSurface(x,grounded?y+10:probe);
+            if(deck!=9999){
+                if(!grounded)vx=0;
+                vy=footAdjustment(y,deck);
+                y+=vy;grounded=true;return;
+            }
+        }
         if(journey!=null&&journey.train!=null){
             if(journey.trainContact(before,probe))return;
             // The geometric roof alone cannot catch a miss at the front lip.
@@ -491,12 +504,18 @@ final class Battle {
             vy=MathUtils.clamp((float)ceil(f-y-1),-5,5);
             y+=vy;vx=0;grounded=true;
         }else if(grounded&&!water&&f<=y+10&&levels.material(mission,map,x,y+10)>0){
+            // The 2x2 material sample loses its last covered pixel before
+            // the geometric edge. An overlapping object can still support us.
+            if(levels.material(mission,map,x+1.25f,y+11.25f)<=0&&f==levels.floor(mission,map,x,y-10)){
+                grounded=false;vy=5;return;
+            }
             vy=footAdjustment(y,f);
             y+=vy;
-        }else if(vy>=0&&f<=y+(water&&grounded?10:0)
+        }else if(vy>=0&&f<=y+(grounded?10:0)
                 &&(grounded||water||f<levels.floor(mission,map,x,before))){
             y=f;vy=0;grounded=true;
         }else{
+            if(grounded&&!water)vy=5;
             grounded=false;
             if(vy<0){
                 if(levels.material(mission,map,x,y-54)==1){vy=3;return;}
