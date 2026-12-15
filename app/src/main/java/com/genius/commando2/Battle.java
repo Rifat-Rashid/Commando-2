@@ -94,6 +94,7 @@ final class Battle {
         float x,y,angle;
         boolean impact,submerged;
     }
+    private Actor gate;
     final Wildlife wildlife=new Wildlife();
     final ArrayList<Actor> actors=new ArrayList<>();
     final ArrayList<Shot> shots=new ArrayList<>();
@@ -108,7 +109,7 @@ final class Battle {
     void enter(int n){
         if(fortress!=null)fortress.dispose();
         fortress=null;journey=null;city=null;audio.stop(77);
-        wildlife.reset();
+        wildlife.reset();gate=null;
         section=n;map=levels.maps[mission][n];
         actors.clear();shots.clear();effects.clear();rewards.clear();ammoFlash=recoilX=recoilY=0;
         for(Levels.Tile t:map.tiles)t.active=false;
@@ -145,11 +146,14 @@ final class Battle {
                 spawn(p.id,p.x,p.y,p.dir,p.label,p.drop);
                 Actor actor=actors.get(actors.size()-1);
                 actor.source=p;
+                if(p.id==5806&&(p.typ==5||p.typ==6)){
+                    gate=actor;gate.frame=p.typ==5?37:46;
+                }
                 if(mission==1&&(t.frame==7||t.frame==9)&&p.id==1827)actor.submerged=true;
                 if(mission==3&&section==16&&p.id==5567&&(t.frame==110||t.frame==113))
                     actor.y=t.y-random.nextInt(100);
-                for(int[] gate:Cues.LOCKS)
-                    if(gate[0]==mission&&gate[1]==t.frame&&gate[2]==p.mode&&gate[3]==p.id&&gate[4]+t.x==p.x&&gate[5]+t.y==p.y)actor.limit=gate[6];
+                for(int[] lock:Cues.LOCKS)
+                    if(lock[0]==mission&&lock[1]==t.frame&&lock[2]==p.mode&&lock[3]==p.id&&lock[4]+t.x==p.x&&lock[5]+t.y==p.y)actor.limit=lock[6];
             }
         }
     }
@@ -200,6 +204,11 @@ final class Battle {
     void step(int move,boolean jump,boolean down,boolean fire,float aimX,float aimY){
         time++;
         if(restartFlash>0)restartFlash--;
+        // The animation stops on frame 29 or 23. Sound starts on frame 3.
+        if(gate!=null&&gate.time>0&&gate.time<(gate.frame==37?28:22)){
+            gate.time++;
+            if(gate.time==2)audio.play(108);
+        }
         if(death>0){advanceDefeat();return;}
         if(intro>0){
             if(mission==1){
@@ -239,6 +248,7 @@ final class Battle {
             vx=move*(duck?1.5f:6)*(water?.5f:1);
         }else vx=grounded?0:round(vx*95)/100f;
         float nx=MathUtils.clamp(x+vx,map.minX+6,map.maxX+584);
+        if(gate!=null&&gate.time==0&&nx>=550)nx=x;
         if(fortress!=null)nx=fortress.platformLimit(nx);
         if(journey!=null&&journey.onTrain())nx=journey.trainLimit(nx);
         float f=floor(nx,y-(grounded?10:0));
@@ -441,7 +451,7 @@ final class Battle {
         camY+=MathUtils.clamp(goal-camY,-15,15);
     }
     void exit(){
-        if(journey!=null&&journey.holdExit())return;
+        if((gate!=null&&gate.time==0)||(journey!=null&&journey.holdExit()))return;
         if(section==LAST[mission])return;
         float u=x-camX,v=y-camY;
 
@@ -560,6 +570,11 @@ final class Battle {
     Effect effect(int id,int frame,float px,float py,int life){
         Effect e=new Effect();e.id=id;e.x=px;e.y=py;e.life=life;e.frame=frame;e.born=time;effects.add(e);return e;
     }
+    // The fortress door belongs to its commander alone. In the five
+    // single-room patrol encounters the entire original squad guards it.
+    private boolean guard(Actor a){
+        return a.source!=null&&(mission==4?a.id==3984:a.id==5567||a.id==5080||a.id==5177);
+    }
     void damage(Actor a,float damage){damage(a,damage,0);}
     void damage(Actor a,float damage,int points){damage(a,damage,points,Defeat.Cause.NORMAL);}
     void damage(Actor a,float damage,int points,Defeat.Cause cause){
@@ -596,6 +611,14 @@ final class Battle {
             return;
         }
         if(a.defeat==null)audio.play(a.block?88:60+random.nextInt(4));
+        if(gate!=null&&gate.time==0&&guard(a)){
+            boolean clear=true;
+            for(int i=0;i<actors.size();i++){
+                Actor other=actors.get(i);
+                if(other.dead==0&&guard(other)){clear=false;break;}
+            }
+            if(clear)gate.time=1;
+        }
         rewards.drop(a);
         unlock(a);
         if(city!=null)city.killed(a);
@@ -712,7 +735,7 @@ final class Battle {
     void updateActors(){
         for(int i=actors.size()-1;i>=0;i--){
             Actor a=actors.get(i);
-            if(a.dead>0&&a.boss&&passed>0)continue;
+            if(a==gate||a.dead>0&&a.boss&&passed>0)continue;
             a.time++;
             if(a.dead>0){
                 if(a.defeat!=null){
@@ -819,6 +842,7 @@ final class Battle {
             if(a.id==1843||a.id==4249&&(a.dead!=0||a.hazard==null||!a.hazard.visible))continue;
             if(a.dead==0&&a.rifle!=null&&a.rifle.hidden())continue;
             if(abs(a.x-camX-295)>580||abs(a.y-camY-200)>520)continue;
+            if(a==gate){art.draw(a.id,a.frame,gate.time,a.x-camX,a.y-camY);continue;}
             if(journey!=null&&journey.drawActor(a))continue;
             if(a.id==5774&&a instanceof Incoming&&((Incoming)a).rolling()){
                 art.draw(5773,1,a.time,a.x-camX,a.y-camY,1,1,a.rotation);
