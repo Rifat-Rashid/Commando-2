@@ -379,8 +379,8 @@ final class Art {
             int f=0,t=Math.max(0,time-p.start+1);
             if(s.hold||frame!=time%n+1||p.id==899||p.id==1700)t=time;
             if(p.name.equals("r_arm")){child.rotate(aim);f=weapon;}
-            if(p.name.equals("l_arm")){child.rotate(aim*1.15f);f=1;}
-            if(id==850||id==1652)f=1+fire;
+            if(p.name.equals("l_arm")){if(weapon==3)continue;child.rotate(aim*1.15f);f=1;}
+            if(id==850||id==1652)f=Math.max(1,fire);
             if(id==2037&&p.id!=126&&p.id!=588)f=1;
             if(id==2037&&p.id==136)f=2;
             if(id==619){if(p.id==618&&!checkHints)continue;f=1;}

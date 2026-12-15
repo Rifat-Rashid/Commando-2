@@ -16,6 +16,9 @@ final class Battle {
     static final int CAPACITY=99_999_999;
     final int[] ammo=new int[6];
     int ammoFlash;
+    private float pointerX,pointerY;
+    private int recoilX,recoilY;
+    final com.badlogic.gdx.math.Affine2 hand=new com.badlogic.gdx.math.Affine2();
     final Projectiles projectiles=new Projectiles(this);
     final Random random=new Random();
     Levels.Section map;
@@ -94,7 +97,7 @@ final class Battle {
         if(fortress!=null)fortress.dispose();
         fortress=null;journey=null;city=null;audio.stop(77);
         section=n;map=levels.maps[mission][n];
-        actors.clear();shots.clear();effects.clear();rewards.clear();ammoFlash=0;
+        actors.clear();shots.clear();effects.clear();rewards.clear();ammoFlash=recoilX=recoilY=0;
         for(Levels.Tile t:map.tiles)t.active=false;
         x=n==1?X[mission]:map.sx;y=n==1?Y[mission]:map.sy;
         vy=camX=camY=angle=0;face=map.dir==-1?-1:1;
@@ -162,7 +165,7 @@ final class Battle {
             weapon=(weapon+6+dx)%6;
             if(game.loadout[weapon]!=0)break;
         }
-        cycle=0;audio.play(91);
+        cycle=recoilX=recoilY=0;ammoFlash=2;audio.play(91);
     }
     float floor(float px,float py){
         float f=levels.floor(mission,map,px,py);
@@ -246,14 +249,34 @@ final class Battle {
             if(death==0)enter(section);
             return;
         }
-        if(fire){
-            float dx=aimX+camX-x,dy=aimY+camY-(y-(duck?19:30));
-            face=dx>=0?1:-1;angle=MathUtils.atan2Deg(dy,abs(dx));
-        }else if(move!=0){face=move;angle=0;}
+        int pose=grounded?(duck?15:1)+(move==0?0:7):vy>0?37:29;
+        // Jump and fall share the same nested clip across the apex.
+        if(pose==legs||pose>=29&&legs>=29)legTime++;
+        else legTime=0;
+        legs=pose;
         int w=game.loadout[weapon];
         int duration=game.sex==0?weapons.delay[w]:weapons.altDelay[w];
         if(cycle>0&&++cycle>duration)cycle=0;
-        if(fire&&cycle==0&&ammo[weapon]>0){cycle=1;ammo[weapon]--;}
+        if(fire&&cycle==0&&ammo[weapon]>0){
+            cycle=1;ammo[weapon]--;audio.weapon(w);
+        }
+        if(fire){pointerX=aimX;pointerY=aimY;}
+        if(fire||cycle!=0){
+            float dx=pointerX+camX-x;
+            face=dx>=0?1:-1;
+            float dy=pointerY+camY-y+30;
+            // The second arm frame kicks the aim. Offsets settle in steps of
+            // ten stage pixels, even after a tap ends.
+            if(fire&&cycle==2){
+                if(abs(90+angle)>30)recoilY=w<=4?-80:w==59?-10:-10*(duration-2);
+                else recoilX=-50*face;
+            }else if(recoilX!=0)recoilX-=10*Integer.signum(recoilX);
+            else if(recoilY!=0)recoilY-=10*Integer.signum(recoilY);
+            angle=MathUtils.atan2Deg(dy+recoilY,(dx+recoilX)*face);
+        }else{
+            recoilX=recoilY=0;
+            if(move!=0){face=move;angle=0;}
+        }
         if(cycle==(game.sex==0?weapons.start[w]:weapons.altStart[w]))attack(w);
         rewards.step();
         updateActors();updateShots();
@@ -261,11 +284,6 @@ final class Battle {
         camera();activate();
         if(fortress!=null){if(fortress.step())passed=1;}
         else {journey.step();if(city!=null)city.step();exit();}
-        int pose=grounded?(duck?15:1)+(move==0?0:7):vy>0?37:29;
-        // Jump and fall share the same nested clip across the apex.
-        if(pose==legs||pose>=29&&legs>=29)legTime++;
-        else legTime=0;
-        legs=pose;
     }
     private void advanceShake(){
         if(shakeTicks>0){
@@ -404,7 +422,7 @@ final class Battle {
         if(vy<0)vy=3;
         if(death==0&&power>10){
             hit+=INJURY;
-            vx=0;cycle=0;
+            vx=0;cycle=recoilX=recoilY=0;
         }
         return true;
     }
@@ -421,18 +439,18 @@ final class Battle {
         else{hit=PROTECTION;damageFlash=2;}
     }
     void attack(int w){
-        audio.weapon(w);
-        float dx=face*MathUtils.cosDeg(angle),dy=MathUtils.sinDeg(angle);
-        float ox=x+dx*29,oy=y-(duck?21:34)+dy*29;
+        int sex=game.sex;
+        Art.Part arm=art.part(sex==0?879:1680,1,"r_arm");
+        Art.Part clip=art.part(arm.id,w,"mc");
+        // Position after movement already includes this tick's displacement.
+        hand.setToTrnRotScl(x,y-24+torsoOffset(),0,face,1).mul(arm.m).rotate(90+angle).mul(clip.m);
         if(weapons.symbol[w]==0){
-            float remaining=weapons.totalPower[w];
-            for(int i=actors.size()-1;i>=0&&remaining>0;i--){
-                Actor a=actors.get(i);
-                if((a.enemy||a.block)&&a.dead==0&&a.id!=1809)
-                    remaining-=weapons.power[w]*projectiles.hit(a,ox-42,oy-15,ox+42,oy+15,weapons.power[w],500);
-            }
+            if(w==59)hand.mul(art.part(clip.id,3,"killer").m);
+            projectiles.melee(w,hand);
             return;
         }
+        if(w==35||w==58)shakeTicks=8;
+        float ox=hand.m02,oy=hand.m12;
         for(int i=0;i<weapons.count[w];i++){
             float direction=angle+(random.nextFloat()*2-1)*weapons.spread[w]*(90+angle)/90;
             float speed=weapons.speed[w]+random.nextInt(max(1,weapons.variation[w]));
@@ -734,7 +752,7 @@ final class Battle {
             float alpha=hit>0&&hit<PROTECTION&&(PROTECTION-hit)%10<5?.6f:1;
             art.weapon=w;art.aim=90+angle;art.fire=cycle;
             art.player(game.sex==0?663:1468,legs,legTime,px-(game.sex==0?1:2),py-24,legFace,alpha,false);
-            int pose=min(10,(int)(art.aim/20)+1)+(cycle>0?10:0);
+            int pose=min(10,(int)(abs(art.aim)/20)+1)+(cycle>0?10:0);
             art.player(game.sex==0?879:1680,pose,time,px,py-24+torsoOffset(),face,alpha,false);
         }
         for(int i=0;i<shots.size();i++){
