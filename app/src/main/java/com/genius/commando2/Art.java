@@ -176,7 +176,10 @@ final class Art {
     private Pixmap photo;
     private final Affine2 shadePosition=new Affine2();
     private int shadow;
-    int hover,finalScore;
+    int hover,pressed,finalScore;
+    int buttonFrame(int id){
+        return hover!=id?1:pressed==id?3:2;
+    }
     void setPhoto(Pixmap pixels){
         Clip slot=clips[429];
         if(slot.region!=null)free(slot);
@@ -519,7 +522,13 @@ final class Art {
             if((p.id==521&&sex==0)||(p.id==558&&sex==1))continue;
             if(id==425&&p.id==419||id==416&&p.id==378)continue;
             if(id==2037&&frame==87&&endClock<0&&p.id!=588&&p.id!=469)continue;
-            if(id==2037&&(p.id==181||p.id==269||p.id==378||p.id==464||p.id==467||p.id==425))continue;
+            if(id==2037&&p.id==464){
+                // Offline Back replaces Submit at its original depth under the closing film.
+                stack[depth+1].set(m).translate(354,350);
+                render(196,buttonFrame(196),0,depth+1,r,g,b,alpha,dr,dg,db,da,matrix);
+                continue;
+            }
+            if(id==2037&&(p.id==181||p.id==269||p.id==378||p.id==467||p.id==425))continue;
             if(id!=5774&&id!=4249&&p.name.equals("g")||p.id==2051||p.id==2105||p.id==1851)continue;
             Affine2 child=stack[depth+1].setToProduct(m,p.m);
             if(id==425&&p.id==390)child.setToTrnRotScl(-side,0,0,1+2*side/590,1);
@@ -532,8 +541,7 @@ final class Art {
             if(p.name.equals("r_arm")){child.rotate(aim);f=weapon;}
             if(p.name.equals("l_arm")){if(weapon==3)continue;child.rotate(aim*1.15f);f=1;}
             if(id==850||id==1652)f=Math.max(1,fire);
-            if(id==2037&&p.id!=126&&p.id!=588)f=1;
-            if(id==2037&&p.id==hover)f=2;
+            if(id==2037&&p.id!=126&&p.id!=588||id==425&&p.id==424)f=buttonFrame(p.id);
             if(id==619){if(p.id==618&&!checkHints)continue;f=1;}
             if(p.id==415)f=sex+1;
             if(p.id==3486){child.m02-=worldOffset;f=Math.min(80,time+1);}
@@ -541,7 +549,8 @@ final class Art {
             if(p.id==521||p.id==558){
                 if(id==3498)f=Math.max(1,frame-56);
                 if(id==4585)f=Math.max(14,frame-96);
-                if(id==5807||id==587)f=Math.max(1,frame-54);
+                if(id==5807)f=Math.max(1,frame-54);
+                if(id==587)f=1+Math.max(0,time-54)%clips[p.id].frames.length;
                 if(id==6780)f=frame<100?25:frame<113?15:frame<117?16:18+frame-117;
             }
             if(p.id==588)f=endClock<0?1:Math.min(16,endClock+1);
