@@ -16,16 +16,29 @@ final class Landing {
             default:return false;
         }
     }
-    // Stop at a new side contact. A moving enemy can overlap the player,
-    // so a probe already inside that same mask must still allow escape.
+    // Only blocksAction assigns blood_all. Positive values exempt the
+    // object from jump_Action's head test, even when its sides are solid.
+    private static boolean passFromBelow(Battle.Actor a){
+        switch(a.id){
+            case 3298:case 3386:case 3472:case 4804:case 6534:case 6560:return true;
+            default:return a instanceof Breakable;
+        }
+    }
     static boolean blocks(Battle b,float ahead){
-        float y=b.y-15;
+        return blocks(b,ahead,b.y-15,b.y-15,false);
+    }
+    static boolean overhead(Battle b){
+        return blocks(b,b.x,b.y-54,(float)(b.y-b.vy),true);
+    }
+    // A probe already inside the same moving mask must allow escape.
+    private static boolean blocks(Battle b,float ahead,float y,float previousY,boolean rising){
         for(int i=b.actors.size()-1;i>=0;i--){
             Battle.Actor a=b.actors.get(i);
-            if(a.dead!=0||Math.abs(a.x-ahead)>(a.id==6518?195:180)||Math.abs(a.y-y)>240)continue;
+            if(a.dead!=0||Math.abs(a.x-ahead)>(a.id==6518?195:180)||Math.abs(a.y-y)>272)continue;
+            if(rising&&passFromBelow(a))continue;
             if(a.rifle!=null&&a.rifle.hidden())continue;
             Art.Part p=mask(b.art,a);
-            if(p!=null&&contact(b,a,p,ahead,y,true)&&!contact(b,a,p,b.x,y,true))return true;
+            if(p!=null&&contact(b,a,p,ahead,y,true)&&!contact(b,a,p,b.x,previousY,true))return true;
         }
         return false;
     }
@@ -90,8 +103,10 @@ final class Landing {
         return sample(a,p,x,y,true);
     }
     private static boolean sample(Battle.Actor a,Art.Part p,float x,float y,boolean pixel){
-        float dx=x-a.x,dy=y-a.y;
-        if(a.rotation!=0){
+        // Use the same artwork pivot and half-turn as Battle.draw.
+        float dx=x-a.originX(),dy=y-a.originY();
+        if(a.id==6121){dx=-dx;dy=-dy;}
+        else if(a.rotation!=0){
             double angle=Math.toRadians(a.rotation),c=Math.cos(angle),s=Math.sin(angle);
             float localX=(float)(dx*c+dy*s);
             dy=(float)(dy*c-dx*s);dx=localX;

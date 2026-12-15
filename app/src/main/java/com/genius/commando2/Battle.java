@@ -578,7 +578,7 @@ final class Battle {
             if(grounded&&!water)vy=5;
             grounded=false;
             if(vy<0){
-                if(solidAt(x,y-54)){vy=3;return;}
+                if(Landing.overhead(this)||solidAt(x,y-54)){vy=3;return;}
                 if(water&&(surface(x,before-5)||surface(x,before)||surface(x,before+5))){
                     water=false;
                     if(time>=splashUp)splashUp=splash(x,probe);
