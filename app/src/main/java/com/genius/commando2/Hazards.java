@@ -6,7 +6,8 @@ import static java.lang.Math.*;
 final class Hazards {
     boolean visible;
     private int state, count, wait, speed;
-    private float vx,vy,homeX;
+    private double vx,vy;
+    private float homeX;
 
     private Hazards(Battle b,Battle.Actor a){
         homeX=a.x;
@@ -15,7 +16,7 @@ final class Hazards {
             case 1887:a.width=79;a.height=22;break;
             case 6128:
                 a.width=73;a.height=18;
-                wait=590+b.random.nextInt(50);vy=2;break;
+                wait=590+b.random.nextInt(50);a.fallSpeed=2;break;
             case 4249:a.width=21;a.height=14;break;
             case 4985:
                 a.width=60;a.height=35;
@@ -80,8 +81,9 @@ final class Hazards {
             case 1887:case 6128:
                 if(a.hazard==null)a.hazard=new Hazards(b,a);
                 a.hp=0;a.width=a.height=0;a.time=a.stun=0;
-                a.frame=a.id==1887?32:27;
-                a.hazard.vy=0;
+                a.fallSpeed=0;
+                // The bomber installs its descent handler on the next tick.
+                if(a.id==6128)a.frame=27;
                 return true;
             case 5620:if(b.captor==a)b.captor=null;frame=23;sound=98;break;
             case 5747:frame=52;sound=56;break;
@@ -121,10 +123,11 @@ final class Hazards {
     }
     private void crash(Battle b,Battle.Actor a){
         boolean bomber=a.id==1887;
-        a.x-=2*a.face;
-        fall(b,a);
-        if(++a.frame<(bomber?64:51)&&vy!=0)return;
-        a.frame=bomber?66:53;
+        if(bomber&&a.time==1){a.frame=32;return;}
+        a.rotation+=2*a.face;
+        boolean landed=GuardMotion.step(b,a,-2*a.face,false,false,false);
+        if(++a.frame<(bomber?64:51)&&!landed)return;
+        a.rotation=0;a.frame=bomber?66:53;
         a.dead=1;a.time=0;
         b.audio.play(56);b.shakeTicks=8;
         b.unlock(a);
@@ -169,9 +172,10 @@ final class Hazards {
         }
     }
     private void bomber(Battle b,Battle.Actor a){
-        float dx=b.x-a.x,dy=b.y-250-a.y;
-        if(abs(dx)>10)a.x+=dx/20;
-        if(abs(dy)>20)a.y+=dy/20;
+        double dx=round(b.x*20)/20.0-round(a.x*20)/20.0;
+        double dy=round(b.y*20)/20.0-250-round(a.y*20)/20.0;
+        if(abs(dx)>10)a.x=GuardMotion.advance(a.x,dx/20);
+        if(abs(dy)>20)a.y=GuardMotion.advance(a.y,dy/20);
         if(a.frame==1){
             if(++wait>=30-b.game.difficulty*10){wait=0;a.frame=10;}
         }else if(++a.frame==25){
@@ -185,17 +189,17 @@ final class Hazards {
     private static boolean outside(Battle b,float x,float y){
         return abs(x-b.camX-295)>=295||abs(y-b.camY-150)>=250;
     }
-    static boolean dropStep(Battle b,Battle.Shot s){
+    static boolean dropStep(Battle b,Battle.Drop s){
         if(++s.age==0)return false;
         if(outside(b,s.x,s.y))return true;
-        s.vy+=s.gravity;
-        s.y+=s.vy;
+        s.fallSpeed+=.4;
+        s.vy=(float)s.fallSpeed;
+        s.y=GuardMotion.advance(s.y,s.fallSpeed);
         int material=b.levels.material(b.mission,b.map,s.x,s.y);
         if(material==-1)b.crossWater(s);
-        if(material!=1){
-            if(!b.containsPoint(s.x,s.y))return false;
-            b.enemyHit(s.power);
-        }
+        // The body check still runs after the ground check on the same tick.
+        if(b.containsPoint(s.x,s.y))b.enemyHit(s.power);
+        else if(material!=1)return false;
         b.effect(1856,9,s.x,s.y,27).submerged=s.submerged;b.audio.play(90);
         return true;
     }
@@ -224,7 +228,7 @@ final class Hazards {
     private void shellStep(Battle b,Battle.Actor a){
         if(outside(b,a.x,a.y)){a.dead=28;return;}
         a.rotation=(a.rotation+40)%360;
-        a.x+=vx;vy+=.4f;a.y+=vy;
+        a.x+=vx;vy=(float)(vy+.4f);a.y+=vy;
         double angle=toRadians(a.rotation);
         float span=15*(float)(abs(cos(angle))+abs(sin(angle)));
         if(b.hasBody()&&abs(b.x-a.x)<=12+span&&a.y+span>=b.y-b.bodyHeight()&&a.y-span<=b.y){
@@ -274,22 +278,22 @@ final class Hazards {
     }
     private void track(Battle b,Battle.Actor a){
         if(outside(b,a.originX(),a.originY())){a.dead=28;return;}
-        vx*=1.05f;
-        float dy=b.y-20-a.originY();
+        vx*=1.05;
+        double dy=round(b.y*20)/20.0-20-round(a.originY()*20)/20.0;
         if(dy>15&&vy<dy/30||dy< -15&&vy>dy/30)vy=dy/30;
-        a.x+=vx;a.y+=vy;
-        if(b.levels.material(b.mission,b.map,a.originX(),a.originY())==1){
-            intercept(b,a);
-        }else if(b.hasBody()&&abs(b.x-a.x)<=12+a.width&&a.y>=b.y-b.bodyHeight()&&a.y-a.height<=b.y){
-            b.enemyHit(12);
-            intercept(b,a);
-        }
+        a.x=GuardMotion.advance(a.originX(),vx)-9.5f;
+        a.y=GuardMotion.advance(a.originY(),vy)+13;
+        boolean contact=b.hasBody()&&abs(b.x-a.x)<=12+a.width&&a.y>=b.y-b.bodyHeight()&&a.y-a.height<=b.y;
+        if(contact)b.enemyHit(12);
+        if(contact||b.levels.material(b.mission,b.map,a.originX(),a.originY())==1)intercept(b,a);
     }
     private void plane(Battle b,Battle.Actor a){
-        if(abs(a.y-b.camY-200)>410)return;
+        // The vertical driver runs before the parent's horizontal step.
+        if(state==0?a.fallSpeed>2:a.fallSpeed< -2)state=1-state;
+        a.fallSpeed+=state==0?.2:-.2;
+        a.y=GuardMotion.advance(a.y,a.fallSpeed);
+        if(a.x-b.camX<=-100){a.frame=0;a.dead=28;return;}
         a.x-=8;
-        if(state==0?vy>2:vy< -2)state=1-state;
-        vy+=state==0?.2f:-.2f;a.y+=vy;
         if(count==0&&abs(a.x-b.camX-wait)<20){count=1;a.frame=9;}
         else if(a.frame>=9){
             if(++a.frame==17){
@@ -297,7 +301,6 @@ final class Hazards {
             }
             if(a.frame>=25)a.frame=1;
         }
-        if(a.x-b.camX< -100){a.frame=0;a.dead=28;}
     }
     private void plant(Battle b,Battle.Actor a){
         if(state==0){
@@ -356,11 +359,6 @@ final class Hazards {
         }else{
             if(a.time>=27){a.time=0;state=0;a.frame=1;}
         }
-    }
-    private void fall(Battle b,Battle.Actor a){
-        float floor=b.floor(a.x,a.y-8);
-        vy=min(15,vy+.85f);
-        if(a.y+vy>=floor){a.y=floor;vy=0;}else a.y+=vy;
     }
     static void wake(Battle b,Battle.Actor a){
         if(a.hazard==null){a.hazard=new Hazards(b,a);a.time=0;}

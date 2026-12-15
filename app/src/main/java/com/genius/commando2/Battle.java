@@ -112,6 +112,11 @@ final class Battle {
             return vx==0&&vy==0?0:MathUtils.atan2Deg(vy,vx);
         }
     }
+    // The SWF accumulates fall speed as a Number between twip writes.
+    static final class Drop extends Shot {
+        double fallSpeed;
+        Drop(float speed){fallSpeed=speed;}
+    }
     // Sprite 6473 duplicates its previous pose on each update. Five copies
     // fade independently, including those left behind after impact.
     static final class Lob extends Shot {
@@ -871,7 +876,8 @@ final class Battle {
         }
     }
     Shot shot(int id,int frame,float px,float py,float vx,float vy,float power,float g,float accel,boolean enemy){
-        Shot b=id==6473?new Lob():new Shot();b.born=time;b.id=id;b.frame=frame;b.x=px;b.y=py;b.vx=vx;b.vy=vy;b.power=power;b.gravity=g;b.accel=accel;b.enemy=enemy;b.submerged=!enemy&&water;shots.add(b);return b;
+        Shot b=id==6473?new Lob():id==1856?new Drop(vy):new Shot();
+        b.born=time;b.id=id;b.frame=frame;b.x=px;b.y=py;b.vx=vx;b.vy=vy;b.power=power;b.gravity=g;b.accel=accel;b.enemy=enemy;b.submerged=!enemy&&water;shots.add(b);return b;
     }
     Effect effect(int id,int frame,float px,float py,int life){
         Effect e=new Effect();e.id=id;e.x=px;e.y=py;e.life=life;e.frame=frame;e.born=time;effects.add(e);return e;
@@ -1051,7 +1057,7 @@ final class Battle {
                 continue;
             }
             if(b.id==1856){
-                if(Hazards.dropStep(this,b))shots.remove(i);
+                if(Hazards.dropStep(this,(Drop)b))shots.remove(i);
                 continue;
             }
             // A newly attached clip starts moving on the next enterFrame.
@@ -1252,7 +1258,7 @@ final class Battle {
             if(a.id==6763)art.cannonFrame=fortress.cannon;
             float alpha=a.id==4249?.5f:a.id==3298&&a.dead>31&&a.dead%2==1?.4f:1;
             if(a instanceof Breakable)alpha=((Breakable)a).opacity();
-            float tilt=a.id==6121?180:a.aircraft()&&a.hp==0&&a.dead==0?2*a.face*a.time:a.rotation;
+            float tilt=a.id==6121?180:a.rotation;
             art.actor(a,time,a.originX()-camX,a.originY()-camY,tilt,alpha);
             art.boss=null;art.beamFrame=0;
 
