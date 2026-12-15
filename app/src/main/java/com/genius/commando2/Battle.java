@@ -126,8 +126,6 @@ final class Battle {
         float x,y,vx,vy,power,gravity,accel;
         int id,frame,age,weapon,bounce;
         float remaining,speed;
-        Actor target;
-        int targetPart=-1;
         boolean enemy,submerged;
         int nextSplash,born;
         float scale(){return weapon==36?.75f:1;}
@@ -145,6 +143,10 @@ final class Battle {
             x=(int)(x*20)/20f;y=(int)(y*20)/20f;
         }
         @Override float rotation(){return bounce<0?0:(float)heading;}
+    }
+    static final class Seeker extends Flight {
+        Actor target;
+        int targetPart=-1,turns=100;
     }
     static final class Walker extends Flight {
         double horizontal,vertical;
@@ -1056,9 +1058,9 @@ final class Battle {
         else if(id==1856)b=new Drop(vy);
         else if(enemy||id==1256||id==1337)b=new Round();
         // Area, electric, homing and walking clips have separate movement callbacks.
-        else if(id==1046||id==1380||id==1295)b=new Shot();
+        else if(id==1046||id==1380)b=new Shot();
         else{
-            Flight f=id==1364?new Walker():new Flight();
+            Flight f=id==1364?new Walker():id==1295?new Seeker():new Flight();
             f.mirror=face<0;
             f.heading=toDegrees(atan2(vy,vx));
             if(f.heading==180)f.heading=-180;

@@ -166,13 +166,8 @@ final class Projectiles {
         if(a.crew!=null&&a.crew.left>0)return a.crew.hits(b,a,left,top,right,bottom)!=0;
         Art.Part p=b.art.body(a);
         if(p!=null)return contact(a,p,1,0,a.face,left,top,right,bottom);
-        switch(a.id){
-            case 2741:case 5567:case 5080:case 5177:case 3984:case 5620:
-            case 3093:case 3792:case 4339:case 4508:
-                // Several entrances and evasive poses have no live body.
-                return false;
-            case 1843:return left<=a.x+15&&right>=a.x-15&&top<=a.y+15&&bottom>=a.y-15;
-        }
+        if(needsBody(a.id))return false;
+        if(a.id==1843)return left<=a.x+15&&right>=a.x-15&&top<=a.y+15&&bottom>=a.y-15;
         return left<=a.x+a.width&&right>=a.x-a.width&&top<=a.y+3&&bottom>=a.y-a.height;
     }
     // check_enemy_parts uses inclusive bounds for area contact. Point tests
@@ -234,13 +229,24 @@ final class Projectiles {
         return 1;
     }
 
-    private void trace(Battle.Shot s) {
+    // Several entrances and evasive poses have no live body.
+    private static boolean needsBody(int id){
+        switch(id){
+            case 2741:case 5567:case 5080:case 5177:case 3984:case 5620:
+            case 3093:case 3792:case 4339:case 4508:return true;
+            default:return false;
+        }
+    }
+
+    private void trace(Battle.Seeker s) {
+        if(s.target!=null&&!b.actors.contains(s.target)){s.target=null;s.targetPart=-1;}
         if(s.target==null||!active(s.target)||s.targetPart>=0&&s.target.crew.hp[s.targetPart]<=0){
-            s.target=null;
-            s.targetPart=-1;
             for(int j=b.actors.size()-1;j>=0;j--){
                 Battle.Actor a=b.actors.get(j);
                 if(!active(a)||abs(a.x-b.camX-295)>=295||abs(a.y-b.camY-200)>=200)continue;
+                // Scenery can absorb a hit without being a tracking target.
+                if(a.block&&a.id!=1806||a.rifle!=null&&a.rifle.hidden())continue;
+                if(needsBody(a.id)&&b.art.body(a)==null||a.armored()&&a.frame<43)continue;
                 s.target=a;
                 s.targetPart=-1;
                 if(a.crew!=null&&a.crew.left>0){
@@ -248,20 +254,23 @@ final class Projectiles {
                         s.targetPart=k;
                         if(b.random.nextBoolean())break;
                     }
-                }
+                }else b.random.nextBoolean(); // The single-part loop also draws once.
                 if(b.random.nextBoolean())break;
             }
-        } else if(s.age<100) {
-            double heading=atan2(s.vy,s.vx);
-            float tx=s.target.x,ty=s.target.y;
-            if(s.targetPart>=0){
-                tx+=s.target.crew.x[s.targetPart];ty+=s.target.crew.y[s.targetPart];
-            }
-            double delta=atan2(ty-s.y-35,tx-s.x)-heading;
-            double degrees=toDegrees(atan2(sin(delta),cos(delta)));
-            heading+=toRadians(copySign(min(15,max(0,ceil(abs(degrees))-1)),degrees));
-            s.vx=s.speed*(float)cos(heading);s.vy=s.speed*(float)sin(heading);
+            return;
         }
+        if(--s.turns<=0)return;
+        double tx=s.target.originX(),ty=s.target.originY();
+        if(s.targetPart>=0){
+            tx+=s.target.crew.x[s.targetPart];ty+=s.target.crew.y[s.targetPart];
+        }
+        // The script chooses the turn size before it chooses the direction
+        // around zero. Crossing that seam can produce a full 15-degree step.
+        double goal=atan2(round(ty*20)-700-round(s.y*20),round(tx*20)-round(s.x*20))/.01745;
+        double diff=(goal>0?goal:goal+360)-(s.heading>0?s.heading:s.heading+360);
+        double step=min(15,max(0,ceil(abs(diff))-1));
+        s.heading+=copySign(step,diff)*(abs(diff)<180?1:-1);
+        if(abs(s.heading)>180)s.heading-=copySign(360,s.heading);
     }
 
     private boolean onShape(Levels.Tile t,double x,double y){
@@ -356,6 +365,7 @@ final class Projectiles {
         f.x=GuardMotion.advance(f.x,dx);
         f.y=GuardMotion.advance(f.y,dy);
         f.vx=(float)dx;f.vy=(float)dy;
+        if(f instanceof Battle.Seeker)return;
         f.heading=atan2(dy,dx)/.01745;
         if(f.heading>180)f.heading-=360;
         if(f.heading< -180)f.heading+=360;
@@ -432,8 +442,9 @@ final class Projectiles {
             if(s.bounce!=0){s.age++;return false;}
         }
         if((s instanceof Battle.Flight||w==3||w==4)&&s.born==b.time)return false;
-        if(abs(s.x-b.camX+b.shift-295)>=295+b.art.side||abs(s.y-b.camY-175)>=275||++s.age>300)return true;
-        if(w==38)trace(s);
+        if(s instanceof Battle.Seeker)trace((Battle.Seeker)s);
+        if(abs(s.x-b.camX+b.shift-295)>=295+b.art.side||++s.age>300)return true;
+        if(w==38?abs(s.y-b.camY-200)>=200:abs(s.y-b.camY-175)>=275)return true;
         if(w==3||w==4)return toss((Battle.Round)s);
         boolean checkGround=true;
         if(s instanceof Battle.Walker)checkGround=walk((Battle.Walker)s);
