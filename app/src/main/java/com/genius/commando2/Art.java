@@ -295,6 +295,8 @@ final class Art {
             case Battle.YELLOW:scale=0;dr=dg=1;break;
         }
         stack[0].setToTrnRotScl(x,y,tilt,a.face,1);
+        if(a instanceof Boulder&&a.frame==1)
+            stack[0].translate(0,-87).rotate(((Boulder)a).angle).translate(0,87);
         float[] filter=boss!=null&&boss.red?FIGHTER_RED:a.strong?STRONG:null;
         gear=Defeat.gear(a);
         crew=a.crew;
