@@ -369,7 +369,7 @@ final class Battle {
             float remaining=weapons.totalPower[w];
             for(int i=actors.size()-1;i>=0&&remaining>0;i--){
                 Actor a=actors.get(i);
-                if((a.enemy||a.block)&&a.dead==0&&a.id!=1809&&abs(a.x-ox)<a.width+42&&abs(a.y-oy)<a.height+15){
+                if((a.enemy||a.block)&&a.dead==0&&a.id!=1809&&projectiles.intersects(a,ox-42,oy-15,ox+42,oy+15)){
                     damage(a,weapons.power[w],500);
                     remaining-=weapons.power[w];
                 }
