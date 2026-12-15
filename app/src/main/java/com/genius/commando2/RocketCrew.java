@@ -91,7 +91,7 @@ final class RocketCrew {
             if(f<44||f>72||(f-44)%13>2)continue;
             float x=a.x+this.x[i]-79;
             float y=a.y+this.y[i]+((f-44)%13==1?8:-8);
-            Hazards.shell(b,x,y);
+            Incoming.shell(b,x,y);
         }
         return fire;
     }
@@ -134,14 +134,14 @@ final class RocketCrew {
             if(i<3){
                 if(f>=47&&f<=77&&(f-47)%10==0){
                     float dx=f==47?5:f==57?21:f==67?40:56;
-                    Hazards.missile(b,6669,a.x+x[i]+dx,a.y+y[i]-20);
+                    Incoming.missile(b,6669,a.x+x[i]+dx,a.y+y[i]-20);
                 }
             }else if(f==79){
                 for(Art.Part point:b.art.clips[6645].frames[78]){
                     if(!point.name.startsWith("p"))continue;
                     float dx=point.m.m02+(1-2*b.random.nextInt(2))*b.random.nextInt(30);
                     float dy=point.m.m12-240-b.random.nextInt(50);
-                    Hazards.missile(b,6670,a.x+x[i]+dx,a.y+dy);
+                    Incoming.missile(b,6670,a.x+x[i]+dx,a.y+dy);
                 }
             }else if(f==2||f==8||f==14||f==20||f==33||f==39||f==45||f==51)b.audio.play(38);
         }

@@ -89,7 +89,7 @@ final class Battle {
         void travel(float dx,boolean fleeing){
             if(canTravel(dx,fleeing))x+=dx;
         }
-        boolean airborneShot(){return this instanceof Incoming||id==6121||id==6628||id==6669||id==6670;}
+        boolean airborneShot(){return this instanceof Incoming||id==6121;}
         boolean armored(){return id==3359||id==4232||id==5589||id==6435;}
         boolean aircraft(){return id==1887||id==6128;}
         boolean emitter(){return id==5747||id==5761;}
@@ -521,7 +521,10 @@ final class Battle {
         float localX=x-levels.tiles[1][15].x;
         return localX>=270&&localX<350&&y>=325&&y<345&&solidAt(x,y-height);
     }
-    private enum Probe { WALL, PIT, ROUND }
+    private enum Probe { WALL, PIT, ROUND, TRACKING }
+    int shotMaterial(float px,float py,boolean tracking){
+        return terrainContact(px,py,tracking?Probe.TRACKING:Probe.ROUND);
+    }
     private boolean solidAt(float px,float py){return terrainContact(px,py,Probe.WALL)==1;}
     int pitContact(float probe){return terrainContact(x,probe,Probe.PIT);}
     // get_ground_hit checks the shape, then reads pixel (1,1) from a 2x2
@@ -530,10 +533,13 @@ final class Battle {
         Ground g=levels.ground;
         for(int i=0;i<map.tiles.size();i++){
             Levels.Tile t=map.tiles.get(i);
-            if(px<t.x||px>t.x+590||py<t.y||py>t.y+t.height)continue;
+            // Some ground shapes extend past the 590-pixel panel.
+            int margin=probe==Probe.ROUND||probe==Probe.TRACKING?10:0;
+            if(px<t.x-margin||px>t.x+590+margin||py<t.y||py>t.y+t.height)continue;
             float u=round((px-t.x)*20)/20f,v=round((py-t.y)*20)/20f;
             int shape=g.material(mission,t.frame,u,v,true);
             if(shape==0)continue;
+            if(probe==Probe.TRACKING)return 1;
             int left=g.material(mission,t.frame,u+1.25f,v+1.25f);
             if(probe==Probe.WALL){
                 if(shape==1&&left==1)return 1;
