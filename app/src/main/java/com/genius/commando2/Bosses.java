@@ -1,0 +1,260 @@
+package com.genius.commando2;
+
+import static java.lang.Math.*;
+
+/** Stage boss controllers. All timers count source frames at 35 Hz. */
+final class Bosses {
+    int manFrame=8, manTime, stoneTime;
+    boolean rolling;
+    private int mode, anger, sword, manWait, stoneWait, moveCount, repeats;
+    private boolean laughed;
+    private float home, vx, vy, targetX, targetY, previousCamera;
+    private static final String[] MOVES={"stand1","attack1","run","jump","attack2","attack4_1",
+            "attack3","attack4_2","laugh","come","run"};
+    // 5257 timeline frame, direction, and point placement (relative to parent).
+    private static final int[] BURSTS={
+        61,90,-13,156, 63,110,-38,152, 65,135,-62,143, 67,155,-77,125,
+        76,135,-62,143, 78,110,-39,152, 80,90,-13,156, 82,65,7,152,
+        84,45,32,142, 86,25,47,124, 95,45,33,142, 97,65,7,152,
+        99,90,-12,156, 101,110,-39,151, 103,135,-62,144, 105,155,-77,125,
+        114,135,-62,143, 116,110,-40,153, 118,90,-13,156
+    };
+    static void tick(Battle b,Battle.Actor a){
+        if(a.bossState==null){
+            Bosses m=a.bossState=new Bosses();
+            m.home=a.x;
+            m.previousCamera=b.camX;
+            a.time=0;
+            if(a.id==3984)m.pose(b,a,a.boss?9:10);
+            else if(a.id==5257)m.flight(b,a,1);
+            else a.frame=1;
+        }
+        if(a.stun>0)a.stun--;
+        Bosses state=a.bossState;
+        if(a.id==3269)state.cart(b,a);
+        else if(a.id==3984)state.fighter(b,a);
+        else state.aircraft(b,a);
+    }
+
+    // enemysAction20. Child 3193 and the stone thrower have independent clocks.
+    private void cart(Battle b,Battle.Actor a){
+        if(mode==0){
+            if(hypot(a.x-b.x,a.y-b.y)>=520)return;
+            rolling=true;mode=1;
+        }
+        if(mode==1){
+            a.x-=5;
+            b.x=min(b.x,a.x-85);
+            if(a.x-b.camX<475){mode=2;rolling=false;}
+            return;
+        }
+        if(a.hp<a.max/2){
+            if(++anger>250)anger=0;
+            rolling=anger>0&&anger<100||anger>=150&&anger<200;
+            if(anger>50&&anger<100)a.x-=5;
+            if(anger>150&&anger<200)a.x+=5;
+        }
+        b.x=min(b.x,a.x-85);
+        int delay=40-b.game.difficulty*10;
+        if(++sword>=delay/2){
+            sword=0;
+            if(a.x-b.x<186&&a.y-b.y<92&&a.y-b.y> -44)b.hurt(12);
+        }
+        manTime++;
+        if(manFrame==8){
+            if(++manWait>=delay){
+                manFrame=abs(a.x-b.x)<120?35:28;
+                manTime=manWait=0;
+            }
+        }else if(manFrame==28){
+            if(manTime>=4&&manTime<=22&&(manTime-4)%6==0){
+                b.audio.play(25);
+                b.shot(2728,1,a.x-126,a.y-137,-10,0,5,0,0,true);
+            }
+            if(manTime>=27){manFrame=8;manTime=0;}
+        }else{
+            if(manTime==12&&abs(b.x-a.x+104)<45&&abs(b.y-a.y+120)<48)b.hurt(10);
+            if(manTime>=34){manFrame=8;manTime=0;}
+        }
+        if(stoneTime==0){
+            if(++stoneWait>=delay){stoneWait=0;stoneTime=1;}
+        }else if(++stoneTime==37){
+            float speed=-2-4*b.random.nextFloat();
+            for(int i=0;i<(b.game.difficulty>0?5:3);i++){
+                if(i>0&&!b.random.nextBoolean())continue;
+                float dx=i==1?speed:speed+(1-i)*b.random.nextFloat();
+                b.audio.play(32);
+                b.shot(3268,1,a.x-77,a.y-210,dx,-3+b.random.nextInt(3),12,.4f,0,true);
+            }
+        }else if(stoneTime>=99)stoneTime=0;
+    }
+
+    // enemysAction32. The later rematches skip the 201-frame entrance.
+    private void pose(Battle b,Battle.Actor a,int next){
+        mode=next;a.frame=b.art.label(a.id,MOVES[next]);a.time=0;
+        if(next==3)vy=-13;
+        if(next==4)b.audio.play(71);
+        if(next==5){b.audio.play(74);vy=a.hp<a.max/2?-10-b.random.nextInt(5):0;}
+        if(next==6){b.audio.play(73);vy=0;}
+    }
+    private boolean shift(Battle b,Battle.Actor a,float speed){
+        a.x-=speed*a.face;
+        float lo=a.boss?home-440:b.camX+12;
+        float hi=a.boss?home:b.camX+578;
+        a.x=max(lo,min(hi,a.x));
+        vy=min(15,vy+.85f);
+        float floor=b.floor(a.x,a.y-8);
+        if(vy>=0&&a.y+vy>=floor){a.y=floor;vy=0;return true;}
+        a.y+=vy;return false;
+    }
+    private void blow(Battle b,Battle.Actor a){
+        if(abs(a.x-b.x)<60&&abs(a.y-b.y)<67)b.hurt(15);
+    }
+    private void wave(Battle b,Battle.Actor a,int degrees,int offset){
+        b.audio.play(49);
+        b.shot(3983,1,a.x+offset*a.face,a.y-35,(float)(-a.face*5*cos(toRadians(degrees))),
+                (float)(5*sin(toRadians(degrees))),12,0,0,true);
+    }
+    private void fighter(Battle b,Battle.Actor a){
+        boolean angry=a.hp<a.max/2;
+        float dx=a.x-b.x;
+        int frame=a.time+1,speed=8+b.game.difficulty;
+        if(a.boss)b.x=min(b.x,home);
+        if((mode==0||mode==2||mode==3)&&abs(dx)>5)a.face=dx>0?1:-1;
+        switch(mode){
+            case 9:
+                if(a.x-b.camX>460){a.time=0;return;}
+                if(frame==73)b.audio.play(72);
+                if(frame==152)b.audio.play(49);
+                if(frame>=167&&frame<=176&&(frame-167)%3==0)b.audio.play(55);
+                if(frame>=168&&frame<=177&&(frame-168)%3==0)b.audio.play(frame<174?61:62);
+                if(frame>=201)pose(b,a,0);
+                break;
+            case 10:
+                if(abs(a.x-b.camX-295)>315)return;
+                if(shift(b,a,speed)&&abs(a.x-b.camX-295)<265){
+                    if(b.random.nextInt(15)==0||abs(dx)<40)pose(b,a,0);
+                    if(abs(dx)>5)a.face=dx>0?1:-1;
+                }
+                break;
+            case 0:
+                shift(b,a,0);
+                if(frame>=28){
+                    if(angry&&!laughed)pose(b,a,8);
+                    else if(hypot(dx,a.y-b.y)<=40)pose(b,a,b.random.nextInt(3)!=0?1:5);
+                    else pose(b,a,2+b.random.nextInt(5));
+                }
+                break;
+            case 8:
+                if(frame==21)b.audio.play(72);
+                if(frame>=70){laughed=true;pose(b,a,0);}
+                break;
+            case 1:
+                if(frame==10)b.audio.play(49);
+                if(frame==16)blow(b,a);
+                if(frame>=31)pose(b,a,0);
+                break;
+            case 2:
+            case 3:
+                boolean landed=shift(b,a,mode==2?speed:speed*1.5f);
+                if(landed&&(mode==3||frame>=24))pose(b,a,0);
+                else if(mode==2&&landed&&b.random.nextInt(30)==0)pose(b,a,3);
+                else if((mode==3||landed)&&b.random.nextInt(30)==0)pose(b,a,5);
+                else if((mode==3||landed)&&b.random.nextInt(30)==0)pose(b,a,6);
+                break;
+            case 4:
+                if(frame==10){
+                    if(angry)wave(b,a,15,-48);
+                    wave(b,a,0,-48);
+                    if(angry)wave(b,a,-15,-48);
+                }
+                if(frame>=38)pose(b,a,0);
+                break;
+            case 5:
+            case 7:
+                shift(b,a,speed*(angry?2:1));
+                if(mode==5){if(frame>=7)pose(b,a,7);}
+                else{
+                    if(frame%4==1)b.audio.play(49);
+                    if(frame%4==3)blow(b,a);
+                    if(frame>=48)pose(b,a,0);
+                }
+                break;
+            case 6:
+                if(frame<=25&&frame%3==1){
+                    if(angry)wave(b,a,0,-32);
+                    blow(b,a);
+                }
+                if(frame==8)vy=-15;
+                if(frame>7&&shift(b,a,2*speed))pose(b,a,0);
+                break;
+        }
+    }
+
+    // enemysAction40. Screen-relative tracking while the level scrolls.
+    private void target(Battle b,Battle.Actor a){
+        switch(mode){
+            case 1: case 2:
+                targetX=210+b.random.nextInt(160);
+                targetY=(mode==2?-10:a.hp<a.max*.375f?160:65)+b.random.nextInt(20);
+                break;
+            case 3:
+                targetX=245+b.random.nextInt(90);
+                targetY=180+b.random.nextInt(20);
+                break;
+            default:
+                targetX=b.x-b.camX+(mode==4?100:-75);
+                targetY=140+b.random.nextInt(20);
+        }
+    }
+    private void flight(Battle b,Battle.Actor a,int next){
+        mode=next;
+        repeats=0;
+        a.frame=next==2?32:next==4?126:next==5?166:1;
+        a.time=0;
+        target(b,a);
+    }
+    private void aircraft(Battle b,Battle.Actor a){
+        boolean angry=a.hp<a.max*.375f;
+        int f=a.frame;
+        if(f==13||f==28||f==44||f==56||f==71||f==83||f==95||f==110||f==138||f==153||f==178||f==196)b.audio.play(69);
+        if(angry&&(f==7||f==9||f==11||f==13)){
+            int sign=f%4==3?-1:1;
+            b.audio.play(39);
+            b.shot(5774,1,a.x+(sign<0?-70:21),a.y-131,sign*(1+b.random.nextInt(4)),-3,15,.4f,0,true);
+        }
+        if(angry&&f==28){
+            b.audio.play(92);
+            for(int d=70;d<=110;d+=20)roundShot(b,3358,a.x+56,a.y-56,d,4,8+b.random.nextInt(5));
+        }
+        if(f>=61&&f<=118){
+            for(int i=0;i<BURSTS.length;i+=4)if(BURSTS[i]==f){
+                b.audio.play(25);
+                for(int j=-1;j<=1;j++)roundShot(b,2728,a.x+BURSTS[i+2],a.y+BURSTS[i+3],BURSTS[i+1]+4*j,j==0?6:5,5);
+            }
+        }
+        if(f==149||f==189){
+            b.audio.play(50);
+            if(abs(b.x-a.x+(f==149?90:-90))<68&&abs(b.y-a.y-125)<90)b.hurt(15);
+        }
+        if(f==30&&mode==1){
+            int side=a.x>b.x?4:5;
+            flight(b,a,a.hp>a.max*.375f?(b.random.nextBoolean()?2:side):
+                    b.random.nextInt(3)!=0?1:b.random.nextInt(3)!=0?3:side);
+            return;
+        }
+        if(f==124||f==164||f==204||f==30&&++repeats==3){flight(b,a,1);return;}
+        float dx=targetX-(a.x-b.camX),dy=targetY-(a.y-b.camY);
+        int speed=angry?6:3;
+        vx=abs(dx)<30?round(vx*95)/1000f:copySign((float)speed,dx);
+        vy=abs(dy)<30?round(vy*975)/1000f:copySign((float)speed,dy);
+        a.x+=vx+b.camX-previousCamera;previousCamera=b.camX;
+        a.y+=vy;
+        if(++moveCount==50){moveCount=0;target(b,a);}
+        a.frame=f==30?1:f+1;
+    }
+    private void roundShot(Battle b,int id,float x,float y,int degrees,int speed,int power){
+        double angle=toRadians(degrees);
+        b.shot(id,1,x,y,(float)(speed*cos(angle)),(float)(speed*sin(angle)),power,0,0,true);
+    }
+}

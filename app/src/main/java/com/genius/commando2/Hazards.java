@@ -1,0 +1,268 @@
+package com.genius.commando2;
+
+import static java.lang.Math.*;
+
+/** Per-instance stage hazards. Timing is in source frames. */
+final class Hazards {
+    boolean visible;
+    private int state, count, wait, speed;
+    private float vx,vy,homeX,homeY;
+    private boolean water,rolling;
+
+    private Hazards(Battle b,Battle.Actor a){
+        homeX=a.x;homeY=a.y;
+        if(a.stance.isEmpty())a.frame=1;
+        switch(a.id){
+            case 1887:a.width=79;a.height=22;break;
+            case 6128:a.width=73;a.height=18;wait=590+b.random.nextInt(50);break;
+            case 4249:a.width=21;a.height=14;break;
+            case 4573:
+                boolean large="rock1".equals(a.stance);
+                a.width=large?85:42;a.height=large?170:65;
+                if(!large||a.x>1000)a.hp=a.max=99999;
+                break;
+            case 4985:
+                water="water".equals(a.stance);
+                a.width=60;a.height=35;
+                a.frame=water?54:b.random.nextBoolean()?1:12;
+                if(!water&&a.source!=null&&a.source.moves<0)state=1;
+                break;
+            case 5620:a.width=20;a.height=30;break;
+            case 5644:a.width=20;a.height=70;speed=4+b.random.nextInt(3);break;
+            case 5664:
+                if(a.source!=null&&a.source.typ==2){a.frame=18;a.enemy=false;}
+                else{a.frame=1;a.hp=a.max=15*(1+b.game.difficulty);}
+                break;
+        }
+    }
+    static boolean tick(Battle b,Battle.Actor a){
+        switch(a.id){
+            case 1887:case 6128:case 4249:case 4573:case 4985:case 5620:case 5644:
+            case 5664:case 5747:case 5761:break;
+            default:return false;
+        }
+        if(a.hazard==null){a.hazard=new Hazards(b,a);a.time=0;}
+        if(a.stun>0)a.stun--;
+        float sx=a.x-b.camX,sy=a.y-b.camY;
+        if(a.id!=1887&&a.id!=6128&&a.id!=4985&&(abs(sx-295)>580||abs(sy-200)>490))return true;
+        Hazards h=a.hazard;
+        switch(a.id){
+            case 1887:
+                if(abs(sx-295)<610&&abs(sy-200)<730)h.bomber(b,a);
+                break;
+            case 6128:h.plane(b,a);break;
+            case 4249:
+                h.visible=hypot(a.x-b.x,a.y-b.y)<(b.duck?130:70);
+                if(abs(a.x-b.x)<32&&b.y>a.y-14&&b.y<a.y+48)mine(b,a);
+                break;
+            case 4573:
+                if(h.rolling){
+                    h.vx+=.15f;a.x+=h.vx;
+                    h.fall(b,a);
+                    if(sx< -300||sx>690)a.dead=28;
+                }
+                break;
+            case 4985:h.crocodile(b,a);break;
+            case 5620:h.plant(b,a);break;
+            case 5644:h.insect(b,a);break;
+            case 5664:
+                if(a.frame==18){
+                    boolean live=false;
+                    for(int i=0;i<b.actors.size();i++){
+                        Battle.Actor other=b.actors.get(i);
+                        if(other.id==5664&&other!=a&&other.dead==0){live=true;break;}
+                    }
+                    if(!live){a.dead=1;a.frame=27;b.audio.play(44);}
+                    else if(b.x>a.x+4&&b.x<a.x+84&&b.y>a.y-6&&b.y<a.y+120)shock(b,20);
+                }
+                break;
+            default:h.laser(b,a);
+        }
+        return true;
+    }
+
+    static boolean damage(Battle b,Battle.Actor a,float amount){
+        if(a.id==4573){
+            if(a.hazard==null)a.hazard=new Hazards(b,a);
+            Hazards h=a.hazard;
+            if(h.rolling)return true;
+            h.vx=copySign(2*amount,a.x-b.x+.005f);
+            a.hp-=amount;
+            if(a.hp<=0){h.rolling=true;h.vx%=5;}
+            else{
+                a.x+=h.vx;
+                if(h.homeX>1000&&"rock1".equals(a.stance))a.x=max(h.homeX-35,min(h.homeX+235,a.x));
+                h.fall(b,a);
+            }
+            return true;
+        }
+        if(a.hp>amount)return false;
+        if(a.id==4249){mine(b,a);return true;}
+        int frame,sound;
+        switch(a.id){
+            case 1887:frame=66;sound=56;break;
+            case 6128:frame=53;sound=56;break;
+            case 4985:frame=72;sound=64;break;
+            case 5620:frame=23;sound=98;break;
+            case 5644:frame=17;sound=96;break;
+            case 5664:frame=10;sound=52;break;
+            case 5747:frame=52;sound=56;break;
+            case 5761:frame=62;sound=56;break;
+            default:return false;
+        }
+        a.dead=1;a.time=0;a.frame=frame;a.hp=0;
+        b.score+=Actors.score(a.id);b.audio.play(sound);
+        if(a.id==1887||a.id==6128)b.effect(973,0,a.x,a.y,12);
+        if(!a.drop.isEmpty())b.effect(1169,a.drop.equals("food")?10:1,a.x,a.y-16,360);
+        if(b.journey!=null)b.journey.killed(a);
+        return true;
+    }
+    private static void mine(Battle b,Battle.Actor a){
+        a.dead=28;a.hp=0;
+        b.effect(4249,9,a.x,a.y,36);
+        b.effect(973,0,a.x,a.y,10);
+        b.audio.play(56);
+        if(abs(b.x-a.x)<32&&abs(b.y-a.y)<42)b.hurt(15);
+    }
+    private static void shock(Battle b,int amount){
+        if(b.hit==0){b.hurt(amount);b.audio.play(44);}
+    }
+    private void laser(Battle b,Battle.Actor a){
+        int f=a.frame=1+a.time%49;
+        if(f<29)return;
+        if(a.id==5761){
+            if(f>=38&&abs(b.x-a.x-15)<15&&b.y>=a.y+67&&b.y<=a.y+280)shock(b,15);
+        }else if(f<=37){
+            // Six samples between the two animated points (enemy action 38).
+            for(int i=0;i<=5;i++){
+                float x=a.x+15+(f-28)*40*i/15f,y=a.y+71+158*i/5f;
+                if(abs(b.x-x)<13&&y<=b.y&&y>b.y-(b.duck?32:55)){shock(b,15);break;}
+            }
+        }
+    }
+    private void bomber(Battle b,Battle.Actor a){
+        float dx=b.x-a.x,dy=b.y-250-a.y;
+        if(abs(dx)>10)a.x+=dx/20;
+        if(abs(dy)>20)a.y+=dy/20;
+        if(a.frame==1){
+            if(++wait>=30-b.game.difficulty*10){wait=0;a.frame=10;}
+        }else if(++a.frame==25){
+            b.audio.play(75);
+            b.shot(1856,1,a.x-1,a.y+32,0,3,12,0,0,true);
+        }else if(a.frame>=30){
+            if(++count>=4+b.game.difficulty){count=0;a.frame=1;}
+            else a.frame=10;
+        }
+    }
+    private void plane(Battle b,Battle.Actor a){
+        if(abs(a.y-b.camY-200)>410)return;
+        a.x-=8;
+        if(vy>2||vy< -2)state=state==0?1:0;
+        vy+=state==0?.2f:-.2f;a.y+=vy;
+        if(count==0&&abs(a.x-b.camX-wait)<20){count=1;a.frame=9;}
+        else if(a.frame>=9){
+            if(++a.frame==17){
+                b.audio.play(40);
+                b.shot(6121,1,a.x-14,a.y+29,-3,3,12,0,.1f,true);
+            }
+            if(a.frame>=25)a.frame=1;
+        }
+        if(a.x-b.camX< -100)a.dead=28;
+    }
+    private void plant(Battle b,Battle.Actor a){
+        if(state==0){
+            a.time=0;
+            if(abs(a.x-b.camX-295)<275&&abs(a.x-b.x)<21&&abs(a.y-b.y)<16){
+                b.hurt(3);b.audio.play(97);state=1;count=1;
+            }
+        }else if(state==3){
+            if(a.time>=29){state=0;a.frame=1;a.time=0;}
+        }else{
+            b.x+=(a.x-b.x)/5;b.y=a.y;b.vy=0;
+            if(state==1&&a.time>=15||state==2&&a.time>=75){
+                if(state==2){b.hurt(3);b.audio.play(97);count++;}
+                state=count>=1+b.game.difficulty?3:2;
+                a.frame=state==3?16:8;a.time=0;
+            }
+        }
+    }
+    private void insect(Battle b,Battle.Actor a){
+        if(state!=2&&abs(a.x-b.x)>5)a.face=a.x>b.x?1:-1;
+        if(state==0){
+            if(b.random.nextInt(20-b.game.difficulty*5)==0){
+                state=1;a.time=0;
+                if(b.random.nextInt(3)==0)b.audio.play(95);
+            }
+        }else if(state==1){
+            a.x-=speed*a.face;
+            if(a.time>=31){state=0;a.time=0;}
+            else if(hypot(a.x-b.x,a.y-b.y)<50){state=2;a.time=0;a.frame=9;b.audio.play(95);}
+        }else{
+            if(a.time==9&&abs(a.x-b.x)<55&&abs(a.y-b.y)<55)b.hurt(5);
+            if(a.time>=27){a.time=0;state=0;a.frame=1;}
+        }
+    }
+    private void fall(Battle b,Battle.Actor a){
+        float floor=b.floor(a.x,a.y-8);
+        vy=min(15,vy+.85f);
+        if(a.y+vy>=floor){a.y=floor;vy=0;}else a.y+=vy;
+    }
+    private void crocodile(Battle b,Battle.Actor a){
+        boolean locked=a.limit!=Integer.MIN_VALUE&&b.camX+1>=a.limit;
+        // A player against the camera stop must not push the crocodile's
+        // preferred 95 px bite distance past the edge of the playable area.
+        if(locked&&(a.x>b.camX+545||a.x<b.camX+45)){
+            boolean right=a.x>b.camX+545;
+            a.face=right?1:-1;
+            a.x+=right?-6:6;
+            a.frame=water?54:23;
+            if(!water)fall(b,a);
+            state=1;
+            return;
+        }
+        float dx=a.x-b.x,dy=a.y-b.y;
+        double distance=hypot(dx,dy);
+        if(locked&&abs(dx)>1)a.face=dx>0?1:-1;
+        if(state==2){
+            if(a.time==12&&abs(dx-95*a.face)<45&&abs(dy)<45)b.hurt(12);
+            if(a.time>=(water?27:28)){
+                state=water&&b.random.nextBoolean()?1:0;
+                a.frame=water?54:b.random.nextBoolean()?1:12;a.time=0;
+            }
+            return;
+        }
+        if(state==0){
+            if(locked)state=1;
+            if(water){
+                float next=a.x-(3+b.random.nextInt(3))*a.face;
+                if(withinWaterX(next))a.x=next;else a.face=-a.face;
+            }
+            if(distance<(water?150:250)&&a.face*dx>=0)state=1;
+            else if(a.x<b.camX){a.face=dx>0?1:-1;state=1;}
+            return;
+        }
+        if(dx*a.face<0){a.face=-a.face;state=0;return;}
+        if(distance>70&&distance<=120&&(!water||abs(dy)<30)){
+            a.frame=water?63:45;a.time=0;state=2;
+            if(water)wait=b.random.nextInt(35);
+        }else if(!water){
+            a.frame=distance<=70?34:23;
+            a.x+=(distance<=70?1:-1)*(7+b.game.difficulty)*a.face;
+            fall(b,a);
+        }else if(--wait<0){
+            float aim=95*a.face-dx;
+            if(abs(aim)>12)vx=copySign(6f,aim);
+            if(abs(dy)>8)vy=copySign(4f,-dy);
+            if(withinWaterX(a.x+vx))a.x+=vx;
+            float bottom=1130;
+            if(a.y+vy>bottom-150&&a.y+vy<bottom)a.y+=vy;
+            vx=round(vx*95)/100f;vy=round(vy*95)/100f;
+        }
+    }
+    // Stage 3 section 7, tile-local movement limits from frames 39, 42 and 43.
+    private boolean withinWaterX(float x){
+        if(homeX<590)return x>0&&x<540;
+        if(homeX<2360)return x>1180&&x<2360;
+        return x>1770&&x<2500;
+    }
+}

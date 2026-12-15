@@ -1,0 +1,675 @@
+package com.genius.commando2;
+
+import static java.lang.Math.*;
+
+/** Enemy families with distinct movement and child timeline events. */
+final class Opponents {
+    private final Battle b;
+    private final Battle.Actor a;
+    private final Levels.Spawn src;
+    private final int d;
+    private int moves, f, released, burst;
+    private float vy, speed, acceleration;
+    private boolean inAir, fixed, prone, first=true, struck;
+    private float screen;
+    private double distance;
+    private Battle.Actor[] reinforcements;
+    private Battle.Effect reticle;
+    private Battle.Shot tracer;
+    private int interval;
+    private boolean fleeing;
+
+    static boolean tick(Battle b,Battle.Actor a) {
+        switch(a.id) {
+            case 3382:case 3472:case 3792:case 4252:case 4565:
+            case 6245:case 6314:case 6415:case 6474:case 5775:
+            case 1806:case 2869:case 3093:case 3193:case 3359:case 4232:case 5589:case 6435:
+            case 3388:case 3463:case 4339:case 4508:case 4581:
+                if(a.opponent==null)a.opponent=new Opponents(b,a);
+                a.opponent.step();
+                return true;
+            default:return false;
+        }
+    }
+
+    private Opponents(Battle battle,Battle.Actor actor) {
+        b=battle;a=actor;d=b.game.difficulty;
+        src=a.source==null?new Levels.Spawn():a.source;
+        moves=src.moves;fixed=src.fixed;inAir=src.inAir;prone="grovel".equals(a.stance);
+        switch(a.id) {
+            case 3382: a.width=18;a.height=37;show(1);if(moves!=0)a.face=moves;break;
+            case 3472: a.width=19;a.height=38;show(1);break;
+            case 3792: show(src.come==1?34:1);break;
+            case 4252: interval=60+b.random.nextInt(20)-20*d;show(1);break;
+            case 4565: a.width=prone?30:16;a.height=prone?25:41;show(prone?45:1);break;
+            case 6245:case 6314:
+                a.height=41;show(moves<0?(a.id==6245?9:8):1);
+                break;
+            case 6415: reinforcements=new Battle.Actor[3+d];show(1);break;
+            case 6474: a.width=104;a.height=120;b.audio.loop(93);show(10);break;
+            case 5775: show(1);break;
+            case 1806: show(1);break;
+            case 2869:case 3193:
+                if(moves<0)advance();else rest();
+                break;
+            case 3093: show(src.come==1?1:9);break;
+            case 3359:case 4232:case 5589:case 6435:
+                a.width=70;a.height=64;
+                if(src.child==1)reinforcements=new Battle.Actor[3];
+                show(moves==-1?1:43);break;
+            case 3388: show(src.typ==2?31:1);break;
+            case 3463: a.height=86;show(1);break;
+            case 4339: a.height=41;show(b.random.nextBoolean()?8:1);break;
+            case 4508: show(src.come==-1?17:1);break;
+            case 4581:
+                speed=src.speed;a.height=87;
+                b.audio.play(82);show(1);break;
+        }
+    }
+
+    private void step() {
+        screen=a.x-b.camX;distance=hypot(a.x-b.x,a.y-b.y);f=a.time+1;
+        switch(a.id) {
+            case 3382:case 3472: barrel();break;
+            case 3792: runner();break;
+            case 4252: airborne();break;
+            case 4565: scope();break;
+            case 6245:case 6314: forest();break;
+            case 6415: elder();break;
+            case 6474: heavy();break;
+            case 5775: launcher();break;
+            case 2869:case 3193: infantry();break;
+            case 3093: officer();break;
+            case 3463: rider();break;
+            case 4508: guard();break;
+            case 3359:case 4232:case 5589:case 6435: tank();break;
+            case 1806: truck();break;
+            case 4581: jeep();break;
+            case 3388: bunker();break;
+            case 4339: window();break;
+        }
+    }
+
+    private void show(int frame) {
+        a.frame=frame;a.time=0;
+        if(a.id==2869){
+            boolean low=frame==30||frame==37||frame==45;
+            a.width=low?25:16;a.height=low?25:50;
+        }
+        if(a.id==4508) {
+            if(frame==23)b.audio.play(49);
+            if(frame==32)b.audio.play(51);
+        }
+    }
+
+    private void turn() {
+        if(a.x<b.x-5)a.face=-1;
+        else if(a.x>b.x+5)a.face=1;
+    }
+    private boolean chance(int denominator){return b.random.nextInt(denominator)==0;}
+    private boolean visible(){return abs(screen-295)<295&&abs(a.y-b.camY-200)<200;}
+
+    private boolean move(float dx) {
+        float ground=inAir?a.y:b.floor(a.x,a.y-10);
+        boolean landed=vy>=0&&ground<=a.y+10;
+        if(landed){a.y=ground;vy=0;}
+        if(dx!=0&&b.levels.floor(b.mission,b.map,a.x+dx,a.y-15)==a.y-15) {
+            if(landed&&a.id!=1806&&a.id!=4581){rest();return false;}
+        } else a.x+=landed?dx:dx/2;
+        if(!landed) {
+            vy=min(15,vy+.85f);
+            a.y+=vy;
+            if(abs(b.map.dir)!=2&&a.y-a.height-b.camY>450)a.dead=29;
+        }
+        return landed;
+    }
+
+    private void rest() {
+        switch(a.id) {
+            case 3093:show(27);break;
+            case 3792:first=false;show(b.random.nextBoolean()?19:27);break;
+            case 6245:case 6314:fleeing=false;if(chance(10))b.audio.play(107);show(1);break;
+            case 3359:case 4232:case 5589:case 6435:show(43);break;
+            case 4508:show(9);break;
+            default:show(prone?30:1);
+        }
+    }
+
+    private void fire(int id,int x,int y,int angle,int velocity,int power,int audio) {
+        b.audio.play(audio);
+        double radians=(a.face==1?angle:-(angle+180))*.01745;
+        b.shot(id,id==2728?2:1,a.x-a.face*x,a.y-y,(float)cos(radians)*(velocity+d),
+                (float)sin(radians)*(velocity+d),power+3*d,0,0,true);
+    }
+
+    /** Action-frame killer rectangle after applying both sprite translations. */
+    private boolean strike(int left,int top,int width,int height,int power) {
+        float x=(b.x-a.x)*a.face;
+        if(x<left-13||x>left+width+13||b.y<a.y+top||b.y-(b.duck?32:55)>a.y+top+height||b.hit>0)return false;
+        b.hurt(round((power+3*d)*(d+1)*.5f));
+        b.audio.play(power==12?55:99+b.random.nextInt(2));
+        return true;
+    }
+
+    // enemysAction14 and 26 share approach logic but use different mc cycles.
+    private void advance() {
+        if(moves==0)return;
+        if(a.id==3193) {
+            speed=5+d;
+            if(moves<0||b.random.nextBoolean())show(14);
+            else {vy=-8;show(21);}
+            return;
+        }
+        if(moves<0){speed=moves==-2?2.5f:5;show(moves==-2?37:8);return;}
+        while(chance(prone?3:5)&&!fixed)prone=!prone;
+        speed=prone?1:5;
+        if(prone)show(37);
+        else if(b.random.nextBoolean()&&!fixed){vy=-12;show(59);}
+        else show(8);
+    }
+
+    private void infantry() {
+        boolean light=a.id==2869;
+        int near=light?40:65;
+        switch(a.frame) {
+            case 1:case 30:
+                move(0);
+                if(light&&moves==0) {
+                    if(screen<590){moves=1;if(visible())show(prone?45:16);}
+                    return;
+                }
+                turn();
+                if(distance>=590)advance();
+                else if(distance>near) {
+                    if(chance(light?20-5*d:30-10*d)) {
+                        if(visible())show(light?(prone?45:16):28);
+                    } else if(chance(30))advance();
+                } else if(light) {
+                    if(!fixed){prone=false;show(67);}
+                } else if(b.random.nextBoolean())show(35);
+                else advance();
+                return;
+            case 8:case 14:case 21:case 37:case 59:
+                if(moves>0)turn();
+                if(move(-a.face*speed)) {
+                    screen=a.x-b.camX;
+                    if(moves<0) {
+                        if(abs(screen-295)<265) {
+                            if(chance(15)||abs(a.x-b.x)<near){moves=-moves;rest();}
+                            turn();
+                        }
+                    } else if(a.frame==59||a.frame==21||chance(40)||a.face<0&&screen>570||
+                            a.face>0&&screen<20||abs(a.x-b.x)<near)rest();
+                } else if(a.frame==59)a.time=min(15,a.time);
+                return;
+            case 16:case 45:
+                move(0);
+                if(f==10||f==22||f==34)fire(2728,prone?40:35,prone?11:34,180,6,5,25);
+                if(f>=51)rest();
+                return;
+            case 28:
+                move(0);
+                if(f==5||f==11||f==17||f==23)fire(2728,76,35,180,10,5,25);
+                if(f>=28)rest();
+                return;
+            case 67:
+                move(0);if(f==9)strike(-47,-50,50,50,12);
+                if(f>=26)rest();
+                return;
+            case 35:
+                move(0);if(f==13)strike(-54,-40,60,10,10);
+                if(f>=35)rest();
+        }
+    }
+
+    // enemysAction18
+    private void officer() {
+        switch(a.frame) {
+            case 1:case 9:
+                move(0);
+                if(f%(a.frame==1?250:10)==0&&screen<590)rest();
+                break;
+            case 27:
+                turn();move(0);
+                if(f>=20) {
+                    int choice=b.random.nextInt(3);
+                    if(choice==2)vy=-10;
+                    show(choice==0?34:choice==1?42:57);
+                }
+                break;
+            case 34:
+                move(0);
+                if(f==11||f==23)strike(-67,-50,70,50,10);
+                if(f==13||f==25)fire(3092,49,24,180,10,5,84);
+                if(f>=43)rest();
+                break;
+            case 42:
+                turn();
+                if(move(-a.face*(8+d))) {
+                    if(f%32==0)rest();
+                    else if(chance(50)){vy=-10;show(57);}
+                    else if(distance<45)show(48);
+                }
+                break;
+            case 48:
+                move(0);if(f==3)strike(-57,-50,70,50,10);
+                if(f>=20)rest();
+                break;
+            case 57:case 64:
+                if(a.frame==57)turn();
+                if(move(-a.face*(8+d)*1.25f)){rest();return;}
+                if(a.frame==57){if(distance<200)show(64);return;}
+                if(f==9||f==11||f==13)fire(3092,42,35,f==9?-145:f==11?180:145,10,5,84);
+                if(f==15)strike(-63,-57,70,50,10);
+        }
+    }
+
+    // enemysAction23
+    private void rider() {
+        switch(a.frame) {
+            case 1:
+                turn();
+                if(f>=15) {
+                    if(first||b.random.nextBoolean()){show(19);b.audio.play(86);}
+                    else show(9);
+                    first=false;
+                }
+                return;
+            case 9:case 25:
+                if(f==9)fire(2728,38,54,180,7,5,25);
+                if(move(a.frame==9?0:-a.face*(7+d))&&f%22==0) {
+                    if(a.frame==9)rest();else brake();
+                }
+                return;
+            case 19:
+                if(f%4==3)strike(-40,-58,30,50,12);
+                if(move(-a.face*(7+d))) {
+                    if(f%24==0)brake();
+                    else if(chance(30))show(25);
+                }
+                return;
+            case 35:
+                if(f==4||f==14||f==17)strike(-22,-51,30,50,12);
+                if(move(-a.face*(7+d)*.5f)&&f%25==0)rest();
+        }
+    }
+    private void brake(){show(35);b.audio.stop(86);b.audio.play(83);}
+
+    // enemysAction27
+    private void guard() {
+        switch(a.frame) {
+            case 1:
+                move(0);
+                if(screen>=550&&first)a.time=0;
+                else {
+                    first=false;
+                    if(f>=66){inAir=false;rest();}
+                }
+                break;
+            case 9:
+                turn();move(0);
+                if(f>=12) {
+                    if(distance<=40)show(23);
+                    else if(distance<80)show(32);
+                    else if(b.random.nextBoolean())show(17);
+                    else {vy=-10;show(50);}
+                }
+                break;
+            case 17:
+                if(first) {
+                    if(move(-a.face*(7+d))&&abs(screen-295)<265){
+                        if(chance(15)||abs(a.x-b.x)<40){first=false;rest();}
+                        turn();
+                    }
+                } else {
+                    turn();
+                    if(move(-a.face*(7+d)*1.5f)) {
+                        if(f%12==0)rest();
+                        else if(chance(50)){vy=-10;show(50);}
+                        else if(distance<100){vy=-7;show(41);}
+                    }
+                }
+                break;
+            case 23:case 32:
+                move(0);
+                if(f==15)b.audio.play(a.frame==23?49:51);
+                if(a.frame==23&&(f==7||f==22))strike(-56,f==7?-68:-78,50,f==7?70:80,12);
+                if(a.frame==32&&(f==5||f==18))strike(f==5?-77:-81,f==5?-62:-64,70,f==5?60:80,8);
+                if(f>=35)rest();
+                break;
+            case 41:case 50:
+                if(move(-a.face*(7+d)*1.5f)){rest();return;}
+                if(a.frame==41) {
+                    if(f==5)b.audio.play(49);
+                    if(f==7||f==10||f==13)strike(-45,-67,50,50,12);
+                } else {
+                    if(f==10)b.audio.play(49);
+                    if(f==13||f==16||f==19)strike(f==16?-75:-74,f==13?-86:f==16?-54:-41,50,f==13?80:50,8);
+                }
+        }
+    }
+    // enemysAction03. The parent itself advances from 62 through the frame 92 callback.
+    private void tank() {
+        if(a.frame==1) {
+            float floor=b.floor(a.x,a.y-10);
+            if(floor<=a.y+10){a.y=floor;show(10);}
+            else a.y+=2;
+        } else if(a.frame>=10&&a.frame<37) {
+            if(++a.frame==37)rest();
+        } else if(a.frame==43) {
+            if(moves>0){show(53);b.audio.play(93);return;}
+            if(a.face>0?screen<670:screen>-80) {
+                if(chance(50-d*15)) {
+                    show(a.id==3359?62:a.id==5589&&b.random.nextBoolean()?89:61);
+                    tankEvent();
+                }
+                if(reinforcements!=null&&chance(50)&&released<10) {
+                    for(int i=0;i<reinforcements.length;i++) {
+                        if(reinforcements[i]!=null&&reinforcements[i].dead==0)continue;
+                        b.spawn(2741,b.camX,a.y,-1,"stand","");
+                        Battle.Actor soldier=b.actors.get(b.actors.size()-1);
+                        soldier.source=new Levels.Spawn();soldier.source.moves=-1-b.random.nextInt(2);
+                        soldier.source.attacks=5;
+                        reinforcements[i]=soldier;
+                        released++;break;
+                    }
+                }
+            }
+        } else if(a.frame==53) {
+            move(-2*a.face);
+            if(a.face>0?screen<src.target:screen>src.target){moves=0;rest();}
+        } else {
+            int last=a.id==3359?92:a.frame>=89?134:87;
+            if(++a.frame>=last)rest();
+            else tankEvent();
+        }
+    }
+
+    private void truck() {
+        if(moves!=1)return;
+        a.block=false;a.enemy=true;
+        if(!struck)struck=strike(-100,-33,18,30,12);
+        move(-6-d);
+        if(screen>620&&screen<630)b.audio.play(82);
+        if(screen< -50)a.dead=29;
+    }
+
+    private void jeep() {
+        move(speed);
+        if(acceleration==0) {
+            if(speed>0&&screen>src.target||speed<0&&screen<src.target)acceleration=1;
+        } else {
+            if(speed>=abs(src.speed)){acceleration=-.25f;burst=1;}
+            else if(speed<=-abs(src.speed))acceleration=.25f;
+            speed+=acceleration;
+            if(burst>0) {
+                if(burst==5||burst==11||burst==17||burst==23) {
+                    int direction=b.x<a.x?1:-1;
+                    b.audio.play(25);
+                    b.shot(2728,2,a.x-direction*76,a.y-69,-direction*(10+d),0,5+3*d,0,0,true);
+                }
+                if(++burst>28)burst=0;
+            }
+            if(screen< -100)a.dead=29;
+        }
+    }
+
+    private void bunker() {
+        if(a.frame==1||a.frame==31) {
+            if(distance<290&&chance(20-d*5)&&visible())show(src.typ==2?40:10);
+        } else if(a.frame==10) {
+            if(f==15)fire(2728,47,32,180,5,5,25);
+            if(f>=30)show(1);
+        } else {
+            if(f==10||f==22||f==34)fire(2728,35,34,180,5,5,25);
+            if(f>=51)show(31);
+        }
+    }
+
+    private void window() {
+        if(a.frame==1) {
+            if(distance<290)first=false;
+            if(first)a.time=0;
+            else if(f>=13)show(8);
+        } else if(a.frame==8) {
+            turn();
+            if(chance(35-10*d)){if(visible())show(17);}
+            else if(chance(15))show(26);
+        } else if(a.frame==26) {
+            if(f>=24)show(8);
+        } else {
+            if(f==21) {
+                float limit=8+2*d;
+                float vx=(b.x-a.x)/45*(.9f+b.random.nextFloat()/10);
+                b.shot(2735,1,a.x-a.face*13,a.y-34,max(-limit,min(limit,vx)),-7,5+3*d,.4f,0,true);
+            }
+            if(f>=32)show(8);
+        }
+    }
+    // Action 03 advances the actor itself. Each event uses the point on that frame.
+    private void tankEvent() {
+        int n=a.frame;
+        if(a.id==3359&&n==62)fire(3358,60,54,180,6,12,92);
+        if(a.id==4232&&n>=61&&n<=69&&n%2==1)fire(2728,n%4==1?54:52,57,180,10,5,25);
+        if(a.id==6435&&n==61)
+            for(int t=170;t<=190;t+=10)fire(3358,88,57,t,6,12,92);
+        if(a.id==5589) {
+            if(n==66||n==68)fire(2728,n==66?73:47,n==66?47:45,180,10,5,25);
+            if(n==70)fire(3358,64,52,180,6,12,92);
+            if(n==115) {
+                float vx=(b.x-a.x)/45*(.9f+b.random.nextFloat()/10);
+                b.shot(2735,1,a.x-21*a.face,a.y-92,max(-6,min(6,vx)),-7,5+3*d,.4f,0,true);
+            }
+        }
+    }
+
+    // Actions 15 and 25
+    private void barrel() {
+        if(a.id==3382) {
+            if(moves==0){a.time=0;return;}
+            if(!struck)struck=strike(-18,-37,36,37,12);
+            move(-4*a.face);
+            if(a.face==1?screen< -50:screen>640)a.dead=29;
+        } else if(a.frame==1) {
+            if(first&&(a.hp<a.max||distance<200&&chance(300-100*d)))show(8);
+        } else {
+            if(f==17)b.audio.play(88);
+            if(f==25) {
+                b.spawn(2869,a.x+3,a.y-59,a.x-b.x+.015>=0?1:-1,"stand","");
+                Battle.Actor child=b.actors.get(b.actors.size()-1);
+                child.source=new Levels.Spawn();child.source.moves=-1;
+                first=false;show(1);
+            }
+        }
+    }
+
+    // Action 30
+    private void runner() {
+        if(first&&(a.frame==1||a.frame==34)) {
+            if(move(-a.face*(a.frame==1?5:7+d))&&(a.face>0?screen<src.target:screen>src.target)){
+                first=false;
+                if(a.frame==1){show(10);b.audio.play(88);}else rest();
+            }
+            return;
+        }
+        switch(a.frame) {
+            case 10:if(f>=47)rest();break;
+            case 19:case 27:
+                turn();
+                if(move(a.frame==19?0:-a.face*(7+d)*.5f)&&f%(a.frame==19?24:36)==0) {
+                    int choice=b.random.nextInt(3);
+                    if(choice==1)vy=-15;
+                    show(choice==0?42:choice==1?51:34);
+                }
+                break;
+            case 34:
+                turn();
+                if(move(-a.face*(7+d))) {
+                    if(f%32==0)rest();
+                    else if(chance(60)){vy=-15;show(51);}
+                    else if(distance<45)show(60);
+                }
+                break;
+            case 42:
+                move(0);
+                if(f==23)fire(2728,41,37,180,6,5,25);
+                if(f>=42)rest();
+                break;
+            case 51:
+                turn();
+                if(move(0)){rest();return;}
+                if(f>=19&&f<=27&&f%2==1) {
+                    b.audio.play(32);
+                    b.shot(3791,1,a.x-23*a.face,a.y-26,-a.face*(2+(f-19)*3/2),4,5+3*d,.4f,0,true);
+                }
+                break;
+            case 60:
+                move(0);
+                if(f==5)strike(-56,-36,60,10,8);
+                if(f>=23)rest();
+        }
+    }
+
+    private void airborne() {
+        if(a.face==1?screen>0:screen<590)a.x-=3*a.face;
+        else a.face=-a.face;
+        if(++burst>=interval){burst=0;fire(2728,14,-7,150,5,5,25);}
+    }
+
+    // Action 31's sight follows each axis independently and triggers the child cycle.
+    private void scope() {
+        turn();move(0);
+        double direction=atan2(b.y-a.y,b.x-a.x)/.01745;
+        if(direction>90)direction=180-direction;
+        a.frame=prone?45:direction<15?1:direction<45?12:direction<75?23:34;
+        if(burst>0){
+            if(++burst==6){b.audio.play(26);b.hurt(round(5*(d+1)*.5f));}
+            if(burst>=16)burst=0;
+        }
+        a.time=max(0,burst-1);
+        if(reticle==null) {
+            b.effect(4564,1,a.x,a.y,3);
+            reticle=b.effects.get(b.effects.size()-1);
+        }
+        reticle.life=reticle.age+3;
+        float dx=b.x-reticle.x,dy=b.y-reticle.y;
+        if(abs(dx)>5)reticle.x+=dx/(30-5*d);
+        if(abs(dy)>5)reticle.y+=dy/(30-5*d);
+        if(abs(dx)<=5&&abs(dy)<=5) {
+            reticle.frame=5;reticle.age=0;reticle.life=6;reticle=null;burst=1;a.time=0;
+        }
+    }
+
+    // Actions 42 and 43
+    private void forest() {
+        boolean small=a.id==6245;
+        int near=small?100:40, walk=small?9:8;
+        if(a.frame==1) {
+            move(0);turn();
+            if(distance>=590){if(moves!=0)show(walk);}
+            else if(distance>near) {
+                if(chance((small?20:25)-5*d)) {
+                    if(visible())show(small?17:21);
+                } else if(chance(small?80:30)&&moves!=0)show(walk);
+            } else if(small) {
+                fleeing=true;a.face=a.x<b.x?1:-1;show(walk);
+            } else {show(15);b.audio.play(105);}
+        } else if(a.frame==walk) {
+            if(!fleeing&&moves>0)turn();
+            boolean floor=move(-a.face*(6+d));
+            screen=a.x-b.camX;
+            boolean edge=a.face<0?screen>570:screen<20;
+            if(fleeing) {if(chance(25)||edge)rest();}
+            else if(floor&&moves<0) {
+                if(abs(screen-295)<265) {
+                    if(chance(15)||abs(a.x-b.x)<near){moves=-moves;rest();}
+                    turn();
+                }
+            } else if(floor&&(chance(40)||edge||abs(a.x-b.x)<near))rest();
+        } else {
+            move(0);
+            if(a.frame==15&&f==11)strike(-54,-21,60,10,8);
+            if(a.frame==17&&f==10)fire(6244,39,32,180,7,5,104);
+            if(a.frame==21&&f==15) {
+                b.audio.play(32);
+                b.shot(6313,1,a.x-47*a.face,a.y-44,-12*a.face,-4,5+3*d,.4f,0,true);
+            }
+            if(f>=(a.frame==15?35:a.frame==17?29:27))rest();
+        }
+    }
+
+    private void elder() {
+        if(a.frame==1) {
+            move(0);turn();
+            if(f>=18) {
+                int choice=b.random.nextInt(3);
+                if(choice==2)vy=-15;
+                show(choice==0?23:choice==1?16:8);
+            }
+        } else if(a.frame==8) {
+            turn();if(move(-a.face*(6+d)*1.25f))rest();
+        } else {
+            move(0);
+            if(a.frame==16&&f==19)fire(6414,46,32,180,10,15,50);
+            if(a.frame==23&&(f==7||f==16||f==26)) {
+                strike(-29,-35,20,10,8);
+                if(released<15+d*10)for(int k=0;k<reinforcements.length;k++) {
+                    if(reinforcements[k]!=null&&reinforcements[k].dead==0)continue;
+                    int pick=b.random.nextInt(4),side=pick%2;
+                    b.spawn(pick<2?6314:6245,b.camX+590*side,a.y,side==0?1:-1,"stand","");
+                    Battle.Actor child=b.actors.get(b.actors.size()-1);
+                    child.source=new Levels.Spawn();child.source.moves=1;
+                    reinforcements[k]=child;released++;break;
+                }
+            }
+            if(f>=(a.frame==16?40:39))rest();
+        }
+    }
+
+    // Action 09
+    private void heavy() {
+        if(tracer!=null){
+            if(!b.shots.contains(tracer))tracer=null;
+            else {
+                double delta=atan2(b.y-35-tracer.y,b.x-tracer.x)-atan2(tracer.vy,tracer.vx);
+                double rate=max(-5,min(5,toDegrees(atan2(sin(delta),cos(delta)))));
+                double heading=atan2(tracer.vy,tracer.vx)+toRadians(rate);
+                tracer.vx=(7+d)*(float)cos(heading);tracer.vy=(7+d)*(float)sin(heading);
+            }
+        }
+        if(a.frame==10) {
+            move(-3);
+            if(screen<=460){b.audio.stop(93);show(1);}
+            return;
+        }
+        if(a.frame==1) {
+            if(++burst>=50-15*d){burst=0;show(18);}
+            return;
+        }
+        int n=++a.frame;
+        if(n==28)for(int angle=170;angle<=190;angle+=10)fire(3358,133,76,angle,6,15,92);
+        if(n==50)show(52);
+        if(n>=60&&n<=72&&n%2==0) {
+            float vx=(b.x<a.x?-1:1)*(3+b.random.nextInt(3))-1.5f+(n-60)*.375f;
+            b.audio.play(92);
+            b.shot(6473,1,a.x-83,a.y-120,vx,-8,15+3*d,.4f,0,true);
+        }
+        if(n==82)show(a.hp>400*(d+1)?1:84);
+        if(n==118) {
+            fire(6465,-47,182,-103,7,45,40);
+            tracer=b.shots.get(b.shots.size()-1);
+        }
+        if(n==142)show(a.hp>200*(d+1)?1:b.random.nextBoolean()?18:b.random.nextBoolean()?52:84);
+    }
+
+    private void launcher() {
+        if(first) {
+            a.time=0;
+            if(b.cycle>0&&b.game.loadout[b.weapon]>=15)first=false;
+        } else if(++burst>=50-d*10) {
+            burst=0;a.time=0;
+            b.audio.play(39);
+            b.shot(5773,1,a.x-38*a.face,a.y-15,-2*a.face,0,12,0,0,true);
+        } else a.time=min(29,a.time);
+    }
+}

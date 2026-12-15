@@ -1,0 +1,276 @@
+package com.genius.commando2;
+import static java.lang.Math.*;
+import com.badlogic.gdx.math.MathUtils;
+import java.util.ArrayList;
+
+/** Camera key points and scripted scenery for the first three missions. */
+final class Journey {
+    final Battle b;
+    final ArrayList<int[]> steps=new ArrayList<>();
+    final ArrayList<int[]> camera=new ArrayList<>();
+    final int[] chickX={450,455,465,470,475,477,482,488};
+    final int[] chickY={298,299,298,297,298,299,298,299};
+    final float[] drift=new float[8];
+    float rooster=435,target;
+    int face=-1,roostTime,roostPose=1;
+    boolean boarded,bridgeDown,shaftClear,doorOpen,spikes;
+    final ArrayList<Device> devices=new ArrayList<>();
+    static final class Device {
+        Battle.Actor actor;
+        int type,power,offset,flash;
+        boolean open;
+        Device(Battle.Actor a){
+            actor=a;type=a.source.typ;
+            a.frame=1+9*(type-1);
+            if(type==3||type==4){
+                a.enemy=true;a.width=15;a.height=30;
+                a.x+=type==3?6:5;a.y+=type==3?33:40;
+            }
+            if(type==7){a.enemy=true;a.width=45;a.height=200;a.x+=60;a.y+=16;}
+        }
+    }
+    Battle.Actor train;
+    float ascent=-4;
+    int burst,gunSide,gunTick,headTick;
+    Journey(Battle battle){
+        b=battle;
+        if(b.mission==3){
+            if(b.section==7)b.map.dir=2;
+            devices();
+        }
+        for(int[] c:Cues.CAMERA)if(c[0]==b.mission&&c[1]==b.section)camera.add(c);
+        for(int[] s:Cues.STEPS){
+            Levels.Tile t=b.levels.tiles[b.mission][s[1]];
+            if(s[0]==b.mission&&b.map.tiles.contains(t))steps.add(new int[]{s[2],s[3]+t.x,s[4]+t.y,s[5]});
+        }
+        for(int i=0;i<8;i++)drift[i]=b.random.nextFloat();
+        if(b.mission==2&&b.section==1){
+            b.spawn(4281,118,188,1,"","");
+            b.spawn(1827,80,200,1,"","");
+            b.spawn(4144,410,302,1,"","");
+            b.spawn(4335,460,88,1,"","");
+            b.spawn(4273,485,362,1,"stand","");
+            b.spawn(4266,179,358,-1,"stand","");
+        }
+    }
+    static final int[] WIDTH={0,146,108,88,66,36,23,146,118,80};
+    float floor(float x,float y){
+        float f=9999;
+        for(int i=0;i<steps.size();i++){
+            int[] p=steps.get(i);
+            float top=p[2]+(p[0]==3291?-39:13),left=p[1]+(p[0]==3291?-174:0);
+            if(p[0]==5683)left+=p[3]==7?4:p[3]==8?8:p[3]==9?3:0;
+            // The foot can overlap the landing strip at the apex of a jump.
+            if(x>=left&&x<=left+(p[0]==3291?342:WIDTH[p[3]])&&y<=top+(p[0]==5683?11:0))f=min(f,top);
+        }
+        if(b.mission==3){
+            for(int i=0;i<b.actors.size();i++){
+                Battle.Actor a=b.actors.get(i);
+                if(a.id==5806&&a.source.typ==1){
+                    Device d=find(a);
+                    float left=a.x+10+(d==null?0:d.offset);
+                    if(x>=left&&x<=left+230&&y<=a.y+22)f=min(f,a.y+11);
+                }
+                if(a.id==5723&&!bridgeDown&&x>=a.x+16&&x<=a.x+372&&y<=a.y+17)f=min(f,a.y+17);
+                if(a.id==4838&&x>=a.x-322&&x<=a.x+189&&y<=a.y-176)f=min(f,a.y-176);
+            }
+        }
+        return f;
+    }
+    boolean track(){
+        if(b.mission==3){
+            // The scroll direction changes at the shaft. In particular a jump
+            // to a right-hand ledge must not scroll the left ledges away.
+            int anchor=b.section==8?1180:b.section==9?1770:b.section==15?590:b.section==16?2360:-1;
+            if(anchor>=0&&!boarded&&!shaftClear){
+                if(b.section==8&&b.y<=-1400&&b.grounded)shaftClear=true;
+                b.camX=min(anchor,b.camX);
+                int right=b.section==8?520:b.section==9?470:b.section==15&&b.y> -1270?410:b.section==16?330:585;
+                b.x=min(b.x,anchor+right);
+                if(b.section==9&&b.y>400)b.x=max(b.x,anchor+75);
+                if(b.section==8&&b.y<90)b.x=max(b.x,anchor+125);
+                if(b.section==15&&b.y<90)b.x=max(b.x,anchor+155);
+                if(b.section==16&&!bridgeDown){b.camY=0;return true;}
+                if(b.camX>=anchor){
+                    float goal=MathUtils.clamp(b.y-210,b.map.minY,b.map.maxY);
+                    b.camY+=MathUtils.clamp(goal-b.camY,-15,15);
+                    return true;
+                }
+                return false;
+            }
+        }
+        if(camera.isEmpty())return false;
+        if(b.mission==3&&b.section==7&&!boarded)return false;
+        for(int i=0;i<camera.size();i++){
+            int[] p=camera.get(i);if(b.camX>p[2])target=p[3];
+        }
+        float d=target-b.camY;
+        b.camY+=abs(d)<=2?d:signum(d)*max(1,abs(d)/30);
+        return true;
+    }
+    void killed(Battle.Actor a){
+        if(a.id==3386){
+            boolean hut=a.x<9000;
+            b.spawn(hut?3359:3093,a.x,a.y,1,"stand",hut?"weapon":"");
+            Battle.Actor tank=b.actors.get(b.actors.size()-1);
+            tank.limit=a.limit;tank.source=new Levels.Spawn();tank.source.child=1;tank.source.typ=1;tank.source.come=1;
+        }
+        if(b.mission==3&&(b.section==9&&a.id==1806||b.section==15&&(a.id==5589||a.id==6435))){
+            shaftClear=true;b.arrow=61;
+        }
+        if(a.id==5720){
+            bridgeDown=true;a.frame=9;
+            for(int i=0;i<b.actors.size();i++)if(b.actors.get(i).id==5723)b.actors.get(i).dead=1;
+        }
+        if(a.id==4985&&b.section==7&&!boarded){boarded=true;target=800;b.map.dir=1;}
+    }
+    void step(){
+        if(b.mission==1&&b.section==1){
+            if(b.cycle>0&&roostPose!=18){roostPose=18;roostTime=0;}
+            if(++roostTime>50+b.random.nextInt(50)&&roostPose!=18){
+                roostPose=roostPose==1?9:1;roostTime=0;
+            }
+            if(roostPose!=1){
+                if(rooster<310)face=-1;else if(rooster>560)face=1;
+                rooster-=face*(roostPose==18?4:1);
+                if(roostPose==18&&roostTime>65)roostPose=1;
+            }
+        }
+        if(b.mission!=3)return;
+        devices();
+        if(b.section==16){
+            for(int i=0;i<b.actors.size();i++){
+                Battle.Actor a=b.actors.get(i);
+                if(a.id==5720)bomber(a);
+                if(a.id==5723&&a.dead>0)a.y+=5+a.dead;
+                if(a.id==4838&&train==null){train=a;b.audio.loop(77);}
+            }
+            if(train!=null){
+                if(!boarded&&bridgeDown&&b.y>825&&train.x<2655)train.x+=10;
+                if(!boarded&&b.x>=train.x-322&&b.x<=train.x+189&&abs(b.y-train.y+176)<12){
+                    boarded=true;target=1200;b.audio.play(76);
+                }
+                if(boarded){
+                    float advance=min(10,7965-train.x);
+                    train.x+=advance;
+                    b.x=MathUtils.clamp(b.x+advance,train.x-290,train.x+189);
+                    b.camX=Levels.clampX(b.map,train.x-295);
+                    if(advance>0&&train.x==7965)b.audio.stop(77);
+                }
+            }
+        }
+    }
+    // Stage 3 frame 105 and enemysAction04. Gun sprite 5713 fires
+    // on frames 13,17,...,37. The second placement mirrors the first.
+    void bomber(Battle.Actor a){
+        if(a.dead>0){a.y+=1+a.dead;return;}
+        a.width=99;a.height=151;
+        if(b.camX<2360)return;
+        if(ascent<0){
+            a.y+=ascent;
+            if(a.y<200)ascent+=.25f;
+            return;
+        }
+        if(++burst>=80-b.game.difficulty*20){
+            burst=0;gunTick=1;
+            gunSide=a.hp<=a.max*.5f?0:b.random.nextBoolean()?1:-1;
+            if(a.hp>a.max*.5f&&a.hp<=a.max*.75f){
+                float x=a.x-70*gunSide,angle=MathUtils.atan2(b.y-30-a.y,b.x-x);
+                b.shot(5719,1,x,a.y,4*MathUtils.cos(angle),4*MathUtils.sin(angle),12,0,0,true);
+            }
+        }
+        if(gunTick>0&&++gunTick<=37&&gunTick>=13&&gunTick%4==1){
+            float angle=30+(gunTick-13)*5;
+            for(int side=-1;side<=1;side+=2)if(gunSide==0||side==gunSide)
+                b.shot(2728,1,a.x+side*98,a.y-42,-side*5*MathUtils.cosDeg(angle),5*MathUtils.sinDeg(angle),5,0,0,true);
+        }
+        if(a.hp<=a.max*.5f&&++headTick==80){
+            headTick=0;
+            float x=b.x-b.camX,angle=x<50?180:x<245?135:x<345?90:x<540?45:0;
+            b.shot(5719,1,a.x,a.y-166,15*MathUtils.cosDeg(angle),15*MathUtils.sinDeg(angle),15,0,0,true);
+        }
+    }
+    Device find(Battle.Actor a){
+        for(int j=0;j<devices.size();j++)if(devices.get(j).actor==a)return devices.get(j);
+        return null;
+    }
+    // enemysAction37. A powered step or shutter retracts after 15 idle ticks.
+    void devices(){
+        for(int i=0;i<b.actors.size();i++){
+            Battle.Actor a=b.actors.get(i);
+            if(a.id==5806&&find(a)==null)devices.add(new Device(a));
+        }
+        for(int i=0;i<devices.size();i++){
+            Device d=devices.get(i);Battle.Actor a=d.actor;
+            if(a.enemy)a.stun=1;
+            if(d.flash>0)d.flash--;
+            if(d.type==7&&spikes){
+                if(d.power>0)d.power--;
+                else if(a.x<435)a.x+=(1+b.game.difficulty)*.5f;
+                if(abs(b.x-a.x)<45&&b.y>a.y-200&&b.y-48<a.y)b.hurt(25);
+            }
+            if(d.open||d.type>2)continue;
+            boolean step=d.type==1;
+            int old=d.offset,limit=step?-200:-70;
+            if(d.power>0)d.offset=max(limit,old-(step?2:1));
+            else if(d.power< -15)d.offset=min(0,old+(step?2:1+b.game.difficulty));
+            if(step&&b.grounded&&b.y==a.y+11&&b.x>=a.x+10+old&&b.x<=a.x+240+old)b.x+=d.offset-old;
+            if(d.power>=-15)d.power--;
+            if(d.offset==limit){
+                d.open=true;
+                if(!step){doorOpen=true;b.arrow=61;}
+            }
+        }
+    }
+    boolean damage(Battle.Actor a,float damage){
+        if(a.id==5720)return ascent<0;
+        if(a.id!=5806)return false;
+        Device sw=find(a);
+        if(sw==null)return true;
+        if(sw.type==7){sw.power=20;a.x-=damage;return true;}
+        sw.flash=8;
+        for(int i=0;i<devices.size();i++){
+            Device d=devices.get(i);
+            if(sw.type==3&&d.type==7)spikes=true;
+            if(sw.type==3&&d.type==2||sw.type==4&&d.type==1&&d.actor.y+50==a.source.y)
+                d.power=max(1,round(damage));
+        }
+        return true;
+    }
+    boolean holdExit(){
+        return b.mission==3&&((b.section==9||b.section==11||b.section==13)&&!doorOpen||
+               (b.section==8||b.section==15)&&!shaftClear);
+    }
+    boolean drawActor(Battle.Actor a){
+        if(a.id==5723&&bridgeDown){
+            if(a.dead<16)b.art.draw(a.id,1,0,a.x-b.camX,a.y-b.camY,1,1,-2*a.dead);
+            return true;
+        }
+        if(a.id!=5806)return false;
+        Device d=find(a);if(d==null)return false;
+        float x=a.source.x-b.camX,y=a.source.y-b.camY;
+        if(d.type==1){
+            b.art.draw(5777,0,0,x,y);b.art.draw(5778,0,0,x,y);
+            b.art.draw(5781,0,0,x+d.offset,y);
+        }else if(d.type==2)b.art.draw(5783,0,0,x+d.offset,y);
+        else if(d.type==7)b.art.draw(5806,55,b.time,a.x-60-b.camX,a.y-16-b.camY);
+        else b.art.draw(5806,a.frame,d.flash==0?0:9-d.flash,x,y);
+        return true;
+    }
+    void draw(){
+        for(int i=0;i<steps.size();i++){
+            int[] p=steps.get(i);
+            if(abs(p[1]-b.camX-295)<650&&abs(p[2]-b.camY-200)<330)
+                b.art.draw(p[0],p[3],b.time,p[1]-b.camX,p[2]-b.camY);
+        }
+        if(b.mission==1&&b.section==1&&b.camX<750){
+            b.art.draw(2233,0,b.time+12,135-b.camX,300);
+            b.art.draw(2233,0,b.time+43,55-b.camX,290,-1,1,0);
+            b.art.draw(2334,roostPose,roostTime,rooster-b.camX,295,face,1,0);
+            for(int i=0;i<8;i++){
+                float offset=abs((50+drift[i]*b.time)%200-100)-50;
+                b.art.draw(2251,0,b.time+i,chickX[i]+offset-b.camX,chickY[i],(50+drift[i]*b.time)%200<100?1:-1,1,0);
+            }
+        }
+    }
+}
