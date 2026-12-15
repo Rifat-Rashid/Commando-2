@@ -138,7 +138,7 @@ final class Hazards {
             if(p.name.equals("killer")){
                 // The vertical beam uses a scaled 21 x 58 rectangle.
                 float dx=x-p.m.m02,dy=y-p.m.m12;
-                if(dx>=-12&&dx<=21*p.m.m00+12&&dy>=0&&dy<=58*p.m.m11+54){
+                if(dx>=-12&&dx<=21*p.m.m00+12&&dy>=0&&dy<=58*p.m.m11+b.bodyHeight()){
                     b.electrocute(15+3*b.game.difficulty);
                     b.effect(1205,0,b.x,b.y-30,11);
                 }
@@ -148,11 +148,11 @@ final class Hazards {
             if(p.name.equals("point2"))end=p;
         }
         if(start==null||end==null)return;
-        // The player hit area is 24 x 54, anchored at the feet.
+        // The 24-wide area is anchored at the feet and shrinks when crouching.
         for(int i=0;i<=5;i++){
             float px=start.m.m02+(end.m.m02-start.m.m02)*i/5;
             float py=start.m.m12+(end.m.m12-start.m.m12)*i/5;
-            if(abs(x-px)<=12&&py<=y&&py>=y-54){b.electrocute(15);return;}
+            if(abs(x-px)<=12&&py<=y&&py>=y-b.bodyHeight()){b.electrocute(15);return;}
         }
     }
     private void bomber(Battle b,Battle.Actor a){
