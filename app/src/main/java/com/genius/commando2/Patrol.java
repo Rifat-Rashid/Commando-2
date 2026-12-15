@@ -94,7 +94,7 @@ final class Patrol {
         }else{
             b.audio.play(type==3?92:25);
             if(type==3)Incoming.rocket(b,x,y,a.face);
-            else b.shot(2728,1,x,y,-5*a.face,0,5,0,0,true);
+            else b.aimedShot(2728,x,y,a.face==1?180:0,5,5);
         }
     }
     private boolean move(Battle b,Battle.Actor a,float step){

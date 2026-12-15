@@ -106,10 +106,19 @@ final class Battle {
         int nextSplash,born;
         float scale(){return weapon==36?.75f:1;}
         float rotation(){
-            if(id==2735)return age*15;
-            if(id==3791)return age*60;
             if(enemy&&id==1856)return 0;
             return vx==0&&vy==0?0:MathUtils.atan2Deg(vy,vx);
+        }
+    }
+    // enemy_shootAction keeps motion in Numbers and writes the clip pivot in twips.
+    static final class Round extends Shot {
+        double horizontal,vertical;
+        float angle;
+        @Override float rotation(){
+            if(id==2735)return age*15;
+            if(id==3791)return age*60;
+            if(id==6313)return vx<0?180-age:age;
+            return angle;
         }
     }
     // The SWF accumulates fall speed as a Number between twip writes.
@@ -512,11 +521,12 @@ final class Battle {
         float localX=x-levels.tiles[1][15].x;
         return localX>=270&&localX<350&&y>=325&&y<345&&solidAt(x,y-height);
     }
-    private boolean solidAt(float px,float py){return terrainContact(px,py,false)==1;}
-    int pitContact(float probe){return terrainContact(x,probe,true);}
+    private enum Probe { WALL, PIT, ROUND }
+    private boolean solidAt(float px,float py){return terrainContact(px,py,Probe.WALL)==1;}
+    int pitContact(float probe){return terrainContact(x,probe,Probe.PIT);}
     // get_ground_hit checks the shape, then reads pixel (1,1) from a 2x2
     // draw of the same mask. Blending with a solid bank loses the pit color.
-    private int terrainContact(float px,float py,boolean pit){
+    private int terrainContact(float px,float py,Probe probe){
         Ground g=levels.ground;
         for(int i=0;i<map.tiles.size();i++){
             Levels.Tile t=map.tiles.get(i);
@@ -525,10 +535,15 @@ final class Battle {
             int shape=g.material(mission,t.frame,u,v,true);
             if(shape==0)continue;
             int left=g.material(mission,t.frame,u+1.25f,v+1.25f);
-            if(pit){
-                int right=g.material(mission,t.frame,u+1.75f,v+1.25f);
+            if(probe==Probe.WALL){
+                if(shape==1&&left==1)return 1;
+                continue;
+            }
+            int right=g.material(mission,t.frame,u+1.75f,v+1.25f);
+            if(probe==Probe.PIT){
                 if(right<=-2&&(left==right||left==0))return right;
-            }else if(shape==1&&left==1)return 1;
+            }else if((shape==1||shape==-1)&&(left==shape||right==shape)
+                    &&(left==right||left==0||right==0))return shape;
         }
         return 0;
     }
@@ -883,8 +898,20 @@ final class Battle {
             projectiles.launched(shots.get(shots.size()-1),w);
         }
     }
+    Round aimedShot(int id,float px,float py,double degrees,int speed,int power){
+        degrees%=360;
+        if(degrees>180)degrees-=360;
+        if(degrees< -180)degrees+=360;
+        double radians=degrees*.01745;
+        speed+=game.difficulty;
+        double dx=cos(radians)*speed,dy=sin(radians)*speed;
+        Round r=(Round)shot(id,1,px,py,(float)dx,(float)dy,power,0,0,true);
+        r.angle=(float)degrees;r.horizontal=dx;r.vertical=dy;
+        return r;
+    }
     Shot shot(int id,int frame,float px,float py,float vx,float vy,float power,float g,float accel,boolean enemy){
-        Shot b=id==6473?new Lob():id==1856?new Drop(vy):new Shot();
+        Shot b=id==6473?new Lob():id==1856?new Drop(vy):enemy?new Round():new Shot();
+        if(b instanceof Round){Round r=(Round)b;r.horizontal=vx;r.vertical=vy;}
         b.born=time;b.id=id;b.frame=frame;b.x=px;b.y=py;b.vx=vx;b.vy=vy;b.power=power;b.gravity=g;b.accel=accel;b.enemy=enemy;b.submerged=!enemy&&water;shots.add(b);return b;
     }
     Effect effect(int id,int frame,float px,float py,int life){
@@ -1039,6 +1066,7 @@ final class Battle {
             case 2735:frame=8;break;
             case 3092:frame=6;break;
             case 3358:case 6473:break;
+            case 2740:frame=5;life=10;sound=102;angled=true;break;
             case 3791:case 6313:life=10;sound=102;angled=true;break;
             case 6244:life=5;sound=102;break;
             case 6414:sound=59;break;
@@ -1074,13 +1102,15 @@ final class Battle {
                 shots.remove(i);
                 continue;
             }
-            b.vy+=b.gravity;
-            if(b.id==2728&&b.age>=1)b.frame=2;
-            b.age++;
-            b.x+=b.vx;b.y+=b.vy;
+            Round r=(Round)b;
+            if(r.gravity!=0){r.vertical+=.4;r.vy=(float)r.vertical;}
+            if(r.id==2728)r.frame=2;
+            r.age++;
+            r.x=GuardMotion.advance(r.x,r.horizontal);
+            r.y=GuardMotion.advance(r.y,r.vertical);
             // Ordinary enemy shots have no g clip. Test the moved point once.
-            int material=levels.material(mission,map,b.x,b.y);
-            if(material==-1)crossWater(b);
+            int material=terrainContact(r.x,r.y,Probe.ROUND);
+            if(material==-1)crossWater(r);
             boolean hit=touches(b);
             if(hit)enemyHit(b.power);
             if(hit||material==1){
@@ -1178,7 +1208,7 @@ final class Battle {
                     float theta=MathUtils.atan2(y-29-origin,dx);
                     for(int q=a.boss?-1:0;q<=(a.boss?1:0);q++){
                         float dir=theta+q*.23f;
-                        shot(projectile>0?projectile:2728,1,a.x,origin,8*MathUtils.cos(dir),8*MathUtils.sin(dir),12,0,0,true);
+                        aimedShot(projectile>0?projectile:2728,a.x,origin,dir/.01745,8,12);
                     }
                     audio.play(24);
                 }

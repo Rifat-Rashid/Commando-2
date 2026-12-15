@@ -59,9 +59,9 @@ final class Robot extends Battle.Actor {
         }else if(frame<52){
             if(++frame==50)hover();
             else if(frame>=15&&frame<=39&&frame%2==1){
-                double angle=(15+(b.random.nextBoolean()?1:-1)*b.random.nextInt(15))*.01745;
+                int angle=15+(b.random.nextBoolean()?1:-1)*b.random.nextInt(15);
                 b.audio.play(25);
-                b.shot(2728,1,x+150,y+30,(float)cos(angle)*(8+d),(float)sin(angle)*(8+d),5,0,0,true);
+                b.aimedShot(2728,x+150,y+30,angle,8,5);
             }
         }else{
             if(frame<61&&++frame==60)pose(61);

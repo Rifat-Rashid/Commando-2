@@ -78,7 +78,7 @@ final class Bosses {
         }else if(manFrame==28){
             if(manTime>=4&&manTime<=22&&(manTime-4)%6==0){
                 b.audio.play(25);
-                b.shot(2728,1,a.x-126,a.y-136,-10-b.game.difficulty,0,5,0,0,true);
+                b.aimedShot(2728,a.x-126,a.y-136,180,10,5);
             }
             if(manTime>=27){manFrame=8;manTime=0;}
         }else{
@@ -264,7 +264,7 @@ final class Bosses {
             b.audio.play(92);
             Art.Part point=b.art.part(a.id,f,"point");
             float x=a.x+point.m.m02,y=a.y+point.m.m12;
-            for(int d=70;d<=110;d+=20)roundShot(b,3358,x,y,d,4,8+b.random.nextInt(5));
+            for(int d=70;d<=110;d+=20)b.aimedShot(3358,x,y,d,4,8+b.random.nextInt(5));
             Battle.Effect smoke=b.effect(1228,0,x,y,22);
             smoke.impact=true;smoke.angle=90;
         }
@@ -272,7 +272,7 @@ final class Bosses {
             for(int i=0;i<BURSTS.length;i+=2)if(BURSTS[i]==f){
                 b.audio.play(25);
                 Art.Part point=b.art.part(a.id,f,"point");
-                for(int j=-1;j<=1;j++)roundShot(b,2728,a.x+point.m.m02,a.y+point.m.m12,
+                for(int j=-1;j<=1;j++)b.aimedShot(2728,a.x+point.m.m02,a.y+point.m.m12,
                         BURSTS[i+1]+4*j,j==0?6:5,5);
             }
         }
@@ -280,10 +280,5 @@ final class Bosses {
             b.strike(b.art.part(a.id,f,"killer"),a.x,a.y,1,15,Battle.Hit.SHOT,true);
             b.audio.play(50);b.shakeTicks=8;
         }
-    }
-    private void roundShot(Battle b,int id,float x,float y,int degrees,int speed,int power){
-        speed+=b.game.difficulty;
-        double angle=toRadians(degrees);
-        b.shot(id,1,x,y,(float)(speed*cos(angle)),(float)(speed*sin(angle)),power,0,0,true);
     }
 }

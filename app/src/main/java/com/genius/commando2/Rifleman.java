@@ -126,7 +126,7 @@ final class Rifleman {
                 if(a.time==9) {
                     int jitter=b.random.nextInt(25)*(b.random.nextInt(2)*2-1);
                     b.audio.play(12);
-                    projectile(b,a,2740,61,27,a.face==1?125-jitter:55+jitter,15);
+                    b.aimedShot(2740,a.x-61*a.face,a.y-27,a.face==1?125-jitter:55+jitter,15,5);
                 }
                 if(move(b,a,0)) {
                     a.max=a.hp=1.5f*(b.game.difficulty+1);
@@ -177,13 +177,6 @@ final class Rifleman {
         } else animate(b,a);
     }
 
-    private void projectile(Battle b,Battle.Actor a,int id,float x,float y,float degrees,float speed) {
-        double rotation=degrees*.01745;
-        speed+=b.game.difficulty;
-        b.shot(id,1,a.x-a.face*x,a.y-y,(float)cos(rotation)*speed,
-                (float)sin(rotation)*speed,5,0,0,true);
-    }
-
     // These are mc action frames and transformed point coordinates in sprite 2741.
     private void animate(Battle b,Battle.Actor a) {
         int frame=a.time+1, length=30, event=14, dx=0, dy=0, angle=180;
@@ -211,7 +204,7 @@ final class Rifleman {
                 b.shot(2735,1,a.x-a.face*dx,a.y-dy,max(-limit,min(limit,vx)),-7,5,.4f,0,true);
             } else {
                 b.audio.play(25);
-                projectile(b,a,2728,dx,dy,a.face==1?angle:-(angle+180),5);
+                b.aimedShot(2728,a.x-a.face*dx,a.y-dy,a.face==1?angle:-(angle+180),5,5);
             }
         }
         if(frame>=length)stand(b,a);
