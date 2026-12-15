@@ -147,6 +147,7 @@ final class Hazards {
         blast(b,e.x-12,e.x+13,e.y-18,e.y+4);
     }
     private static void blast(Battle b,float left,float right,float top,float bottom){
+        b.wildlife.enemyBlast();
         for(int i=b.actors.size()-1;i>=0;i--){
             Battle.Actor a=b.actors.get(i);
             if(a.dead!=0||!a.enemy||a.x<=b.camX||a.x>=b.camX+590)continue;

@@ -94,6 +94,7 @@ final class Battle {
         float x,y,angle;
         boolean impact,submerged;
     }
+    final Wildlife wildlife=new Wildlife();
     final ArrayList<Actor> actors=new ArrayList<>();
     final ArrayList<Shot> shots=new ArrayList<>();
     final ArrayList<Effect> effects=new ArrayList<>();
@@ -107,6 +108,7 @@ final class Battle {
     void enter(int n){
         if(fortress!=null)fortress.dispose();
         fortress=null;journey=null;city=null;audio.stop(77);
+        wildlife.reset();
         section=n;map=levels.maps[mission][n];
         actors.clear();shots.clear();effects.clear();rewards.clear();ammoFlash=recoilX=recoilY=0;
         for(Levels.Tile t:map.tiles)t.active=false;
@@ -127,6 +129,7 @@ final class Battle {
             if(t.active||t.x<camX-750||t.x>camX+750||t.y>camY+520||t.y+t.height<camY-120)continue;
             if(mission==3&&section==16&&t.frame>=109&&(journey==null||!journey.ready(t)))continue;
             t.active=true;
+            wildlife.activate(mission,t);
             Art.Part[] decor=art.clips[Levels.BG[mission]].frames[t.frame-1];
             for(Art.Part p:decor){
                 if(p.id==2051)spawn(1843,t.x+p.m.m02,t.y+p.m.m12,1,"","");
@@ -289,6 +292,7 @@ final class Battle {
         updateActors();updateShots();
         updateEffects();
         if(death>0)return;
+        wildlife.step(this,fire&&w>=15&&cycle!=0);
         camera();activate();
         if(fortress!=null){if(fortress.step())passed=1;}
         else {journey.step();if(city!=null)city.step();exit();}
@@ -805,6 +809,7 @@ final class Battle {
         }
         if(journey!=null)journey.draw();
         if(city!=null)city.draw();
+        if(wildlife.behind)wildlife.draw(this);
         for(int i=0;i<actors.size();i++){
             Actor a=actors.get(i);
             if(a.airborneShot()&&a.dead!=0||a.id==6128&&a.frame==0)continue;
@@ -828,6 +833,7 @@ final class Battle {
 
         }
         if(fortress!=null)fortress.draw();
+        if(!wildlife.behind)wildlife.draw(this);
         rewards.draw();
         if(intro>0){
             art.worldOffset=shift;
