@@ -25,9 +25,24 @@ final class Landing {
             if(a.dead!=0||Math.abs(a.x-ahead)>(a.id==6518?195:180)||Math.abs(a.y-y)>240)continue;
             if(a.rifle!=null&&a.rifle.hidden())continue;
             Art.Part p=mask(b.art,a);
-            if(p!=null&&solid(a,p,ahead,y)&&!solid(a,p,b.x,y))return true;
+            if(p!=null&&contact(b,a,p,ahead,y,true)&&!contact(b,a,p,b.x,y,true))return true;
         }
         return false;
+    }
+    static boolean prop(Battle.Actor a){
+        return a.id==1809||a.id==1827||a.id==1835||a.id==1839||a.id==1847;
+    }
+    // Rectangular prop masks are transformed into local twips. The two
+    // translations round separately, which matters at the edge of a crate.
+    static boolean contact(Battle b,Battle.Actor a,Art.Part p,float x,float y,boolean pixel){
+        if(!prop(a))return sample(a,p,x,y,pixel);
+        int left=Math.round(((a.x-b.camX)*a.face+p.m.m02)*20),top=Math.round((a.y-b.camY+p.m.m12)*20);
+        int gx=Math.round((x-b.camX)*20)*a.face,gy=Math.round((y-b.camY)*20);
+        float sx=p.m.m00,sy=p.m.m11;
+        if(gx<left||gy<top||gx>left+Math.round(700*sx)||gy>top+Math.round(700*sy))return false;
+        double u=Math.rint(gx/sx)-Math.rint(left/sx),v=Math.rint(gy/sy)-Math.rint(top/sy);
+        // The 2x2 color probe loses the last 1.3 px of a 35 px mask.
+        return u>0&&v>=0&&(pixel?u<=674&&v<=674:u<=700&&v<700);
     }
     static boolean rebound(Battle b){
         if(b.death!=0||b.captor!=null)return false;
@@ -35,16 +50,20 @@ final class Landing {
         float feet=b.y+(b.grounded?10:(float)b.vy);
         for(int i=b.actors.size()-1;i>=0;i--){
             Battle.Actor a=b.actors.get(i);
-            if(a.dead!=0||!spring(a)&&!(a instanceof Boulder)||Math.abs(a.x-b.x)>180||Math.abs(a.y-feet)>240)continue;
+            if(a.dead!=0||Math.abs(a.x-b.x)>180||Math.abs(a.y-feet)>240)continue;
+            boolean support=prop(a);
+            if(!support&&!spring(a)&&!(a instanceof Boulder))continue;
             if(injured&&(b.grounded||a.id!=3269&&a.id!=6474))continue;
             if(a.rifle!=null&&a.rifle.hidden())continue;
             Art.Part p=mask(b.art,a);
-            if(p==null||!solid(a,p,b.x,feet)||solid(a,p,b.x,b.y-54))continue;
-            if(b.grounded||a instanceof Boulder){
-                for(int j=0;j<5&&!inside(a,p,b.x,b.y+1);j++)b.y++;
-                for(int j=0;j<5&&inside(a,p,b.x,b.y-1);j++)b.y--;
-                if(a instanceof Boulder){
-                    b.grounded=true;b.vy=0;
+            if(p==null||!contact(b,a,p,b.x,feet,true)||contact(b,a,p,b.x,b.y-54,true))continue;
+            if(support||b.grounded||a instanceof Boulder){
+                float before=b.y;
+                for(int j=0;j<5&&!contact(b,a,p,b.x,b.y+1,false);j++)b.y++;
+                for(int j=0;j<5&&contact(b,a,p,b.x,b.y-1,false);j++)b.y--;
+                if(support||a instanceof Boulder){
+                    if(support&&!b.grounded)b.vx=0;
+                    b.grounded=true;b.vy=support?Math.round(b.y-before):0;
                     return true;
                 }
             }else{

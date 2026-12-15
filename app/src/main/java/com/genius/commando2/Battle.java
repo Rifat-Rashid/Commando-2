@@ -293,11 +293,15 @@ final class Battle {
         }
         cycle=recoilX=recoilY=0;ammoFlash=2;audio.play(91);
     }
-    float floor(float px,float py){
+    float floor(float px,float py){return floor(px,py,true);}
+    private float floor(float px,float py,boolean includeProps){
         float f=levels.floor(mission,map,px,py);
         for(int i=0;i<actors.size();i++){
             Actor a=actors.get(i);
             if(a.dead!=0||a.id==1843||a.id==4804||a.id==3386||!a.block)continue;
+            // Landing already tests these masks at the player's feet. A
+            // geometric fallback here would fill the gap between barrels.
+            if(!includeProps&&Landing.prop(a))continue;
             if(a.id==3372){
                 if(px>=a.x-32&&px<=a.x+24&&py<=a.y-70)f=min(f,a.y-70);
                 continue;
@@ -469,7 +473,7 @@ final class Battle {
     // The blue fill is a 30 px surface strip. Water persists all the way
     // down to the floor. Only a rising jumper can leave through the strip.
     void verticalMotion(){
-        float f=floor(x,y-(grounded?10:0));
+        float f=floor(x,y-(grounded?10:0),false);
         if(water){
             if(grounded)vy=f>y+10?5:0;
             else vy=MathUtils.clamp(vy,-9,9);
