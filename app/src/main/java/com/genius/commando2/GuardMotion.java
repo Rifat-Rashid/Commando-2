@@ -44,6 +44,25 @@ final class GuardMotion {
         return true;
     }
 
+    // The ceiling probe uses the full animated clip height. These are the
+    // successive heights during ascent, independent of the damage mask.
+    private static final byte[] OFFICER_ATTACK={62,62,79,79,82,82,83,83,87,87,90,90};
+    private static final byte[] AMBUSH={67,67,68,68,73,73,75,75,75,58};
+    private static float jumpHeight(Battle.Actor a){
+        switch(a.id){
+            case 2869:return a.time<6?61:60;
+            case 3193:return a.time<6?60:a.time<9?65:69;
+            case 2741:return AMBUSH[Math.min(a.time,AMBUSH.length-1)];
+            case 3093:
+                if(a.frame==64)return OFFICER_ATTACK[Math.min(a.time,OFFICER_ATTACK.length-1)];
+                return a.time<5?64:a.time<8?62:63;
+            case 4508:return a.frame==41?77:87;
+            case 3792:return 60;
+            case 6415:return 72;
+            default:return a.height;
+        }
+    }
+
     static boolean step(Battle b,Battle.Actor a,float dx,boolean inAir,boolean fly,boolean flee){
         float side=a.x+dx,waist=a.y-15;
         boolean ground=inAir||a.fallSpeed>=0&&support(b,a);
@@ -56,7 +75,7 @@ final class GuardMotion {
         }
         if(ground)a.fallSpeed=0;
         else{
-            if(a.fallSpeed<0&&terrain(b,side,a.y-a.height))a.fallSpeed=-a.fallSpeed;
+            if(a.fallSpeed<0&&terrain(b,side,a.y-jumpHeight(a)))a.fallSpeed=-a.fallSpeed;
             a.fallSpeed=fly?2:Math.min(15,a.fallSpeed+.85);
             a.y=advance(a.y,a.fallSpeed);
             // In vertical shafts a lower platform can be outside the camera.
