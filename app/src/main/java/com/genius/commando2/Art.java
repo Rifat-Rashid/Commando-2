@@ -87,31 +87,66 @@ final class Art {
             if((hold&&parent!=6645)||frame!=age%frames.length+1||child.id==899||child.id==1700)return age;
             return Math.max(0,age-child.start+1);
         }
+    }
 
-        Pixmap decode()throws IOException{
-            if(pal==0)return new Pixmap(data,0,data.length);
-            DataInputStream z=new DataInputStream(new InflaterInputStream(new ByteArrayInputStream(data)));
-            int stride=pal<0?w*4:(w+3)&~3;
-            int channels=opaque?3:4;
-            byte[] colors=new byte[Math.max(0,pal)*channels],row=new byte[stride];
-            z.readFully(colors);
-            Pixmap p=new Pixmap(w,h,Pixmap.Format.RGBA8888);
-            java.nio.ByteBuffer pixels=p.getPixels();
-            for(int y=0;y<h;y++){
-                z.readFully(row);
-                for(int x=0;x<w;x++){
-                    byte[] src=pal<0?row:colors;
-                    int i=pal<0?4*x+1:(row[x]&255)*channels;
-                    int a=opaque?255:src[pal<0?i-1:i+3]&255;
-                    for(int c=0;c<3;c++){
-                        int v=src[i+c]&255;
-                        pixels.put((byte)(pal<0&&a>0?Math.min(255,(v*255+a/2)/a):v));
-                    }
-                    pixels.put((byte)a);
+    // Upload rows in small blocks. Palette entries are expanded once per
+    // image and the render thread reuses the same buffers across frames.
+    private final java.util.zip.Inflater inflater=new java.util.zip.Inflater();
+    private final int[] palette=new int[256],rgba=new int[4096];
+    private final byte[] raw=new byte[rgba.length*4];
+
+    private void unpack(int length)throws IOException{
+        try{
+            for(int pos=0;pos<length;){
+                int n=inflater.inflate(raw,pos,length-pos);
+                if(n==0)throw new EOFException("Truncated bitmap");
+                pos+=n;
+            }
+        }catch(java.util.zip.DataFormatException e){throw new IOException(e);}
+    }
+    Pixmap decode(Clip s)throws IOException{
+        if(s.pal==0)return new Pixmap(s.data,0,s.data.length);
+        int w=s.w,h=s.h;
+        if(w>rgba.length)throw new IOException("Bitmap row too wide");
+        int stride=s.pal<0?w*4:(w+3)&~3;
+        Pixmap pix=new Pixmap(w,h,Pixmap.Format.RGBA8888);
+        try{
+            inflater.setInput(s.data);
+            if(s.pal>0){
+                int channels=s.opaque?3:4;
+                unpack(s.pal*channels);
+                for(int i=0,p=0;i<s.pal;i++,p+=channels){
+                    int a=s.opaque?255:raw[p+3]&255;
+                    palette[i]=(raw[p]&255)|(raw[p+1]&255)<<8|(raw[p+2]&255)<<16|a<<24;
                 }
             }
-            pixels.rewind();z.close();return p;
-        }
+            java.nio.IntBuffer out=pix.getPixels().order(java.nio.ByteOrder.LITTLE_ENDIAN).asIntBuffer();
+            for(int y=0;y<h;){
+                int lines=Math.min(h-y,rgba.length/w),count=lines*w;
+                unpack(lines*stride);
+                if(s.pal>0){
+                    for(int k=0,j=0;j<lines;j++)
+                        for(int x=0;x<w;x++)rgba[k++]=palette[raw[j*stride+x]&255];
+                }else{
+                    // Direct-color bitmaps store premultiplied ARGB.
+                    for(int i=0,p=0;i<count;i++,p+=4){
+                        int a=s.opaque?255:raw[p]&255;
+                        int r=raw[p+1]&255,g=raw[p+2]&255,b=raw[p+3]&255;
+                        if(a>0&&a<255){
+                            r=Math.min(255,(r*255+a/2)/a);
+                            g=Math.min(255,(g*255+a/2)/a);
+                            b=Math.min(255,(b*255+a/2)/a);
+                        }
+                        rgba[i]=r|g<<8|b<<16|a<<24;
+                    }
+                }
+                out.put(rgba,0,count);
+                y+=lines;
+            }
+            return pix;
+        }catch(IOException|RuntimeException e){
+            pix.dispose();throw e;
+        }finally{inflater.reset();}
     }
     final Clip[] clips=new Clip[6788];
     final Affine2[] stack=new Affine2[40];
@@ -168,7 +203,7 @@ final class Art {
         if(!effects.isCompiled())throw new IllegalStateException(effects.getLog());
         return effects;
     }
-    void dispose(){setPhoto(null);clear();if(effects!=null)effects.dispose();}
+    void dispose(){inflater.end();setPhoto(null);clear();if(effects!=null)effects.dispose();}
     private boolean inactive(int parent,Part p){
         if(parent==619)return (p.id==606&&portrait==1)||(p.id==609&&portrait==0);
         if(parent==202)return emptyProfiles&&(p.id==191||p.id==201);
@@ -234,7 +269,10 @@ final class Art {
     // Keep only the previous draw's images while Android preserves the surface.
     void trim(){
         for(Clip s:clips)if(s!=null&&s.region!=null&&s.last!=clock)free(s);
-        for(Mask mask:masks.values())mask.clear();
+        for(Mask mask:masks.values())if(mask.texture!=null){
+            bytes-=mask.w*mask.h;
+            mask.clear();
+        }
     }
     void contextLost(){
         // These unmanaged handles belonged to the old context. Deleting them
@@ -391,7 +429,7 @@ final class Art {
             if(s.region==null||shadow!=0&&(s.shadows==null||s.shadows[shadow]==null)){
                 Pixmap p=null;
                 try{
-                    p=s.decode();
+                    p=decode(s);
                     if(s.region==null){
                         Texture tex=new Texture(p);filter(s,tex);
                         s.region=new TextureRegion(tex);s.region.flip(false,true);bytes+=4*s.w*s.h;
@@ -420,8 +458,9 @@ final class Art {
                 batch.setShader(shader);
                 shader.setUniformf("clipped",active==null?0f:1f);
                 if(active!=null){
-                    if(active.texture==null)bytes+=active.w*active.h;
+                    boolean upload=active.texture==null;
                     active.bind();
+                    if(upload)bytes+=active.w*active.h;
                     shader.setUniformi("u_mask",1);
                     Affine2 v=maskTransform;
                     shader.setUniformf("maskX",2*v.m00/active.w,2*v.m01/active.w,(2*v.m02-active.x)/active.w);
