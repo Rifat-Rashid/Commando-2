@@ -32,7 +32,7 @@ final class Opponents {
         }
     }
 
-    private Opponents(Battle battle,Battle.Actor actor) {
+    Opponents(Battle battle,Battle.Actor actor) {
         b=battle;a=actor;d=b.game.difficulty;
         src=a.source==null?new Levels.Spawn():a.source;
         moves=src.moves;fixed=src.fixed;inAir=src.inAir;prone="grovel".equals(a.stance);
@@ -394,24 +394,51 @@ final class Opponents {
         if(screen< -50)a.dead=29;
     }
 
+    // Sprite 4581 keeps the car facing forward. Its passenger turns independently.
+    int manFrame=1,manAge,manFace=1,wheel;
+
     private void jeep() {
-        move(speed);
+        wheel=(wheel+60)%360;
+        a.x+=speed;
+        screen=a.x-b.camX;
+        if(a.x<b.x-5)manFace=1;
+        if(a.x>b.x+5)manFace=-1;
+        manAge++;
         if(acceleration==0) {
             if(speed>0&&screen>src.target||speed<0&&screen<src.target)acceleration=1;
         } else {
-            if(speed>=abs(src.speed)){acceleration=-.25f;burst=1;}
-            else if(speed<=-abs(src.speed))acceleration=.25f;
+            if(speed>=abs(src.speed)){
+                acceleration=-.25f;manFrame=28;manAge=0;
+            }else if(speed<=-abs(src.speed))acceleration=.25f;
             speed+=acceleration;
-            if(burst>0) {
-                if(burst==5||burst==11||burst==17||burst==23) {
-                    int direction=b.x<a.x?1:-1;
-                    b.audio.play(25);
-                    b.shot(2728,2,a.x-direction*76,a.y-69,-direction*(10+d),0,5,0,0,true);
-                }
-                if(++burst>28)burst=0;
-            }
-            if(screen< -100)a.dead=29;
+            if(screen< -100){a.dead=1;manFrame=0;return;}
         }
+        if(manFrame==28){
+            // Four point markers on frames 5, 11, 17 and 23 of the 28-frame clip.
+            if(manAge==4||manAge==10||manAge==16||manAge==22){
+                b.audio.play(25);
+                b.shot(2728,2,a.x+manFace*76,a.y-69,manFace*(10+d),0,5,0,0,true);
+            }
+            if(manAge>=27){manFrame=8;manAge=0;}
+        }
+    }
+
+    void jeepHit(float damage,int weapon){
+        if(b.time-a.contactTick>=11){a.contactTick=b.time;a.contactHeight=130;}
+        a.hp-=damage;
+        if(a.hp>0)return;
+        a.dead=1;
+        boolean blast=weapon==3||weapon==4||weapon==30||weapon==31||
+            weapon>=37&&weapon<=45||weapon>=52&&weapon<=58;
+        manAge=0;manFrame=blast?47:41;
+        b.audio.play(blast?61+2*b.random.nextInt(2):weapon==35||weapon==36?61:60+b.random.nextInt(3));
+    }
+
+    boolean coast(){
+        if(speed> -10)speed-=.5f;
+        a.x+=speed;
+        if(++manAge>=(manFrame==47?74:58))manFrame=0;
+        return a.x-b.camX< -50;
     }
 
     private void bunker() {

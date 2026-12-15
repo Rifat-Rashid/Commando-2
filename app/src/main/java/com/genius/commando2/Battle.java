@@ -391,13 +391,19 @@ final class Battle {
         Effect e=new Effect();e.id=id;e.x=px;e.y=py;e.life=life;e.frame=frame;e.born=time;effects.add(e);
     }
     void damage(Actor a,float damage){damage(a,damage,0);}
-    void damage(Actor a,float damage,int points){
+    void damage(Actor a,float damage,int points){damage(a,damage,points,0);}
+    void damage(Actor a,float damage,int points,int weapon){
         if(a.dead!=0||a.id==1809||a.aircraft()&&a.hp<=0)return;
         if(a.crew!=null&&a.crew.left>0)return;
         if(!a.noScore)score+=points;
         if(journey!=null&&journey.damage(a,damage))return;
         a.flashTick=time;
         a.flash=hitColor(a,damage);
+        if(a.id==4581){
+            if(a.opponent==null)a.opponent=new Opponents(this,a);
+            a.opponent.jeepHit(damage,weapon);
+            return;
+        }
         if(Hazards.damage(this,a,damage))return;
         a.hp-=damage;a.stun=3;
         if(a.hp>0){audio.play(34);return;}
@@ -487,6 +493,8 @@ final class Battle {
                 if(remove)shots.remove(i);
                 continue;
             }
+            if(b.id==2728&&mission==2&&section==7&&
+                (abs(b.x-camX-295)>=295||abs(b.y-camY-150)>=250)){shots.remove(i);continue;}
             if(b.id==6673||b.id==3358&&mission==4&&section==24){
                 if(abs(b.x-camX-295)>=295||abs(b.y-camY-150)>=250){shots.remove(i);continue;}
                 b.x+=b.vx;b.y+=b.vy;b.age++;
@@ -528,6 +536,10 @@ final class Battle {
         for(int i=actors.size()-1;i>=0;i--){
             Actor a=actors.get(i);a.time++;
             if(a.dead>0){
+                if(a.id==4581){
+                    if(a.opponent.coast())actors.remove(i);
+                    continue;
+                }
                 if(a.aircraft()){
                     if(Hazards.wreck(this,a))actors.remove(i);
                     continue;
@@ -609,7 +621,8 @@ final class Battle {
         for(int i=0;i<map.tiles.size();i++){
             Levels.Tile t=map.tiles.get(i);
             if(t.x+800+shift<camX-side||t.x+shift>camX+590+side||t.y>camY+400||t.y+t.height<camY)continue;
-            art.draw(Levels.BG[mission],t.frame,time,t.x-camX,t.y-camY);
+            int frame=city==null?t.frame:city.scenery(t.frame);
+            art.draw(Levels.BG[mission],frame,time,t.x-camX,t.y-camY);
         }
         if(journey!=null)journey.draw();
         if(city!=null)city.draw();

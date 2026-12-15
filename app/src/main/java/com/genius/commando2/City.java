@@ -101,6 +101,7 @@ final class City {
                 if(tile.frame==49)x+=b.camX-tile.x;
                 if((tile.frame==17||tile.frame==19)&&y==190)y=340-150*b.random.nextInt(2);
                 Actor a=spawn(p,x,y);
+                if(a.id==4581)a.opponent=new Opponents(b,a);
                 if(a.id==4252){a.width=15;a.height=30;a.enemy=true;}
                 if(lock!=Integer.MIN_VALUE){
                     if(tile.frame!=49)a.limit=lock;
@@ -110,7 +111,7 @@ final class City {
         }
 
         void advance(){
-            if(done||tile.frame==49&&!riding)return;
+            if(done||tile.frame==49&&(!riding||b.camX<=tile.x-640))return;
             for(int i=0;i<guards.size();i++){
                 Actor a=guards.get(i);
                 if(a.dead==0&&b.actors.contains(a))return;
@@ -304,11 +305,17 @@ final class City {
         if(on)b.x+=drift;
     }
 
+    // Frame 51 requests frame 50 again while the jeep encounter is active.
+    int scenery(int frame){
+        if(riding&&!jeepsDone&&frame>=52)return 50+(frame&1);
+        return frame;
+    }
+
     private void ride(){
         if(finished){
             if(horse.frame==14){
                 speed=max(0,speed-.5f);horse.x+=speed;
-                if(horse.time>=25){horse.frame=1;horse.time=0;}
+                if(horse.time>=24){horse.frame=1;horse.time=60;}
             }
             return;
         }
@@ -318,10 +325,13 @@ final class City {
             riding=true;b.audio.play(87);horse.frame=8;horse.time=0;
         }
         speed=min(18,speed+1);
-        float dx=speed;
-        // Frame 51 repeats until the sixth jeep group clears. Translate the
-        // active group together to retain screen positions on each wrap.
-        if(!jeepsDone&&horse.x+dx>=4425)dx-=590;
+        if(jeepsDone&&horse.x+speed>=5195){
+            riding=false;finished=true;horse.frame=14;horse.time=0;b.audio.play(83);
+            return;
+        }
+        // At the map trigger, rebase the two repeating 590-pixel panels together.
+        int wrap=!jeepsDone&&horse.x+speed-295>3490?1180:0;
+        float dx=speed-wrap;
         horse.x+=dx;
         b.x=max(horse.x-15,min(horse.x+15,b.x+dx));
         b.camX=horse.x-295;
@@ -329,9 +339,11 @@ final class City {
             Actor a=b.actors.get(i);
             if(a.id==4581)a.x+=dx;
         }
+        // Sprite 4581 passes the vehicle's motion to its passenger and shots.
         for(int i=0;i<b.shots.size();i++)b.shots.get(i).x+=dx;
-        if(horse.x>=5195&&jeepsDone){
-            riding=false;finished=true;horse.frame=14;horse.time=0;b.audio.play(83);
+        for(int i=0;i<b.effects.size();i++){
+            Battle.Effect e=b.effects.get(i);
+            e.x+=e.id==1228?dx:-wrap;
         }
     }
 
@@ -357,7 +369,5 @@ final class City {
         }
         if(exitOpen)b.art.draw(1899,1,b.time,530-b.camX,270-b.camY,1,1,90);
         if(barrelTime>0&&barrel==null)b.art.draw(3626,barrelTime,b.time,5660-b.camX,750-b.camY);
-        if(horse!=null&&!riding&&!finished)
-            b.art.draw(1899,1,b.time,horse.x-b.camX,220-b.camY,1,1,90);
     }
 }
