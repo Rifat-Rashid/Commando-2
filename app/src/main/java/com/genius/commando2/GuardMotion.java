@@ -56,6 +56,12 @@ final class GuardMotion {
             case 3093:
                 if(a.frame==64)return OFFICER_ATTACK[Math.min(a.time,OFFICER_ATTACK.length-1)];
                 return a.time<5?64:a.time<8?62:63;
+            case 3984:
+                // The uppercut reaches full height before its first upward step.
+                if(a.frame==67)return 101;
+                if(a.frame==77)return a.time<3?82:a.time<5?70:60;
+                if(a.frame==88)return a.time%8<4?81:a.time%8<6?76:79;
+                return a.time<3?70:a.time<6?89.5f:a.time<9?84:a.time<12?75:a.time<15?70:75;
             case 4508:return a.frame==41?77:87;
             case 3792:return 60;
             case 6415:return 72;

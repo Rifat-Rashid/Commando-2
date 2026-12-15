@@ -9,7 +9,9 @@ final class Bosses {
     int wheelTime;
     private int mode, anger, sword, manWait, stoneWait, moveCount, repeats;
     private boolean laughed;
-    private float home, vy, targetX, targetY;
+    private float targetX, targetY;
+    private int kickSpeed;
+    private boolean entered;
     private double flightX,flightY;
     private static final String[] MOVES={"stand1","attack1","run","jump","attack2","attack4_1",
             "attack3","attack4_2","laugh","come","run"};
@@ -33,9 +35,11 @@ final class Bosses {
     static void tick(Battle b,Battle.Actor a){
         if(a.bossState==null){
             Bosses m=a.bossState=new Bosses();
-            m.home=a.x;
             a.time=0;
-            if(a.id==3984)m.pose(b,a,a.boss?9:10);
+            if(a.id==3984){
+                m.pose(b,a,a.boss?9:10);
+                if(!a.boss)a.time=1;
+            }
             else if(a.id==5257)m.flight(b,a,1);
             else a.frame=1;
         }
@@ -121,20 +125,23 @@ final class Bosses {
     // enemysAction32. The later rematches skip the 201-frame entrance.
     private void pose(Battle b,Battle.Actor a,int next){
         mode=next;a.frame=b.art.label(a.id,MOVES[next]);a.time=0;
-        if(next==3)vy=-13;
+        if(next==3)a.fallSpeed=-13;
         if(next==4)b.audio.play(71);
-        if(next==5){b.audio.play(74);vy=a.hp<a.max/2?-10-b.random.nextInt(5):0;}
+        if(next==5){
+            b.audio.play(74);
+            boolean angry=a.hp<a.max/2;
+            kickSpeed=(8+b.game.difficulty)*(angry?2:1);
+            a.fallSpeed=angry?-10-b.random.nextInt(5):0;
+        }
         if(next==5||next==6)b.shakeTicks=8;
-        if(next==6){b.audio.play(73);vy=0;rising(b,a);}
+        if(next==6){b.audio.play(73);a.fallSpeed=0;rising(b,a);}
         if(next==7)b.audio.play(49);
         if(next==8)red=true;
     }
     private boolean shift(Battle b,Battle.Actor a,float speed){
-        a.travel(-speed*a.face,false);
-        vy=min(15,vy+.85f);
-        float floor=b.floor(a.x,a.y-8);
-        if(vy>=0&&a.y+vy>=floor){a.y=floor;vy=0;return true;}
-        a.y+=vy;return false;
+        boolean landed=GuardMotion.step(b,a,-speed*a.face,false,false,false);
+        if(a.blocked)pose(b,a,0);
+        return landed;
     }
     private void blow(Battle b,Battle.Actor a){
         if(b.strike(a,a.time+1,15,Battle.Hit.SHOT))b.shakeTicks=8;
@@ -154,11 +161,25 @@ final class Bosses {
         boolean angry=a.hp<a.max/2;
         float dx=a.x-b.x;
         int frame=a.time+1,speed=8+b.game.difficulty;
-        if(a.boss)b.x=min(b.x,home);
         if((mode==0||mode==2||mode==3)&&abs(dx)>5)a.face=dx>0?1:-1;
+        // Nested attack actions see the previous position, before the parent checks its footing.
+        if(mode==1&&frame==16)blow(b,a);
+        if(mode==4&&frame==10){
+            if(angry)wave(b,a,15);
+            wave(b,a,0);
+            if(angry)wave(b,a,-15);
+        }
+        if((mode==0||mode==1||mode==4||mode==8||mode==9)&&abs(a.x-b.camX-295)<345){
+            shift(b,a,0);
+            if(a.blocked)return;
+        }
         switch(mode){
             case 9:
-                if(a.x-b.camX>460){a.time=0;return;}
+                if(!entered){
+                    a.time=0;
+                    entered=a.x-b.camX<=460;
+                    return;
+                }
                 if(frame==73)b.audio.play(72);
                 if(frame==152)b.audio.play(49);
                 if(frame==168)b.shakeTicks=8;
@@ -167,16 +188,15 @@ final class Bosses {
                 if(frame>=201)pose(b,a,0);
                 break;
             case 10:
-                if(abs(a.x-b.camX-295)>315)return;
                 if(shift(b,a,speed)&&(a.hitArea||abs(a.x-b.camX-295)<265)){
                     if(a.hitArea){pose(b,a,0);break;}
+                    dx=a.x-b.x;
                     if(b.random.nextInt(15)==0||abs(dx)<40)pose(b,a,0);
                     if(abs(dx)>5)a.face=dx>0?1:-1;
                 }
                 break;
             case 0:
-                shift(b,a,0);
-                if(frame>=28){
+                if(frame%28==0&&b.death==0){
                     if(angry&&!laughed)pose(b,a,8);
                     else if(hypot(dx,a.y-b.y)<=40)pose(b,a,b.random.nextInt(3)!=0?1:5);
                     else pose(b,a,2+b.random.nextInt(5));
@@ -188,39 +208,33 @@ final class Bosses {
                 break;
             case 1:
                 if(frame==10)b.audio.play(49);
-                if(frame==16)blow(b,a);
                 if(frame>=31)pose(b,a,0);
                 break;
             case 2:
             case 3:
                 boolean landed=shift(b,a,mode==2?speed:speed*1.5f);
-                if(landed&&(mode==3||frame>=24))pose(b,a,0);
+                if(landed&&(mode==3||frame%24==0))pose(b,a,0);
                 else if(mode==2&&landed&&b.random.nextInt(30)==0)pose(b,a,3);
                 else if((mode==3||landed)&&b.random.nextInt(30)==0)pose(b,a,5);
                 else if((mode==3||landed)&&b.random.nextInt(30)==0)pose(b,a,6);
                 break;
             case 4:
-                if(frame==10){
-                    if(angry)wave(b,a,15);
-                    wave(b,a,0);
-                    if(angry)wave(b,a,-15);
-                }
                 if(frame>=38)pose(b,a,0);
                 break;
             case 5:
             case 7:
-                shift(b,a,speed*(angry?2:1));
-                if(mode==5){if(frame>=7)pose(b,a,7);}
-                else{
+                if(mode==7){
                     if(frame%4==1)b.audio.play(49);
                     if(frame%4==3)blow(b,a);
-                    if(frame>=48)pose(b,a,0);
                 }
+                shift(b,a,kickSpeed);
+                if(mode==5&&frame>=7)pose(b,a,7);
+                else if(mode==7&&frame>=48)pose(b,a,0);
                 break;
             case 6:
-                if(frame==8)vy=-15;
+                if(frame<=25&&frame%3==1)rising(b,a);
+                if(frame==8)a.fallSpeed=-15;
                 if(frame>7&&shift(b,a,2*speed))pose(b,a,0);
-                else if(frame<=25&&frame%3==1)rising(b,a);
                 break;
         }
     }
