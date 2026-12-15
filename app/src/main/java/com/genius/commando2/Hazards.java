@@ -45,7 +45,7 @@ final class Hazards {
                 return true;
             default:return false;
         }
-        if(a.hazard==null){a.hazard=new Hazards(b,a);a.time=0;}
+        if(a.hazard==null){a.hazard=new Hazards(b,a);a.time=a.id==5644?1:0;}
         if(a.stun>0)a.stun--;
         if(a.aircraft()&&a.hp==0){a.hazard.crash(b,a);return true;}
         float sx=a.x-b.camX,sy=a.y-b.camY;
@@ -350,19 +350,28 @@ final class Hazards {
         b.effect(1205,0,b.x,b.y-30,10).impact=true;
         return true;
     }
+    // The attack child's frame 10 script runs before onEnterFrame
+    // advances the jumper or reads the next set of movement keys.
+    static void bites(Battle b){
+        for(int i=b.actors.size()-1;i>=0;i--){
+            Battle.Actor a=b.actors.get(i);
+            if(a.id==5644&&a.dead==0&&a.frame==9&&a.time==8)b.strike(a,10,5,Battle.Hit.CUT);
+        }
+    }
     private void insect(Battle b,Battle.Actor a){
         if(state!=2&&abs(a.x-b.x)>5)a.face=a.x>b.x?1:-1;
         if(state==0){
-            if(b.random.nextInt(20-b.game.difficulty*5)==0&&!a.hitArea){
-                state=1;a.time=0;
+            // Waiting and chasing share the same 32-frame move clip.
+            // Entering a chase does not restart the wing animation.
+            if(b.death==0&&b.random.nextInt(20-b.game.difficulty*5)==0&&!a.hitArea){
+                state=1;
                 if(b.random.nextInt(3)==0)b.audio.play(95);
             }
         }else if(state==1){
             a.travel(-speed*a.face,false);
-            if(a.time>=31){state=0;a.time=0;}
+            if(a.time%32==31)state=0;
             else if(hypot(a.x-b.x,a.y-b.y)<50){state=2;a.time=0;a.frame=9;b.audio.play(95);}
         }else{
-            if(a.time==9)b.strike(a,10,5,Battle.Hit.CUT);
             if(a.time>=27){a.time=0;state=0;a.frame=1;}
         }
     }

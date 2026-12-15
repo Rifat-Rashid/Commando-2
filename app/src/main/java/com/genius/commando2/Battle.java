@@ -370,6 +370,10 @@ final class Battle {
         if(ammoFlash>0)ammoFlash--;
         if(hit>0)hit--;
         if(electric>0)electric--;
+        if(mission==3&&(section==1||section==3)||mission==4&&section==5){
+            Hazards.bites(this);
+            if(death>0)return;
+        }
         // The stage keeps moving beneath the wipe. Frame 13 switches
         // rooms under full cover, and frame 25 removes the overlay.
         boolean wiping=passed>0;
