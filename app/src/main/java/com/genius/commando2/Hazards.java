@@ -53,7 +53,9 @@ final class Hazards {
             case 6128:h.plane(b,a);break;
             case 4249:
                 h.visible=hypot(a.x-b.x,a.y-b.y)<(b.duck?130:70);
-                if(abs(a.x-b.x)<32&&b.y>a.y-14&&b.y<a.y+48)mine(b,a);
+                // The painted 41 x 18 layer starts at (-21,-14).
+                float dx=(b.x-a.x)*a.face;
+                if(dx>=-33&&dx<=32&&b.y>=a.y-14&&b.y-b.bodyHeight()<=a.y+4)mine(b,a);
                 break;
             case 4573:
                 if(h.rolling){
@@ -98,7 +100,7 @@ final class Hazards {
             return true;
         }
         if(a.hp>amount)return false;
-        if(a.id==4249){mine(b,a);return true;}
+        if(a.id==4249){mine(b,a);b.rewards.drop(a);return true;}
         int frame,sound;
         switch(a.id){
             case 1887:frame=66;sound=56;break;
@@ -119,11 +121,23 @@ final class Hazards {
         return true;
     }
     private static void mine(Battle b,Battle.Actor a){
-        a.dead=28;a.hp=0;b.rewards.drop(a);
+        a.dead=28;a.hp=0;
         b.effect(4249,9,a.x,a.y,36);
-        b.effect(973,0,a.x,a.y,10);
         b.audio.play(56);
-        if(abs(b.x-a.x)<32&&abs(b.y-a.y)<42)b.enemyHit(15);
+        b.shakeTicks=8;
+        // Frame 9 has a separate 45 x 18 hit area, also anchored at (-21,-14).
+        float dx=(b.x-a.x)*a.face;
+        if(dx>=-33&&dx<=36&&b.y>=a.y-14&&b.y-b.bodyHeight()<=a.y+4&&b.enemyHit(15))
+            b.effect(1205,0,b.x,b.y-30,11);
+    }
+    static void blast(Battle b,Battle.Effect e){
+        // Five ticks later frame 14 spans [-12,13] by [-18,4].
+        for(int i=b.actors.size()-1;i>=0;i--){
+            Battle.Actor a=b.actors.get(i);
+            if(a.dead!=0||!a.enemy||a.x<=b.camX||a.x>=b.camX+590)continue;
+            if(a.x+a.width>=e.x-12&&a.x-a.width<=e.x+13&&a.y>=e.y-18&&a.y-a.height<=e.y+4)
+                b.damage(a,10);
+        }
     }
     private void laser(Battle b,Battle.Actor a){
         int f=a.frame=1+a.time%49;

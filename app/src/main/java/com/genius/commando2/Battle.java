@@ -37,6 +37,7 @@ final class Battle {
     private boolean healing;
     private final Random recovery=new Random(0);
     float shakeX,shakeY;
+    int shakeTicks;
     private final Random shake=new Random(0);
     boolean water;
     static class Actor {
@@ -72,7 +73,7 @@ final class Battle {
         }
     }
     static class Effect {
-        int id,age,life,frame;
+        int id,age,life,frame,born;
         float x,y;
     }
     final ArrayList<Actor> actors=new ArrayList<>();
@@ -94,7 +95,7 @@ final class Battle {
         x=n==1?X[mission]:map.sx;y=n==1?Y[mission]:map.sy;
         vy=camX=camY=angle=0;face=map.dir==-1?-1:1;
         damageFlash=0;frontBar=backBar=2*hp;healing=false;heal(0);
-        electric=0;shakeX=shakeY=vx=0;legs=1;legTime=0;legFace=face;
+        electric=shakeTicks=0;shakeX=shakeY=vx=0;legs=1;legTime=0;legFace=face;
         time=cycle=hit=death=passed=intro=warning=arrow=0;water=false;grounded=true;duck=false;
         audio.stageFrame(mission,map.tiles.get(0).frame);
         activate();
@@ -188,11 +189,10 @@ final class Battle {
         advanceHealth();
         if(ammoFlash>0)ammoFlash--;
         if(hit>0)hit--;
-        if(electric>0){
-            electric--;
-            int age=PROTECTION+INJURY-electric;
-            if(age<=7){
-                int sign=age%2==1?1:-1;
+        if(electric>0)electric--;
+        if(shakeTicks>0){
+            if(--shakeTicks>0){
+                int sign=shakeTicks%2==1?1:-1;
                 shakeX=sign*shake.nextInt(3);shakeY=sign*shake.nextInt(3);
             }else shakeX=shakeY=0;
         }
@@ -242,7 +242,10 @@ final class Battle {
         updateActors();updateShots();
         for(int i=effects.size()-1;i>=0;i--){
             Effect e=effects.get(i);
-            if(++e.age>=e.life)effects.remove(i);
+            // A secondary blast can create another effect during this loop.
+            e.age=e.id==4249?time-e.born:e.age+1;
+            if(e.age>=e.life)effects.remove(i);
+            else if(e.id==4249&&e.age==5)Hazards.blast(this,e);
         }
         camera();activate();
         if(fortress!=null){if(fortress.step())passed=1;}
@@ -328,7 +331,7 @@ final class Battle {
     void electrocute(int power){
         if(!impact(power))return;
         audio.play(44);
-        if(death==0)electric=hit;
+        if(death==0){electric=hit;shakeTicks=8;}
     }
     boolean enemyHit(float base){
         return impact(base+3*game.difficulty);
@@ -381,7 +384,7 @@ final class Battle {
         Shot b=new Shot();b.id=id;b.frame=frame;b.x=px;b.y=py;b.vx=vx;b.vy=vy;b.power=power;b.gravity=g;b.accel=accel;b.enemy=enemy;shots.add(b);return b;
     }
     void effect(int id,int frame,float px,float py,int life){
-        Effect e=new Effect();e.id=id;e.x=px;e.y=py;e.life=life;e.frame=frame;effects.add(e);
+        Effect e=new Effect();e.id=id;e.x=px;e.y=py;e.life=life;e.frame=frame;e.born=time;effects.add(e);
     }
     void damage(Actor a,float damage){damage(a,damage,0);}
     void damage(Actor a,float damage,int points){
@@ -547,13 +550,13 @@ final class Battle {
         for(int i=0;i<actors.size();i++){
             Actor a=actors.get(i);
             if(a.id==4335&&(a.frame>=13&&a.frame<=15||a.frame>=30&&a.frame<=32))continue;
-            if(a.id==1843||a.id==4249&&a.dead==0&&(a.hazard==null||!a.hazard.visible))continue;
+            if(a.id==1843||a.id==4249&&(a.dead!=0||a.hazard==null||!a.hazard.visible))continue;
             if(a.rifle!=null&&a.rifle.hidden())continue;
             if(abs(a.x-camX-295)>580||abs(a.y-camY-200)>520||a.stun==2)continue;
             if(journey!=null&&journey.drawActor(a))continue;
             art.boss=a.dead==0?a.bossState:null;
             art.beamFrame=fortress==null?0:fortress.beamFrame(a);
-            art.draw(a.id,a.frame,a.time,a.originX()-camX,a.originY()-camY,a.face,1,0);
+            art.draw(a.id,a.frame,a.time,a.originX()-camX,a.originY()-camY,a.face,1,0,a.id==4249?.5f:1);
             art.boss=null;art.beamFrame=0;
 
         }
@@ -581,7 +584,9 @@ final class Battle {
             Shot b=shots.get(i);art.draw(b.id,b.frame,b.age,b.x-camX,b.y-camY,1,1,b.rotation());
         }
         for(int i=0;i<effects.size();i++){
-            Effect e=effects.get(i);art.draw(e.id,e.frame,e.age,e.x-camX,e.y-camY);
+            Effect e=effects.get(i);
+            int frame=e.id==4249?e.frame+e.age:e.frame;
+            art.draw(e.id,frame,e.age,e.x-camX,e.y-camY);
         }
         for(int[] row:Cues.FRONT){
             if(row[0]!=mission||mission==2)continue;
