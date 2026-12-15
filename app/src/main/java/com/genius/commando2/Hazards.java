@@ -147,11 +147,15 @@ final class Hazards {
         blast(b,e.x-12,e.x+13,e.y-18,e.y+4);
     }
     private static void blast(Battle b,float left,float right,float top,float bottom){
+        blast(b,left,right,top,bottom,10);
+    }
+    static void blast(Battle b,float left,float right,float top,float bottom,int power){
         b.wildlife.enemyBlast();
         for(int i=b.actors.size()-1;i>=0;i--){
             Battle.Actor a=b.actors.get(i);
-            if(a.dead!=0||!a.enemy||a.x<=b.camX||a.x>=b.camX+590)continue;
-            b.projectiles.hit(a,left,top,right,bottom,10,0,Defeat.Cause.BLAST);
+            if(a.dead!=0||a.x<=b.camX||a.x>=b.camX+590)continue;
+            if(!a.enemy&&!(a instanceof Breakable)&&!(a instanceof Rolling))continue;
+            b.projectiles.hit(a,left,top,right,bottom,power,0,Defeat.Cause.BLAST);
         }
     }
     private void crash(Battle b,Battle.Actor a){

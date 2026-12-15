@@ -173,12 +173,13 @@ final class Battle {
     void spawn(int id,float px,float py,int dir,String label,String drop){
         Actor a;
         if(id==4909)a=elephant=new Elephant();
+        else if(Breakable.accepts(id))a=new Breakable();
         else a=id==3372||id==3382?new Rolling():new Actor();
         a.id=id;a.x=px;a.y=py;a.face=dir;a.stance=label;a.drop=drop;
         a.boss=section==LAST[mission]&&(id==3269||id==3984||id==5257||id==6580||id==6629||id==6674||id==6763);
         a.enemy=a.boss||Actors.hostile(id);
         a.noScore=Actors.noScore(id);
-        a.block=id==3386||id==4266||id==4273||id==4335||id==1843||id==1806||id==1809||id==1827||id==1835||id==1847||id==3298||id==4346||id==4353||id==4360;
+        a.block=id==3386||id==4266||id==4273||id==4335||id==1843||id==1806||id==1809||id==3298;
         a.hp=a.max=max(1,Actors.hp(id,game.difficulty));
         if(id==6580||id==6629||id==6674)a.crew=new RocketCrew(art,id,a.max);
         a.frame=art.label(id,label);a.cooldown=18+random.nextInt(35);
@@ -189,7 +190,7 @@ final class Battle {
         a.submerged=id==4985&&label.equals("water");
         if(id==4804){a.block=true;a.width=27.5f;a.height=232;}
         if(id==6510){a.frame="foodB".equals(drop)?9:1;a.width=15;a.height=26;}
-        if(id==1835){a.width=20;a.height=54;}
+        if(a instanceof Breakable)((Breakable)a).init(art);
         // Emitter artwork starts at the corner. Projectiles use a bottom-center anchor.
         if(a.emitter()){a.width=17.5f;a.height=35;a.x+=a.face*a.width;a.y+=a.height;}
         if(a.boss&&(mission!=4||id==6763)){
@@ -213,8 +214,12 @@ final class Battle {
                 if(px>=a.x-32&&px<=a.x+24&&py<=a.y-70)f=min(f,a.y-70);
                 continue;
             }
-            float h=a.block?a.y-a.height:a.y;
-            if(abs(px-a.x)<(a.block?a.width:55)&&py<=h)f=min(f,h);
+            float h=a.y-a.height;
+            if(py>h)continue;
+            // The pots' grey target masks cannot support the player.
+            if(a instanceof Breakable){
+                if(a.id<4346&&((Breakable)a).spans(px))f=min(f,h);
+            }else if(abs(px-a.x)<a.width)f=min(f,h);
         }
         if(city!=null)f=min(f,city.floor(px,py));
         if(fortress!=null)f=min(f,fortress.floor(px,py));
@@ -614,6 +619,7 @@ final class Battle {
             a.opponent.jeepHit(damage,cause);
             return;
         }
+        if(a instanceof Breakable){((Breakable)a).damage(this,damage);return;}
         if(Hazards.damage(this,a,damage))return;
         if(a instanceof Rolling){
             a.hp-=damage;
@@ -654,7 +660,7 @@ final class Battle {
         unlock(a);
         if(city!=null)city.killed(a);
         if(journey!=null)journey.killed(a);
-        if(a.id==1835||a.id==1806){
+        if(a.id==1806){
             effect(973,0,a.x,a.y-26,10);audio.play(56);
             for(int j=0;j<actors.size();j++){
                 Actor near=actors.get(j);
@@ -768,6 +774,10 @@ final class Battle {
             Actor a=actors.get(i);
             if(a==gate||a.dead>0&&a.boss&&passed>0)continue;
             if(a==elephant){elephant.step(this);continue;}
+            if(a instanceof Breakable){
+                if(((Breakable)a).step(this))actors.remove(i);
+                continue;
+            }
             if(a instanceof Rolling){
                 if(((Rolling)a).step(this))actors.remove(i);
                 continue;
@@ -890,6 +900,7 @@ final class Battle {
             if(a.id==6580)art.launchFrame=fortress.launchFrame;
             if(a.id==6763)art.cannonFrame=fortress.cannon;
             float alpha=a.id==4249?.5f:a.id==3298&&a.dead>31&&a.dead%2==1?.4f:1;
+            if(a instanceof Breakable)alpha=((Breakable)a).opacity();
             float tilt=a.id==6121?180:a.aircraft()&&a.hp==0&&a.dead==0?2*a.face*a.time:a.rotation;
             art.actor(a,time,a.originX()-camX,a.originY()-camY,tilt,alpha);
             art.boss=null;art.beamFrame=0;
