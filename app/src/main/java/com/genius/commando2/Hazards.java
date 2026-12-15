@@ -62,7 +62,7 @@ final class Hazards {
                 h.visible=hypot(a.x-b.x,a.y-b.y)<(b.duck?130:70);
                 // The painted 41 x 18 layer starts at (-21,-14).
                 float dx=(b.x-a.x)*a.face;
-                if(dx>=-33&&dx<=32&&b.y>=a.y-14&&b.y-b.bodyHeight()<=a.y+4)mine(b,a);
+                if(b.hasBody()&&dx>=-33&&dx<=32&&b.y>=a.y-14&&b.y-b.bodyHeight()<=a.y+4)mine(b,a);
                 break;
             case 4573:
                 if(h.rolling){
@@ -204,7 +204,7 @@ final class Hazards {
         for(int i=0;i<=5;i++){
             float px=start.m.m02+(end.m.m02-start.m.m02)*i/5;
             float py=start.m.m12+(end.m.m12-start.m.m12)*i/5;
-            if(abs(x-px)<=12&&py<=y&&py>=y-b.bodyHeight()){b.electrocute(15);return;}
+            if(b.containsPoint(a.originX()+px*a.face,a.originY()+py)){b.electrocute(15);return;}
         }
     }
     private void bomber(Battle b,Battle.Actor a){
@@ -232,7 +232,7 @@ final class Hazards {
         int material=b.levels.material(b.mission,b.map,s.x,s.y);
         if(material==-1)b.crossWater(s);
         if(material!=1){
-            if(abs(s.x-b.x)>12||s.y>b.y||s.y<b.y-b.bodyHeight())return false;
+            if(!b.containsPoint(s.x,s.y))return false;
             b.enemyHit(s.power);
         }
         b.effect(1856,9,s.x,s.y,27).submerged=s.submerged;b.audio.play(90);
@@ -266,7 +266,7 @@ final class Hazards {
         a.x+=vx;vy+=.4f;a.y+=vy;
         double angle=toRadians(a.rotation);
         float span=15*(float)(abs(cos(angle))+abs(sin(angle)));
-        if(abs(b.x-a.x)<=12+span&&a.y+span>=b.y-b.bodyHeight()&&a.y-span<=b.y){
+        if(b.hasBody()&&abs(b.x-a.x)<=12+span&&a.y+span>=b.y-b.bodyHeight()&&a.y-span<=b.y){
             b.enemyHit(5);
             intercept(b,a);
         }
@@ -289,14 +289,14 @@ final class Hazards {
         float speed=2+b.game.difficulty;
         if(tracking){
             // The script tests the previous point and turns at most two degrees.
-            boolean hit=abs(a.x-b.x)<=12&&a.y<=b.y&&a.y>=b.y-b.bodyHeight();
+            boolean hit=b.containsPoint(a.x,a.y);
             if(a.time<150)Incoming.steer(b,a,2);
             a.x+=speed*cos(a.rotation*.01745);
             a.y+=speed*sin(a.rotation*.01745);
             if(!hit)return;
         }else{
             a.y+=speed;
-            if(a.x+13<b.x-12||a.x-12>b.x+12||a.y+22<b.y-b.bodyHeight()||a.y-28>b.y)return;
+            if(!b.hasBody()||a.x+13<b.x-12||a.x-12>b.x+12||a.y+22<b.y-b.bodyHeight()||a.y-28>b.y)return;
         }
         b.enemyHit(12);
         intercept(b,a);
@@ -319,7 +319,7 @@ final class Hazards {
         a.x+=vx;a.y+=vy;
         if(b.levels.material(b.mission,b.map,a.originX(),a.originY())==1){
             intercept(b,a);
-        }else if(abs(b.x-a.x)<=12+a.width&&a.y>=b.y-b.bodyHeight()&&a.y-a.height<=b.y){
+        }else if(b.hasBody()&&abs(b.x-a.x)<=12+a.width&&a.y>=b.y-b.bodyHeight()&&a.y-a.height<=b.y){
             b.enemyHit(12);
             intercept(b,a);
         }
