@@ -120,7 +120,7 @@ final class Opponents {
         if(landed){a.y=ground;vy=0;}
         if(dx!=0&&(!rider||trackLoaded(a.x+dx))&&b.levels.floor(b.mission,b.map,a.x+dx,a.y-15)==a.y-15) {
             if(landed&&a.id!=4581){rest();return false;}
-        } else a.x+=landed?dx:dx/2;
+        } else a.travel(landed?dx:dx/2,false);
         if(!landed) {
             vy=min(15,vy+.85f);
             a.y+=vy;
@@ -197,11 +197,12 @@ final class Opponents {
                 if(move(-a.face*speed)) {
                     screen=a.x-b.camX;
                     if(moves<0) {
-                        if(abs(screen-295)<265) {
+                        if(a.hitArea){moves=-moves;rest();}
+                        else if(abs(screen-295)<265) {
                             if(chance(15)||abs(a.x-b.x)<near){moves=-moves;rest();}
                             turn();
                         }
-                    } else if(a.frame==59||a.frame==21||chance(40)||a.face<0&&screen>570||
+                    } else if(a.frame==59||a.frame==21||chance(40)||a.hitArea||a.face<0&&screen>570||
                             a.face>0&&screen<20||abs(a.x-b.x)<near)rest();
                 } else if(a.frame==59)a.time=min(15,a.time);
                 return;
@@ -325,7 +326,8 @@ final class Opponents {
                 break;
             case 17:
                 if(first) {
-                    if(move(-a.face*(7+d))&&abs(screen-295)<265){
+                    if(move(-a.face*(7+d))&&(a.hitArea||abs(screen-295)<265)){
+                        if(a.hitArea){first=false;rest();break;}
                         if(chance(15)||abs(a.x-b.x)<40){first=false;rest();}
                         turn();
                     }

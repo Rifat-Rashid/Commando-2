@@ -19,13 +19,15 @@ final class Patrol {
 
     private final boolean soldier;
     private final int type;
-    private final float center;
+    private final float left,right;
     private int mode, moves, attacks, stance, animation;
     private float vy;
 
     private Patrol(Battle b,Battle.Actor a){
         Levels.Spawn s=a.source;
-        center=a.x;
+        boolean route=s!=null&&s.patrolRight>s.patrolLeft;
+        left=route?s.patrolLeft:a.x-80;
+        right=route?s.patrolRight:a.x+80;
         soldier=a.id==5567;
         type=soldier&&s!=null&&s.typ>=1&&s.typ<=3?s.typ:soldier?1:0;
         moves=s==null||s.moves==-9999?1:s.moves;
@@ -98,9 +100,16 @@ final class Patrol {
         }
     }
     private boolean move(Battle b,Battle.Actor a,float step){
-        a.x+=step;
-        if(a.source!=null&&a.source.inAir)return true;
-        float ground=b.floor(a.x,a.y-8);
+        boolean floating=a.source!=null&&a.source.inAir;
+        float ground=floating?a.y:b.floor(a.x,a.y-8);
+        boolean onFloor=vy>=0&&ground<=a.y+10;
+        a.travel(onFloor?step:step*.5f,mode==FLEE);
+        if(floating)return true;
+        if(onFloor&&mode==WALK){
+            a.y+=Battle.footAdjustment(a.y,ground);
+            vy=0;
+            return true;
+        }
         vy=mode==FALL?2:min(15,vy+.85f);
         if(a.y+vy>=ground){
             a.y=ground;vy=0;return true;
@@ -137,7 +146,7 @@ final class Patrol {
                         turn(b,a);moves=1;attack(b,a,false);
                     }
                 }else if(mode==WALK){
-                    if((a.x-center)*a.face< -80)a.face=-a.face;
+                    if(a.face<0&&a.x>right||a.face>0&&a.x<left)a.face=-a.face;
                     move(b,a,-2*a.face);
                 }
                 break;
@@ -145,13 +154,14 @@ final class Patrol {
                 if(moves>0)turn(b,a);
                 if(move(b,a,(abs(moves)==2?-3:-6)*a.face)){
                     if(moves<0){
-                        if(abs(sx-295)<265){
+                        if(a.hitArea){moves=abs(moves);stand(b,a);}
+                        else if(abs(sx-295)<265){
                             if(b.random.nextInt(15)==0||(soldier?abs(dx)<40:distance<100)){
                                 moves=abs(moves);stand(b,a);
                             }
                             turn(b,a);
                         }
-                    }else if(b.random.nextInt(40)==0||a.face<0&&sx>570||a.face>0&&sx<20||abs(dx)<40)stand(b,a);
+                    }else if(b.random.nextInt(40)==0||a.hitArea||a.face<0&&sx>570||a.face>0&&sx<20||abs(dx)<40)stand(b,a);
                 }
                 break;
             case FALL:
@@ -176,7 +186,7 @@ final class Patrol {
                 if(!visible(b,a))a.dead=28;
                 break;
             case RETREAT:
-                if(move(b,a,3*a.face)&&(sx>570||sx<20||b.random.nextInt(25)==0))stand(b,a);
+                if(a.hitArea||move(b,a,3*a.face)&&(sx>570||sx<20||b.random.nextInt(25)==0))stand(b,a);
                 break;
             case STRIKE:
                 if(a.time+1==(soldier?16:a.id==5080?14:15))

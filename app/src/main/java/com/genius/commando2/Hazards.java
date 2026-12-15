@@ -365,12 +365,12 @@ final class Hazards {
     private void insect(Battle b,Battle.Actor a){
         if(state!=2&&abs(a.x-b.x)>5)a.face=a.x>b.x?1:-1;
         if(state==0){
-            if(b.random.nextInt(20-b.game.difficulty*5)==0){
+            if(b.random.nextInt(20-b.game.difficulty*5)==0&&!a.hitArea){
                 state=1;a.time=0;
                 if(b.random.nextInt(3)==0)b.audio.play(95);
             }
         }else if(state==1){
-            a.x-=speed*a.face;
+            a.travel(-speed*a.face,false);
             if(a.time>=31){state=0;a.time=0;}
             else if(hypot(a.x-b.x,a.y-b.y)<50){state=2;a.time=0;a.frame=9;b.audio.play(95);}
         }else{
@@ -415,7 +415,7 @@ final class Hazards {
             if(locked)state=1;
             if(water){
                 float next=a.x-(3+b.random.nextInt(3))*a.face;
-                if(withinWaterX(b,next))a.x=next;else a.face=-a.face;
+                if(withinWaterX(b,a,next))a.x=next;else a.face=-a.face;
                 dx=a.x-b.x;distance=hypot(dx,dy);
             }
             if(distance<(water?150:250)&&a.face*dx>=0)state=1;
@@ -436,14 +436,15 @@ final class Hazards {
                 if(abs(aim)>12)vx=copySign(6f,aim);
                 if(abs(dy)>8)vy=copySign(4f,-dy);
             }
-            if(withinWaterX(b,a.x+vx))a.x+=vx;
+            if(withinWaterX(b,a,a.x+vx))a.x+=vx;
             float next=a.y+vy;
             if(b.mission==1?next>460&&next<520:next>980&&next<1130)a.y=next;
             vx=round(vx*95)/100f;vy=round(vy*95)/100f;
         }
     }
     // World limits from stage 1 frames 8 and 10 and stage 3 frames 39, 42 and 43.
-    private boolean withinWaterX(Battle b,float x){
+    private boolean withinWaterX(Battle b,Battle.Actor a,float x){
+        if(a.source!=null)return x>a.source.minX&&x<a.source.maxX;
         if(b.mission==1)return x>(homeX>=5310?4810:3630)&&x<5410;
         if(homeX<590)return x>0&&x<540;
         if(homeX<2360)return x>1180&&x<2360;

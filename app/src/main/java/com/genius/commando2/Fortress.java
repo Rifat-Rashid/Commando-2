@@ -214,10 +214,6 @@ final class Fortress {
                 a.enemy=true;
                 // Parachutes start above the normal actor activation window.
                 if(a.id==5567&&a.y<b.camY-180)a.y+=2;
-                if(a.id==3193){
-                    if(a.source.x<2360)a.x=min(2395,a.x);
-                    else a.x=max(2895,a.x);
-                }
             }
             if(live(31,0))return false;
         }

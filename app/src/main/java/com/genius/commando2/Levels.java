@@ -14,6 +14,17 @@ final class Levels {
     static class Spawn {
         int id,x,y,dir,mode,attacks,moves,typ,come,speed,target,child;
         boolean fixed,inAir;
+        int minX=Integer.MIN_VALUE,maxX=Integer.MAX_VALUE;
+        int patrolLeft,patrolRight;
+        void limits(int origin,String field){
+            String[] bounds=field.split(":",-1);
+            if(!bounds[0].isEmpty())minX=origin+num(bounds[0]);
+            if(!bounds[1].isEmpty())maxX=origin+num(bounds[1]);
+            if(bounds.length==4){
+                patrolLeft=origin+num(bounds[2]);
+                patrolRight=origin+num(bounds[3]);
+            }
+        }
         String label,drop;
     }
     static class Section {
@@ -68,6 +79,8 @@ final class Levels {
             String[] detail=a[6].split(":",-1);
             p.attacks=num(a[7]);p.moves=num(a[8]);p.fixed=num(a[9])!=0;p.inAir=num(a[10])!=0;p.typ=num(a[11]);
             if(a.length>=16){p.come=num(a[12]);p.speed=num(a[13]);p.target=num(a[14]);p.child=num(a[15]);}
+            // Optional area and patrol edges follow the regular 12 or 16 columns.
+            if(a.length==13||a.length==17)p.limits(t.x,a[a.length-1]);
             p.label=detail[0];
             p.drop=detail.length>1?detail[1]:"";t.actors.add(p);
         }
