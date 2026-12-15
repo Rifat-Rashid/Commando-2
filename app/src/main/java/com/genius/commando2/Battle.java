@@ -185,6 +185,18 @@ final class Battle {
         boolean impact,submerged;
     }
     private Actor gate,grid,bunker;
+    float walkLeft,walkRight;
+    void clearWalkBounds(){
+        walkLeft=Float.NEGATIVE_INFINITY;
+        walkRight=Float.POSITIVE_INFINITY;
+    }
+    boolean canWalk(float speed){
+        // The script compares the proposed move before rounding the new position to twips.
+        float next=x+speed;
+        if(speed<0)return next>camX+10&&next>walkLeft;
+        if(speed>0)return next<camX+580&&next<walkRight;
+        return true;
+    }
     private float foregroundX;
     Elephant elephant;
     final Wildlife wildlife=new Wildlife();
@@ -213,6 +225,8 @@ final class Battle {
         // start or a checkpoint recovery clears the injury timers.
         if(!keepMeter||n==section)hit=electric=damageFlash=0;
         section=n;map=levels.maps[mission][n];
+        clearWalkBounds();
+        if(cliff())walkLeft=130;
         guideFrame=0;endGuide=null;
         int last=map.tiles.get(map.tiles.size()-1).frame;
         for(int[] cue:Cues.EXITS)if(cue[0]==mission&&cue[1]==last)endGuide=cue;
@@ -260,6 +274,10 @@ final class Battle {
                     (journey==null||!journey.climbing||t.frame==101&&!journey.shaftClear))continue;
             if(mission==3&&section==16&&t.frame>=109&&(journey==null||!journey.ready(t)))continue;
             t.active=true;
+            for(int[] rule:Cues.WALK)if(rule[0]==mission&&rule[1]==t.frame){
+                if(rule[2]<0)walkLeft=t.x+rule[3];
+                else walkRight=t.x+rule[3];
+            }
             wildlife.activate(mission,t);
             Art.Part[] decor=art.clips[Levels.BG[mission]].frames[t.frame-1];
             for(Art.Part p:decor){
@@ -484,12 +502,9 @@ final class Battle {
         float nx=x+vx;
         if(!grounded&&move==0&&vx!=0)nx=(int)((round(x*20)/20.0+round(vx*100)/100.0)*20)/20f;
         nx=MathUtils.clamp(nx,map.minX+6,map.maxX+584);
-        // Reject the entire step at the viewport limits, including exact ties.
-        if(vx<0&&(x+vx<=camX+10||cliff()&&x+vx<=130)||vx>0&&x+vx>=camX+580)nx=x;
+        if(fortress!=null)fortress.restrictWalk();
+        if(!canWalk(vx))nx=x;
         if(elephant!=null)nx=elephant.limit(x,nx);
-        if(gate!=null&&gate.time==0&&nx>=550)nx=x;
-        if(bunker!=null&&vx>0&&x+vx>=levels.tiles[1][15].x+265)nx=x;
-        if(grid!=null&&vx>0&&x+vx>=grid.x+32)nx=x;
         if(fortress!=null)nx=fortress.platformLimit(nx);
         if(journey!=null&&journey.onTrain())nx=journey.trainLimit(nx);
         if(vx!=0){
@@ -1023,7 +1038,7 @@ final class Battle {
             a.dead=1;a.frame=10;a.time=a.flash=0;
             audio.play(52);
             if(unlock(a)&&grid!=null){
-                grid.dead=1;grid.frame=27;grid=null;audio.play(44);
+                grid.dead=1;grid.frame=27;grid=null;walkRight=Float.POSITIVE_INFINITY;audio.play(44);
             }
             return;
         }
@@ -1090,12 +1105,12 @@ final class Battle {
                 Actor other=actors.get(i);
                 if(other.dead==0&&guard(other)){clear=false;break;}
             }
-            if(clear)gate.time=1;
+            if(clear){gate.time=1;walkRight=Float.POSITIVE_INFINITY;}
         }
         killed(a);
     }
     private void killed(Actor a){
-        if(a==bunker){bunker=null;guide(1,480,270);}
+        if(a==bunker){bunker=null;walkRight=Float.POSITIVE_INFINITY;guide(1,480,270);}
         rewards.drop(a);
         unlock(a);
         if(city!=null)city.killed(a);

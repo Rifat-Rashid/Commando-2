@@ -281,10 +281,9 @@ final class City {
             if(!h.opened&&h.wall.dead!=0)h.open();
         }
         for(int i=0;i<waves.size();i++)waves.get(i).advance();
-        if(b.section==5){b.x=max(30,b.x);b.y=max(1,b.y);}
+        if(b.section==5)b.y=max(1,b.y);
         if(barrelTime>=0)river();
         if(horse!=null)ride();
-        if(b.section==7)b.x=min(6950,b.x);
     }
 
     private void river(){
@@ -349,8 +348,8 @@ final class City {
             return;
         }
         if(!riding){
-            b.x=min(horse.x,b.x);
             if(!b.grounded||abs(b.y-285)>1||abs(b.x-horse.x)>35)return;
+            b.walkRight=Float.POSITIVE_INFINITY;
             riding=true;b.audio.play(87);horse.frame=8;horse.time=0;
         }
         speed=min(18,speed+1);

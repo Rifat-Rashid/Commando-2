@@ -12,7 +12,7 @@ final class Fortress {
     private Battle.Actor vehicle,boss;
     private Robot robot;
     private boolean repeating,wrapped;
-    private boolean forkShown;
+    private boolean forkShown,stairsOpen;
     private int bridge=1, door=1, launch=1, lift, beam;
     private boolean arrived, riding, landing, aboard, released;
     private int collapse,liftStart;
@@ -70,6 +70,19 @@ final class Fortress {
         return false;
     }
 
+    // Only one side varies with screen height. The opposite side stays in
+    // force until the last member of the team releases both restrictions.
+    void restrictWalk(){
+        if(stairsOpen)return;
+        boolean upper=b.y-b.camY<=59;
+        if(section==16)b.walkLeft=upper?315:Float.NEGATIVE_INFINITY;
+        if(section==7||section==18)b.walkRight=upper?(section==7?185:283):Float.POSITIVE_INFINITY;
+    }
+    private boolean stairsLocked(boolean guarded){
+        if(guarded){b.camY=0;b.y=max(0,b.y);return true;}
+        if(!stairsOpen){stairsOpen=true;b.clearWalkBounds();}
+        return false;
+    }
     float platformLimit(float x){
         if(section==24&&riding&&!released)return MathUtils.clamp(x,liftX-45,liftX+45);
         return x;
@@ -115,7 +128,7 @@ final class Fortress {
             door=min(14,door+1);
             break;
         case 7:
-            if(live(53,0)){b.camY=0;b.y=max(0,b.y);if(b.y<=59)b.x=min(b.x,185);return false;}
+            if(stairsLocked(live(53,0)))return false;
             return exit(54,"changer",8);
         case 8:
             helicopter();
@@ -135,16 +148,15 @@ final class Fortress {
             break;
         case 12:return exit(81,"changer1",17)||exit(81,"changer2",15);
         case 13:
-            if(live(86,5567)||live(86,6435)){limit(0,625);return false;}
+            if(live(86,5567)||live(86,6435))return false;
+            b.walkRight=Float.POSITIVE_INFINITY;
             break;
         case 14:return exit(91,"changer1",17)||exit(91,"changer2",15);
-        case 15:limit(0,550);break;
         case 16:
-            if(live(101,2869)||live(101,3193)){b.camY=0;b.y=max(0,b.y);if(b.y<=59)b.x=max(b.x,315);return false;}
+            if(stairsLocked(live(101,2869)||live(101,3193)))return false;
             return exit(103,"changer",17);
-        case 17:case 19:case 21:limit(50,550);break;
         case 18:
-            if(live(111,2741)){b.camY=0;b.y=max(0,b.y);if(b.y<=59)b.x=min(b.x,283);return false;}
+            if(stairsLocked(live(111,2741)))return false;
             return exit(113,"changer",19);
         case 20:return exit(123,"changer",21);
         case 22:
@@ -227,7 +239,7 @@ final class Fortress {
     private boolean bridge(){
         if(b.camX<2360)return false;
         if(bridge==1){
-            limit(2410,2870);
+            b.walkLeft=2410;b.walkRight=2870;
             for(int i=0;i<b.actors.size();i++){
                 Battle.Actor a=b.actors.get(i);
                 if(a.dead!=0||a.source==null||!tiles[31].actors.contains(a.source))continue;
@@ -246,7 +258,8 @@ final class Fortress {
                 b.audio.play(94);vines[i]++;
             }else if(vines[i]>1&&vines[i]<13)vines[i]++;
         }
-        if(!initialized[35]||live(35,0)){limit(2410,2870);return false;}
+        if(!initialized[35]||live(35,0))return false;
+        b.clearWalkBounds();
         if(!forkShown){forkShown=true;b.guide(0,544,200);}
         return exit(35,"changer1",4)||exit(35,"changer2",5);
     }
@@ -254,11 +267,10 @@ final class Fortress {
     private void helicopter(){
         if(vehicle==null)return;
         if(!riding){
-            limit(135,500);
             if(!b.grounded||abs(b.y-vehicle.y+49)>1||abs(b.x-vehicle.x)>40)return;
+            b.walkLeft=vehicle.x-35;b.walkRight=vehicle.x+35;
             b.audio.loop(109);riding=true;
         }
-        limit(vehicle.x-35,vehicle.x+35);
         vehicle.y-=3;b.y-=3;
     }
 
@@ -350,7 +362,6 @@ final class Fortress {
     // Frame 142 launches the rocket. The first boss only exists once the player boards.
     private void ascent(){
         if(!riding){
-            limit(0,865);
             if(b.camX<=490)return;
             b.camX=590;
             if(launch<357){
@@ -368,6 +379,7 @@ final class Fortress {
                 return;
             }
             if(!b.grounded||abs(b.y-liftY-25)>1||abs(b.x-liftX)>50)return;
+            b.walkRight=Float.POSITIVE_INFINITY;
             riding=true;
             b.spawn(6580,1050,-400,1,"stand","");
         }
