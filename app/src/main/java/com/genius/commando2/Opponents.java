@@ -9,7 +9,7 @@ final class Opponents {
     private final Levels.Spawn src;
     private final int d;
     private int moves, f, released, burst;
-    private float vy, speed, acceleration;
+    private float speed, acceleration;
     private boolean inAir, fixed, prone, first=true;
     private float screen;
     private double distance;
@@ -105,30 +105,10 @@ final class Opponents {
     private boolean chance(int denominator){return b.random.nextInt(denominator)==0;}
     private boolean visible(){return abs(screen-295)<295&&abs(a.y-b.camY-200)<200;}
 
-    private boolean trackLoaded(float x){
-        for(int i=0;i<b.map.tiles.size();i++){
-            Levels.Tile tile=b.map.tiles.get(i);
-            if(tile.active&&x>=tile.x&&x<=tile.x+590)return true;
-        }
-        return false;
-    }
     private boolean move(float dx) {
-        // A rider can cross the edge of the last loaded panel during a charge.
-        boolean rider=a.id==3463;
-        float ground=inAir?a.y:rider&&!trackLoaded(a.x)?9999:b.floor(a.x,a.y-10);
-        boolean landed=inAir||vy>=0&&ground<=a.y+10;
-        if(landed){a.y=ground;vy=0;}
-        if(dx!=0&&(!rider||trackLoaded(a.x+dx))&&b.levels.floor(b.mission,b.map,a.x+dx,a.y-15)==a.y-15) {
-            if(landed&&a.id!=4581){rest();return false;}
-        } else a.travel(landed?dx:dx/2,false);
-        if(!landed) {
-            vy=min(15,vy+.85f);
-            a.y+=vy;
-            if(abs(b.map.dir)!=2&&a.y-a.height-b.camY>450){
-                a.dead=29;
-                b.unlock(a);
-            }
-        }
+        boolean landed=GuardMotion.step(b,a,dx,inAir,false,fleeing);
+        if(a.dead!=0)b.unlock(a);
+        else if(a.blocked)rest();
         return landed;
     }
 
@@ -156,14 +136,14 @@ final class Opponents {
         if(a.id==3193) {
             speed=5+d;
             if(moves<0||b.random.nextBoolean())show(14);
-            else {vy=-8;show(21);}
+            else {a.fallSpeed=-8;show(21);}
             return;
         }
         if(moves<0){speed=moves==-2?2.5f:5;show(moves==-2?37:8);return;}
         while(chance(prone?3:5)&&!fixed)prone=!prone;
         speed=prone?1:5;
         if(prone)show(37);
-        else if(b.random.nextBoolean()&&!fixed){vy=-12;show(59);}
+        else if(b.random.nextBoolean()&&!fixed){a.fallSpeed=-12;show(59);}
         else show(8);
     }
 
@@ -242,7 +222,7 @@ final class Opponents {
                 turn();move(0);
                 if(f>=20) {
                     int choice=b.random.nextInt(3);
-                    if(choice==2)vy=-10;
+                    if(choice==2)a.fallSpeed=-10;
                     show(choice==0?34:choice==1?42:57);
                 }
                 break;
@@ -256,7 +236,7 @@ final class Opponents {
                 turn();
                 if(move(-a.face*(8+d))) {
                     if(f%32==0)rest();
-                    else if(chance(50)){vy=-10;show(57);}
+                    else if(chance(50)){a.fallSpeed=-10;show(57);}
                     else if(distance<45)show(48);
                 }
                 break;
@@ -275,10 +255,13 @@ final class Opponents {
 
     // enemysAction23
     private void rider() {
+        // The child timeline loops while a rider is still in the air.
+        int duration=a.frame==19?24:a.frame==35?25:a.frame==1?15:22;
+        f=a.time%duration+1;
         switch(a.frame) {
             case 1:
                 turn();
-                if(f>=15) {
+                if(f==15&&b.death==0) {
                     if(first||b.random.nextBoolean()){show(19);b.audio.play(86);}
                     else show(9);
                     first=false;
@@ -286,20 +269,20 @@ final class Opponents {
                 return;
             case 9:case 25:
                 if(f==9)fire(2728,38,54,180,7,5,25);
-                if(move(a.frame==9?0:-a.face*(7+d))&&f%22==0) {
+                if(move(a.frame==9?0:-a.face*(7+d))&&f==22) {
                     if(a.frame==9)rest();else brake();
                 }
                 return;
             case 19:
-                if(f%4==3)b.strike(a,1+(f-1)%24,12,Battle.Hit.SHOT);
+                if(f%4==3)b.strike(a,f,12,Battle.Hit.SHOT);
                 if(move(-a.face*(7+d))) {
-                    if(f%24==0)brake();
+                    if(f==24)brake();
                     else if(chance(30))show(25);
                 }
                 return;
             case 35:
                 if(f==4||f==14||f==17)b.strike(a,f,12,Battle.Hit.SHOT);
-                if(move(-a.face*(7+d)*.5f)&&f%25==0)rest();
+                if(move(-a.face*(7+d)*.5f)&&f==25)rest();
         }
     }
     private void brake(){show(35);b.audio.stop(86);b.audio.play(83);}
@@ -321,7 +304,7 @@ final class Opponents {
                     if(distance<=40)show(23);
                     else if(distance<80)show(32);
                     else if(b.random.nextBoolean())show(17);
-                    else {vy=-10;show(50);}
+                    else {a.fallSpeed=-10;show(50);}
                 }
                 break;
             case 17:
@@ -335,8 +318,8 @@ final class Opponents {
                     turn();
                     if(move(-a.face*(7+d)*1.5f)) {
                         if(f%12==0)rest();
-                        else if(chance(50)){vy=-10;show(50);}
-                        else if(distance<100){vy=-7;show(41);}
+                        else if(chance(50)){a.fallSpeed=-10;show(50);}
+                        else if(distance<100){a.fallSpeed=-7;show(41);}
                     }
                 }
                 break;
@@ -538,7 +521,7 @@ final class Opponents {
                 turn();
                 if(move(a.frame==19?0:-a.face*(7+d)*.5f)&&f%(a.frame==19?24:36)==0) {
                     int choice=b.random.nextInt(3);
-                    if(choice==1)vy=-15;
+                    if(choice==1)a.fallSpeed=-15;
                     show(choice==0?42:choice==1?51:34);
                 }
                 break;
@@ -546,7 +529,7 @@ final class Opponents {
                 turn();
                 if(move(-a.face*(7+d))) {
                     if(f%32==0)rest();
-                    else if(chance(60)){vy=-15;show(51);}
+                    else if(chance(60)){a.fallSpeed=-15;show(51);}
                     else if(distance<45)show(60);
                 }
                 break;
@@ -621,11 +604,12 @@ final class Opponents {
             boolean edge=a.face<0?screen>570:screen<20;
             if(fleeing) {if(chance(25)||edge)rest();}
             else if(floor&&moves<0) {
-                if(abs(screen-295)<265) {
+                if(a.hitArea){moves=-moves;rest();}
+                else if(abs(screen-295)<265) {
                     if(chance(15)||abs(a.x-b.x)<near){moves=-moves;rest();}
                     turn();
                 }
-            } else if(floor&&(chance(40)||edge||abs(a.x-b.x)<near))rest();
+            } else if(floor&&(chance(40)||a.hitArea||edge||abs(a.x-b.x)<near))rest();
         } else {
             move(0);
             if(a.frame==15&&f==11)b.strike(a,f,8,Battle.Hit.CUT);
@@ -643,7 +627,7 @@ final class Opponents {
             move(0);turn();
             if(f>=18) {
                 int choice=b.random.nextInt(3);
-                if(choice==2)vy=-15;
+                if(choice==2)a.fallSpeed=-15;
                 show(choice==0?23:choice==1?16:8);
             }
         } else if(a.frame==8) {
