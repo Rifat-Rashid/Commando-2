@@ -148,6 +148,7 @@ final class Battle {
                 spawn(p.id,p.x,p.y,p.dir,p.label,p.drop);
                 Actor actor=actors.get(actors.size()-1);
                 actor.source=p;
+                if(actor instanceof Truck)((Truck)actor).place(mission,t.frame);
                 if(actor instanceof Rolling){
                     Rolling r=(Rolling)actor;
                     if(r.place(t))waiting=r;
@@ -173,6 +174,7 @@ final class Battle {
     void spawn(int id,float px,float py,int dir,String label,String drop){
         Actor a;
         if(id==4909)a=elephant=new Elephant();
+        else if(id==1806)a=new Truck();
         else if(id==4237)a=new Transport();
         else if(Breakable.accepts(id))a=new Breakable();
         else a=id==3372||id==3382?new Rolling():new Actor();
@@ -214,6 +216,11 @@ final class Battle {
             if(a.dead!=0||a.id==1843||a.id==4804||a.id==3386||!a.block)continue;
             if(a.id==3372){
                 if(px>=a.x-32&&px<=a.x+24&&py<=a.y-70)f=min(f,a.y-70);
+                continue;
+            }
+            if(a instanceof Truck){
+                float roof=((Truck)a).roof(px);
+                if(py<=roof)f=min(f,roof);
                 continue;
             }
             float h=a.y-a.height;
@@ -621,6 +628,14 @@ final class Battle {
             a.opponent.jeepHit(damage,cause);
             return;
         }
+        if(a instanceof Truck){
+            a.hp=max(0,a.hp-damage);
+            if(a.hp>0){a.flash=WHITE;return;}
+            a.flash=0;a.dead=1;a.frame=11;a.time=0;
+            shakeTicks=8;audio.play(56);
+            killed(a);
+            return;
+        }
         if(a instanceof Transport){((Transport)a).damage(damage);return;}
         if(a instanceof Breakable){((Breakable)a).damage(this,damage);return;}
         if(Hazards.damage(this,a,damage))return;
@@ -636,7 +651,7 @@ final class Battle {
         a.dead=1;a.time=0;
         if(Defeat.applies(a.id))
             a.defeat=new Defeat(this,a,cause);
-        else a.frame=art.label(a.id,a.id==1806||a.id==3269?"explode":"die");
+        else a.frame=art.label(a.id,a.id==3269?"explode":"die");
         if(a.crew!=null){
             // The next section launches while the previous one falls behind the camera.
             a.flash=0;audio.play(56);audio.play(78);shakeTicks=8;
@@ -659,17 +674,13 @@ final class Battle {
             }
             if(clear)gate.time=1;
         }
+        killed(a);
+    }
+    private void killed(Actor a){
         rewards.drop(a);
         unlock(a);
         if(city!=null)city.killed(a);
         if(journey!=null)journey.killed(a);
-        if(a.id==1806){
-            effect(973,0,a.x,a.y-26,10);audio.play(56);
-            for(int j=0;j<actors.size();j++){
-                Actor near=actors.get(j);
-                if(near.dead==0&&(near.enemy||near.block)&&abs(near.x-a.x)<85&&abs(near.y-a.y)<65)damage(near,6,0,Defeat.Cause.BLAST);
-            }
-        }
     }
     // Flash duration follows the simulation clock, independent of AI and drawing.
     static final int PINK=1,WHITE=2,RED=3,YELLOW=4;
@@ -777,6 +788,10 @@ final class Battle {
             Actor a=actors.get(i);
             if(a==gate||a.dead>0&&a.boss&&passed>0)continue;
             if(a==elephant){elephant.step(this);continue;}
+            if(a instanceof Truck){
+                if(((Truck)a).step(this))actors.remove(i);
+                continue;
+            }
             if(a instanceof Transport){
                 if(((Transport)a).step(this))actors.remove(i);
                 continue;
@@ -814,7 +829,7 @@ final class Battle {
             if(a.boss&&mission==4||a.id==5720||a.id==4838)continue;
             if(city!=null&&city.tick(a))continue;
             if(Hazards.tick(this,a))continue;
-            if((!a.enemy&&a.id!=1806&&a.id!=4252)||abs(a.x-camX-295)>(a.id==3463?1500:a.limit!=Integer.MIN_VALUE?700:a.id==4581?510:470)||!a.boss&&abs(a.y-camY-200)>380)continue;
+            if((!a.enemy&&a.id!=4252)||abs(a.x-camX-295)>(a.id==3463?1500:a.limit!=Integer.MIN_VALUE?700:a.id==4581?510:470)||!a.boss&&abs(a.y-camY-200)>380)continue;
             if(a.stun>0){a.stun--;continue;}
             if(a.id==2741){Rifleman.tick(this,a);continue;}
             if(a.id==5567||a.id==5080||a.id==5177){Patrol.tick(this,a);continue;}

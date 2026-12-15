@@ -10,7 +10,7 @@ final class Opponents {
     private final int d;
     private int moves, f, released, burst;
     private float vy, speed, acceleration;
-    private boolean inAir, fixed, prone, first=true, struck;
+    private boolean inAir, fixed, prone, first=true;
     private float screen;
     private double distance;
     private Battle.Actor[] reinforcements;
@@ -23,7 +23,7 @@ final class Opponents {
         switch(a.id) {
             case 3472:case 3792:case 4252:case 4565:
             case 6245:case 6314:case 6415:case 6474:case 5775:
-            case 1806:case 2869:case 3093:case 3193:case 3359:case 4232:case 5589:case 6435:
+            case 2869:case 3093:case 3193:case 3359:case 4232:case 5589:case 6435:
             case 3388:case 3463:case 4339:case 4508:case 4581:
                 if(a.opponent==null)a.opponent=new Opponents(b,a);
                 a.opponent.step();
@@ -47,7 +47,6 @@ final class Opponents {
             case 6415: reinforcements=new Battle.Actor[3+d];show(1);break;
             case 6474: a.width=104;a.height=120;b.audio.loop(93);show(10);break;
             case 5775: show(1);break;
-            case 1806: show(1);break;
             case 2869:case 3193:
                 if(moves<0)advance();else rest();
                 break;
@@ -82,7 +81,6 @@ final class Opponents {
             case 3463: rider();break;
             case 4508: guard();break;
             case 3359:case 4232:case 5589:case 6435: tank();break;
-            case 1806: truck();break;
             case 4581: jeep();break;
             case 3388: bunker();break;
             case 4339: window();break;
@@ -113,7 +111,7 @@ final class Opponents {
         boolean landed=inAir||vy>=0&&ground<=a.y+10;
         if(landed){a.y=ground;vy=0;}
         if(dx!=0&&b.levels.floor(b.mission,b.map,a.x+dx,a.y-15)==a.y-15) {
-            if(landed&&a.id!=1806&&a.id!=4581){rest();return false;}
+            if(landed&&a.id!=4581){rest();return false;}
         } else a.x+=landed?dx:dx/2;
         if(!landed) {
             vy=min(15,vy+.85f);
@@ -382,15 +380,6 @@ final class Opponents {
             if(++a.frame>=last)rest();
             else tankEvent();
         }
-    }
-
-    private void truck() {
-        if(moves!=1)return;
-        a.block=false;a.enemy=true;
-        if(!struck)struck=b.strike(b.art.part(1806,1,"hit"),a.x,a.y,a.face,12,Battle.Hit.SHOT,true);
-        move(-6-d);
-        if(screen>620&&screen<630)b.audio.play(82);
-        if(screen< -50)a.dead=29;
     }
 
     // Sprite 4581 keeps the car facing forward. Its passenger turns independently.
