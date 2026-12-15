@@ -48,6 +48,9 @@ final class Battle {
     Actor captor;
     int restartFlash;
     private int lossDelay;
+    // Bar coordinates are stored relative to the empty position at -161.
+    // The player saturates display positions at the signed twip limit.
+    private static final int BAR_LIMIT=Integer.MAX_VALUE/20+161;
     private int frontBar,backBar,recoverTo,recoverTicks;
     private boolean healing;
     private final Random recovery=new Random(0);
@@ -148,7 +151,8 @@ final class Battle {
         java.util.Arrays.fill(ammo,CAPACITY);
         audio.music(mission,1);enter(1);intro=art.clips[INTRO[mission]].frames.length;
     }
-    void enter(int n){
+    void enter(int n){enter(n,false);}
+    private void enter(int n,boolean keepMeter){
         if(fortress!=null)fortress.dispose();
         fortress=null;journey=null;city=null;audio.stop(77);
         wildlife.reset();gate=null;elephant=null;meter=null;
@@ -157,7 +161,12 @@ final class Battle {
         for(Levels.Tile t:map.tiles)t.active=false;
         x=n==1?X[mission]:map.sx;y=n==1?Y[mission]:map.sy;
         vy=camX=camY=angle=0;face=map.dir==-1?-1:1;
-        damageFlash=0;frontBar=backBar=2*hp;healing=false;heal(0);
+        damageFlash=0;
+        if(!keepMeter){
+            // level_start calls adjust_life(0) with both bars placed at x=39.
+            frontBar=backBar=min(200,2*hp);
+            healing=false;heal(0);
+        }
         electric=shakeTicks=0;shakeX=shakeY=vx=0;legs=1;legTime=0;legFace=face;
         defeat=null;captor=null;restartFlash=splashUp=splashDown=0;
         time=cycle=hit=death=passed=intro=warning=arrow=0;water=false;grounded=true;duck=fallen=false;
@@ -324,7 +333,7 @@ final class Battle {
             if(mission==4)effects.clear();
             game.finish(true);return;
         }
-        if(passed>0){if(++passed>=40)enter(fortress!=null?fortress.next:section+1);return;}
+        if(passed>0){if(++passed>=40)enter(fortress!=null?fortress.next:section+1,true);return;}
         advanceHealth();
         if(ammoFlash>0)ammoFlash--;
         if(hit>0)hit--;
@@ -333,7 +342,7 @@ final class Battle {
             // Control returns after the injury. Don't leave a survivor in
             // a repeated damage loop if the camera never caught up.
             fallen=false;
-            if(y-camY>450){enter(section);return;}
+            if(y-camY>450){enter(section,true);return;}
             vy=5;
         }
         advanceShake();
@@ -617,10 +626,22 @@ final class Battle {
     private void advanceHealth(){
         if(damageFlash>0)damageFlash--;
         int target=2*recoverTo;
+        // The movie compares clip positions. Its initial goal exceeds the
+        // coordinate range, so healing can continue past the starting HP.
+        if(healing){
+            backBar=min(BAR_LIMIT,min(target,backBar+1));
+            if(frontBar<target&&++recoverTicks==10){
+                recoverTicks=0;
+                hp++;
+                frontBar=min(BAR_LIMIT,frontBar+2);
+            }
+            return;
+        }
         if(backBar>target)backBar--;
-        else if(backBar<target)backBar++;
+        else backBar=min(BAR_LIMIT,target);
         if(frontBar>2*hp)frontBar-=2;
-        else if(hp>0&&hp<recoverTo&&++recoverTicks>=(healing?10:100)){
+        else if(frontBar<2*hp)frontBar=min(BAR_LIMIT,2*hp);
+        else if(hp>0&&frontBar<backBar&&++recoverTicks==100){
             recoverTicks=0;
             hp++;
             frontBar=2*hp;
