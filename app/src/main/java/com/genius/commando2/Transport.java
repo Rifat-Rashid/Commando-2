@@ -62,7 +62,7 @@ final class Transport extends Battle.Actor {
         }
         y+=max(-5,min(5,ground-y));
         dead=1;rotation=0;time=0;frame=41;
-        b.shakeTicks=8;b.audio.play(56);
+        b.enemyBlast();b.shakeTicks=8;b.audio.play(56);
         b.unlock(this);b.rewards.drop(this);
     }
 }

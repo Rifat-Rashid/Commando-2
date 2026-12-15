@@ -41,7 +41,7 @@ final class Breakable extends Battle.Actor {
             return;
         }
         frame=b.art.label(id,"die");dead=1;
-        if(id==1835)b.shakeTicks=8;
+        if(id==1835){b.enemyBlast();b.shakeTicks=8;}
         b.audio.play(id==1835?56:id==1847?90:88);
         b.rewards.drop(this);
         b.unlock(this);

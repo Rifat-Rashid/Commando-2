@@ -98,7 +98,7 @@ final class Hazards {
         a.dead=28;a.hp=0;
         b.effect(4249,9,a.x,a.y,36);
         b.audio.play(56);
-        b.shakeTicks=8;
+        b.enemyBlast();b.shakeTicks=8;
         // Frame 9 has a separate 45 x 18 hit area, also anchored at (-21,-14).
         float dx=(b.x-a.x)*a.face;
         if(dx>=-33&&dx<=36&&b.y>=a.y-14&&b.y-b.bodyHeight()<=a.y+4&&b.enemyHit(15))
@@ -111,7 +111,6 @@ final class Hazards {
         blast(b,left,right,top,bottom,10);
     }
     static void blast(Battle b,float left,float right,float top,float bottom,int power){
-        b.wildlife.enemyBlast();
         for(int i=b.actors.size()-1;i>=0;i--){
             Battle.Actor a=b.actors.get(i);
             if(a.dead!=0||a.x<=b.camX||a.x>=b.camX+590)continue;
@@ -127,7 +126,7 @@ final class Hazards {
         if(++a.frame<(bomber?64:51)&&!landed)return;
         a.rotation=0;a.frame=bomber?66:53;
         a.dead=1;a.time=0;
-        b.audio.play(56);b.shakeTicks=8;
+        b.audio.play(56);b.enemyBlast();b.shakeTicks=8;
         b.unlock(a);
         b.rewards.drop(a);
     }

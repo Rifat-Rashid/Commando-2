@@ -25,10 +25,9 @@ final class Wildlife {
     final ArrayList<Animal> animals=new ArrayList<>();
     private final Random random=new Random();
     boolean behind;
-    private int sounds;
 
     void reset(){
-        animals.clear();behind=false;sounds=0;
+        animals.clear();behind=false;
     }
     private int face(){return random.nextBoolean()?1:-1;}
     private void add(int id,int x,int y,int dir){
@@ -73,12 +72,8 @@ final class Wildlife {
         }
         if(f==41)add(PANDA,x+465,y+555,1);
     }
-    // Overlapping explosions keep their independent five-tick delays.
-    void explosion(){sounds|=31<<5;}
-    void enemyBlast(){sounds|=1;}
-    void step(Battle b,boolean shooting){
-        boolean loud=shooting||(sounds&1)!=0;
-        sounds>>>=1;
+    void step(Battle b){
+        boolean loud=b.alert;
         for(int i=animals.size()-1;i>=0;i--){
             Animal a=animals.get(i);
             a.age++;

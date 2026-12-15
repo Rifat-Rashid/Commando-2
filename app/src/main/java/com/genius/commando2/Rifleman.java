@@ -158,9 +158,8 @@ final class Rifleman {
         }
         if(!inAir&&abs(screen-295)<345)move(b,a,0);
         if(a.frame>=206&&a.frame<=248) {
-            int w=b.game.loadout[b.weapon];
             if(moves>=53&&distance<200&&(a.x-b.x)*a.face>=0&&abs(a.y-b.y)<100
-                    ||b.cycle>0&&w>=15&&screen<590) {
+                    ||b.alert&&screen<590) {
                 startle(b,a);
             }
         } else if(a.frame==260) {
