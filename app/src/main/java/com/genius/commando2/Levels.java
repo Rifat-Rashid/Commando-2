@@ -7,7 +7,8 @@ final class Levels {
     final Ground ground=new Ground();
     static class Tile {
         int frame,x,y,height=400;
-        boolean active;
+        int backdrop;
+        boolean reversed,active;
         ArrayList<Spawn> actors=new ArrayList<>();
     }
     static class Spawn {
@@ -18,6 +19,16 @@ final class Levels {
     static class Section {
         int dir,sx,sy,ex,low,high,minX,maxX,minY,maxY;
         ArrayList<Tile> tiles=new ArrayList<>();
+
+        // A side copy is unnecessary where the neighboring panel covers
+        // the entire visible strip. Heights change at bends in the level.
+        boolean covered(int x,float top,float bottom){
+            for(int i=0;i<tiles.size();i++){
+                Tile t=tiles.get(i);
+                if(t.x==x&&t.backdrop!=0&&t.y<=top&&t.y+t.height>=bottom)return true;
+            }
+            return false;
+        }
     }
     final Section[][] maps=new Section[5][25];
     final Tile[][] tiles=new Tile[5][171];
@@ -39,7 +50,12 @@ final class Levels {
                 if(c!=null&&c.frames!=null&&c.frames.length==1)
                     for(Art.Part p:c.frames[0]){
                         Art.Clip img=art.clips[p.id];
-                        if(img!=null&&img.w>=500)t.height=Math.max(t.height,img.h);
+                        if(img==null||img.w<500)continue;
+                        t.height=Math.max(t.height,img.h);
+                        if(img.w>=590&&img.h>=400){
+                            t.backdrop=p.id;
+                            t.reversed=layer.m.m00*p.m.m00<0;
+                        }
                     }
             }
             s.tiles.add(t);s.minX=Math.min(s.minX,t.x);s.maxX=Math.max(s.maxX,t.x);
