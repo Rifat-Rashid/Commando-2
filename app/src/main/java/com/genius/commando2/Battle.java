@@ -150,7 +150,12 @@ final class Battle {
         art.sex=game.sex;art.mission=game.mission;
         mission=game.mission;score=0;hp=START_HP;lives=START_LIVES;weapon=0;
         java.util.Arrays.fill(ammo,CAPACITY);
-        audio.music(mission,1);enter(1);intro=art.clips[INTRO[mission]].frames.length;
+        audio.music(mission,1);enter(1);intro=openingTicks();
+    }
+    private int openingTicks(){
+        // The final action starts play and removes the clip, except on
+        // the cliff where the next frame leaves the boat at the shore.
+        return art.clips[INTRO[mission]].frames.length-(mission==4?2:1);
     }
     void enter(int n){enter(n,false);}
     private void enter(int n,boolean keepMeter){
@@ -290,7 +295,7 @@ final class Battle {
     }
     private boolean missionClear(){return passed==1&&section==LAST[mission];}
     void swap(int dx){
-        if(passed!=0)return;
+        if(intro>0||passed!=0)return;
         for(int i=0;i<6;i++){
             weapon=(weapon+6+dx)%6;
             if(game.loadout[weapon]!=0)break;
@@ -338,15 +343,17 @@ final class Battle {
         }
         if(death>0){advanceDefeat();return;}
         if(intro>0){
+            int frame=time+1;
             if(mission==1){
-                if(time==3)audio.play(66);if(time==57)audio.play(69);
-                if(time==69||time==77)audio.play(70);if(time==118)audio.play(67);
+                if(frame==3)audio.play(66);if(frame==57)audio.play(69);
+                if(frame==69||frame==77)audio.play(70);if(frame==118)audio.play(67);
             }else if(mission==2){
-                if(time==46)audio.play(82);if(time==63)audio.play(89);
-                if(time==74)audio.play(55);if(time==80)audio.play(83);if(time==110)audio.play(69);
+                if(frame==46)audio.play(82);if(frame==63)audio.play(89);
+                if(frame==74)audio.play(55);if(frame==80)audio.play(83);if(frame==110)audio.play(69);
             }
-            if(move==0&&!jump&&!fire){intro--;return;}
-            intro=0;
+            // The HUD begins updating on level_start. Input starts one tick later.
+            if(--intro==0)advanceHealth();
+            return;
         }
         if(missionClear()){
             shots.clear();
@@ -594,7 +601,7 @@ final class Battle {
         audio.music(0);
         enter(section);
         audio.music(mission,1);
-        if(section==1)intro=art.clips[INTRO[mission]].frames.length;
+        if(section==1)intro=openingTicks();
         restartFlash=10;
     }
     private void advanceShake(){
@@ -1170,6 +1177,8 @@ final class Battle {
         if(wildlife.behind)wildlife.draw(this);
         for(int i=0;i<actors.size();i++){
             Actor a=actors.get(i);
+            // The arriving car belongs to the opening clip until level_start.
+            if(intro>0&&a.id==4266&&a.source==null)continue;
             if(a.airborneShot()&&a.dead!=0||a.id==6128&&a.frame==0)continue;
             if(a.id==4335&&(a.frame>=13&&a.frame<=15||a.frame>=30&&a.frame<=32))continue;
             if(a.id==1843||a.id==4249&&(a.dead!=0||a.hazard==null||!a.hazard.visible))continue;
@@ -1198,9 +1207,11 @@ final class Battle {
         rewards.draw();
         if(intro>0){
             art.worldOffset=shift;
-            art.draw(INTRO[mission],art.clips[INTRO[mission]].frames.length-intro+1,time,0,0);
+            art.draw(INTRO[mission],time+1,time,0,0);
             art.worldOffset=0;
             game.batch.setTransformMatrix(world.idt());return;}
+        if(cliff()&&camY> -400&&camX<251+side)
+            art.draw(6780,186,185,-camX,-camY);
         float px=x-camX,py=y-camY;
         int w=game.loadout[weapon];
         if(death>0)art.draw(game.sex==0?1428:1726,defeat.pose,defeatAge(),px,py,1,1,0,water);
