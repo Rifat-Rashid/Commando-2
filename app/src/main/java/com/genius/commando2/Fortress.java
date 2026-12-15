@@ -293,15 +293,33 @@ final class Fortress {
     }
 
 
-    // Shape 6676 under the last boss, sampled every ten pixels.
-    private static final float[] CROWN={67.9f,56.2f,45,34.5f,25.7f,18.1f,11.7f,6.7f,
-        3.2f,1,.1f,.3f,1.6f,4.2f,8.3f,13.8f,20.4f,27.9f,36,45,54.3f,64.1f,74.2f,84};
+    // Shape 6676. Each contour starts with a vertex followed by six
+    // quadratic control/end pairs in twips. The two sides close with lines.
+    private static final short[] TOP={0,1358,235,1073,486,806,805,464,1213,226,1618,-8,2095,0,
+            2589,9,3005,278,3383,520,3711,816,4044,1117,4353,1435};
+    private static final short[] BASE={8,3061,239,2781,486,2518,805,2176,1213,1938,1618,1704,2095,1713,
+            2589,1721,3005,1990,3383,2232,3711,2529,4044,2829,4353,3148};
+    private static int edge(short[] path,int x){
+        if(x>=4353)return path[25]+(int)ceil((x-4353)*(path==TOP?213:212)/207.0);
+        if(path==BASE&&x<=8)return 1358+(int)ceil(1703*x/8.0);
+        int i=0;
+        while(x>path[i+4])i+=4;
+        // Invert the monotone x component without subtracting near-equal roots.
+        int dx=x-path[i],u=path[i+2]-path[i],v=path[i+4]-path[i]-2*u;
+        double t=dx/(u+sqrt(u*u+v*dx));
+        int y=path[i+1],dy=path[i+3]-y;
+        double height=y+t*(2*dy+t*(path[i+5]-y-2*dy));
+        // At exact vertices, fill includes the right edge and excludes the left.
+        return x>=2095?(int)Math.floor(height)+1:(int)ceil(height);
+    }
+    static boolean crownHit(Battle.Actor boss,float px,float py){
+        int x=round((px-boss.x+100)*20),y=round((py-boss.y+83)*20);
+        return x>0&&x<=4560&&y>=0&&y<3360&&y>=edge(TOP,x)&&y<edge(BASE,x);
+    }
     private float crown(float x){return crown(boss,x);}
     static float crown(Battle.Actor boss,float x){
-        float u=(x-boss.x+100)/10;
-        if(u<0||u>22.8f)return 9999;
-        int i=(int)u;
-        return boss.y-83+MathUtils.lerp(CROWN[i],CROWN[i+1],u-i);
+        int u=round((x-boss.x+100)*20);
+        return u>0&&u<=4560?boss.y-83+edge(TOP,u)/20f:9999;
     }
 
     // Frame 142 launches the rocket. The first boss only exists once the player boards.
