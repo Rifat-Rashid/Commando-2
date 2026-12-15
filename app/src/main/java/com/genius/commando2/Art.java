@@ -1,0 +1,187 @@
+package com.genius.commando2;
+import com.badlogic.gdx.Gdx;
+import com.badlogic.gdx.graphics.*;
+import com.badlogic.gdx.graphics.g2d.*;
+import com.badlogic.gdx.math.Affine2;
+import java.io.*;
+import java.util.zip.InflaterInputStream;
+
+/** C2 display lists. All coordinates are stage pixels, Y down. */
+final class Art {
+    static final class Part {
+        int id, start;
+        String name="";
+        Affine2 m=new Affine2();
+        float r=1,g=1,b=1,a=1;
+        Part(DataInputStream in,boolean fill)throws IOException{
+            id=in.readUnsignedShort();
+            if(!fill)start=in.readUnsignedShort();
+            int flags=fill?1:in.readUnsignedByte();
+            if((flags&1)!=0){
+                m.m00=in.readFloat();m.m10=in.readFloat();m.m01=in.readFloat();m.m11=in.readFloat();
+            }
+            m.m02=in.readFloat();m.m12=in.readFloat();
+            if((flags&2)!=0){
+                r=in.readShort()/256f;g=in.readShort()/256f;b=in.readShort()/256f;a=in.readShort()/256f;
+                r+=in.readShort()/255f;g+=in.readShort()/255f;b+=in.readShort()/255f;a+=in.readShort()/255f;
+            }
+            if((flags&4)!=0)name=in.readUTF();
+        }
+    }
+    static final class Clip {
+        Part[][] frames;
+        String[] labels;
+        boolean hold;
+        int w,h,pal,last;
+        boolean opaque;
+        byte[] data;
+        TextureRegion region;
+        Pixmap decode()throws IOException{
+            if(pal==0)return new Pixmap(data,0,data.length);
+            DataInputStream z=new DataInputStream(new InflaterInputStream(new ByteArrayInputStream(data)));
+            int stride=pal<0?w*4:(w+3)&~3;
+            int channels=opaque?3:4;
+            byte[] colors=new byte[Math.max(0,pal)*channels],row=new byte[stride];
+            z.readFully(colors);
+            Pixmap p=new Pixmap(w,h,Pixmap.Format.RGBA8888);
+            java.nio.ByteBuffer pixels=p.getPixels();
+            for(int y=0;y<h;y++){
+                z.readFully(row);
+                for(int x=0;x<w;x++){
+                    byte[] src=pal<0?row:colors;
+                    int i=pal<0?4*x+1:(row[x]&255)*channels;
+                    int a=opaque?255:src[pal<0?i-1:i+3]&255;
+                    for(int c=0;c<3;c++){
+                        int v=src[i+c]&255;
+                        pixels.put((byte)(pal<0&&a>0?Math.min(255,(v*255+a/2)/a):v));
+                    }
+                    pixels.put((byte)a);
+                }
+            }
+            pixels.rewind();z.close();return p;
+        }
+    }
+    final Clip[] clips=new Clip[6788];
+    final Affine2[] stack=new Affine2[40];
+    final SpriteBatch batch;
+    int clock,bytes,weapon=15,fire,sex,slot=1,mission=1,difficulty;
+    float aim,side;
+    int quality=2,endClock=-1;
+    void quality(int value){
+        quality=value;
+        for(Clip c:clips)if(c!=null&&c.region!=null)filter(c,c.region.getTexture());
+    }
+    void filter(Clip c,Texture tex){
+        Texture.TextureFilter f=quality==0||quality==1&&c.w<500?Texture.TextureFilter.Nearest:Texture.TextureFilter.Linear;
+        tex.setFilter(f,f);
+    }
+    Bosses boss;
+    Art(SpriteBatch b){
+        batch=b;
+        for(int i=0;i<stack.length;i++)stack[i]=new Affine2();
+        try(DataInputStream in=new DataInputStream(new BufferedInputStream(Gdx.files.internal("art.bin").read(),65536))){
+            for(int id;(id=in.readUnsignedShort())!=0;){
+                Clip s=clips[id]=new Clip();
+                int type=in.readUnsignedByte();
+                if(type==5){clips[id]=clips[in.readUnsignedShort()];continue;}
+                if(type==1||type==4){
+                    s.opaque=type==4;s.w=in.readUnsignedShort();s.h=in.readUnsignedShort();s.pal=in.readShort();
+                    s.data=new byte[in.readInt()];in.readFully(s.data);continue;
+                }
+                int n=type==2?1:in.readUnsignedShort();
+                s.frames=new Part[n][];s.labels=new String[n];
+                for(int j=0;j<n;j++){
+                    int len=type==2?in.readUnsignedByte():in.readUnsignedShort();
+                    if(len==65535){s.labels[j]="";s.frames[j]=s.frames[j-1];continue;}
+                    s.labels[j]=type==2?"":in.readUTF();
+                    s.hold|=!s.labels[j].isEmpty();
+                    Part[] parts=s.frames[j]=new Part[len];
+                    for(int k=0;k<parts.length;k++)parts[k]=new Part(in,type==2);
+                }
+            }
+        }catch(IOException e){throw new RuntimeException(e);}
+    }
+    int label(int id,String name){
+        if(name==null||name.isEmpty())return 1;
+        Clip s=clips[id];if(s==null||s.labels==null)return 1;
+        for(int j=0;j<s.labels.length;j++)if(name.equals(s.labels[j]))return j+1;
+        return 1;
+    }
+    void clear(){for(Clip s:clips)if(s!=null&&s.region!=null)free(s);}
+    void free(Clip s){s.region.getTexture().dispose();s.region=null;bytes-=s.w*s.h*4;}
+    void next(){
+        clock++;
+        if(bytes>36*1024*1024)for(Clip s:clips)if(s!=null&&s.region!=null&&clock-s.last>45)free(s);
+    }
+    void draw(int id,int frame,int time,float x,float y){draw(id,frame,time,x,y,1,1,0);}
+    void draw(int id,int frame,int time,float x,float y,float sx,float sy,float deg){
+        stack[0].setToTrnRotScl(x,y,deg,sx,sy);
+        render(id,frame,time,0,1,1,1,1);
+    }
+    private void render(int id,int frame,int time,int depth,float r,float g,float b,float alpha){
+        Clip s=clips[id];if(s==null||depth>=38||alpha<=0)return;
+        Affine2 m=stack[depth];
+        if(s.data!=null){
+            if(s.region==null){
+                try{
+                    Pixmap p=s.decode();Texture tex=new Texture(p);p.dispose();
+                    filter(s,tex);
+                    s.region=new TextureRegion(tex);s.region.flip(false,true);bytes+=4*s.w*s.h;
+                }catch(IOException e){throw new RuntimeException("Bitmap "+id,e);}
+            }
+            s.last=clock;
+            batch.setColor(clamp(r),clamp(g),clamp(b),clamp(alpha));
+            batch.draw(s.region,s.w,s.h,m);return;
+        }
+        int n=s.frames.length;if(n==0)return;
+        if(frame<=0)frame=s.hold?1:1+Math.max(0,time)%n;
+        frame=Math.min(frame,n);
+        for(Part p:s.frames[frame-1]){
+            if((id==6629||id==6763)&&p.id==6623)continue;
+            if(id==4590&&p.name.equals("barrel"))continue;
+            if(id==6785&&(p.name.equals("rocket")||p.name.equals("door_mc")||p.id==1842))continue;
+            if((p.id==521&&sex==0)||(p.id==558&&sex==1))continue;
+            if(id==425&&p.id==419||id==416&&p.id==378)continue;
+            if(id==2037&&frame==87&&endClock<0&&p.id!=588&&p.id!=469)continue;
+            if(id==2037&&(p.id==181||p.id==269||p.id==378||p.id==464||p.id==467||p.id==425))continue;
+            if(p.name.equals("g")||p.id==2051||p.id==2105||p.id==1851)continue;
+            Affine2 child=stack[depth+1].setToProduct(m,p.m);
+            if(id==126){
+                // Scale only the painted layers, keeping logo, faces and hit targets independent.
+                float zoom=(590+2*side)/590;
+                child.setToTrnRotScl(-side,-(zoom-1)*108,0,zoom,zoom);
+            }
+            int f=0,t=Math.max(0,time-p.start+1);
+            if(s.hold||frame!=time%n+1)t=time;
+            if(p.name.equals("r_arm")){child.rotate(aim);f=weapon;}
+            if(p.name.equals("l_arm")){child.rotate(aim*1.15f);f=1;}
+            if(id==850||id==1652)f=1+fire;
+            if(id==2037&&p.id!=126&&p.id!=588)f=1;
+            if(id==2037&&p.id==136)f=2;
+            if(id==619)f=1;
+            if(p.id==415)f=sex+1;
+            if(p.id==3486)f=Math.min(80,time+1);
+            if(p.id==3485)f=mission+20;
+            if(p.id==521||p.id==558){
+                if(id==3498)f=Math.max(1,frame-56);
+                if(id==4585)f=Math.max(14,frame-96);
+                if(id==5807||id==587)f=Math.max(1,frame-54);
+                if(id==6780)f=frame<100?25:frame<113?15:frame<117?16:18+frame-117;
+            }
+            if(p.id==588)f=endClock<0?1:Math.min(16,endClock+1);
+            if(p.id==416)f=Math.min(19,Math.max(1,time-119));
+            if(p.id==587)f=Math.min(140,time+1);
+            if(id==451||id==454)f=1;
+            if(id==202||id==269||id==378||id==181||id==180||id==268||id==290||id==374||id==367)f=1;
+            if(id==1956)f=1;
+            if(id==2037&&p.name.equals("photo"))f=sex+1;
+            if(id==3269&&boss!=null){
+                if(p.id==3193){f=boss.manFrame;t=boss.manTime;}
+                if(p.id==3206)t=boss.stoneTime;
+                if(p.id==3215&&!boss.rolling)t=0;
+            }
+            render(p.id,f,t,depth+1,r*p.r,g*p.g,b*p.b,alpha*p.a);
+        }
+    }
+    static float clamp(float v){return Math.max(0,Math.min(1,v));}
+}

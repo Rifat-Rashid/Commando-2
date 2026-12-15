@@ -1,0 +1,486 @@
+package com.genius.commando2;
+
+import com.badlogic.gdx.math.MathUtils;
+import static java.lang.Math.*;
+
+/** Section-specific scripts and moving floors from stage4_bg, sprite 6785. */
+final class Fortress {
+    private final Battle b;
+    private final int section;
+    private final Levels.Tile[] tiles;
+    private final boolean[] initialized = new boolean[147];
+    private Battle.Actor vehicle, robot, boss;
+    private int bridge=1, door=1, launch=1, lift, beam;
+    private boolean arrived, riding, landing, aboard;
+    private float speed, liftX=761, liftY=322, rocketSpeed, scroll;
+    private final int[] vines={1,1,1,1,1,1};
+    private final int[] gas={-1,-1,-1};
+    int next;
+
+    Fortress(Battle battle) {
+        b=battle;
+        section=b.section;
+        next=section+1;
+        tiles=b.levels.tiles[4];
+        if(section==11||section==13||section==14)b.map.maxX=210;
+        if(section==4)next=6;
+        initializeTiles();
+    }
+
+    void dispose(){ b.audio.stop(109); }
+
+    private void initializeTiles() {
+        for(int i=0;i<b.map.tiles.size();i++){
+            Levels.Tile t=b.map.tiles.get(i);
+            int frame=t.frame;
+            if(!t.active||initialized[frame])continue;
+            initialized[frame]=true;
+            if(frame==43||frame==45||frame==47)gas[(frame-43)/2]=0;
+            for(int j=0;j<b.actors.size();j++){
+                Battle.Actor a=b.actors.get(j);
+                if(a.source==null||!t.actors.contains(a.source))continue;
+                if(frame==53||frame==58&&a.id==5567||frame==72&&a.source.x==1660||
+                    frame==81&&a.id==5567||frame==86&&a.id==5567||frame==111&&a.id==2741){
+                    a.max*=20;
+                    a.hp=a.max;
+                }
+                if(frame==22&&a.id==5806)a.frame=b.art.label(5806,"stand5");
+                if(a.id==6518||a.id==489)vehicle=a;
+                if(frame==48&&a.id==6122){
+                    robot=a;robot.x=145;robot.y=-30;robot.enemy=false;
+                }
+                if(a.id==6560||a.id==6568||a.id==6510||a.id==6534)a.block=true;
+                if(a.id==6474){a.width=104;a.height=120;}
+                if(a.id==1887&&frame==35){a.x=t.x+295;a.y=t.y+100;a.width=74;}
+                if(frame==31)a.enemy=false; // Wait for the bridge ambush trigger.
+            }
+        }
+    }
+
+    // Membership uses original tile placements so a moving guard still holds the same gate.
+    private boolean live(int frame,int id) {
+        if(!initialized[frame])return false;
+        for(int i=0;i<b.actors.size();i++){
+            Battle.Actor a=b.actors.get(i);
+            if(a.dead!=0||a.source==null||!tiles[frame].actors.contains(a.source))continue;
+            if(id==0?a.enemy:a.id==id)return true;
+        }
+        return false;
+    }
+
+    private void limit(float left,float right){b.x=MathUtils.clamp(b.x,left,right);}
+    private void hold(float x){b.camX=min(b.camX,x);b.x=min(b.x,x+575);}
+    private boolean exit(int frame,int x,int y,int w,int h,int target){
+        Levels.Tile t=tiles[frame];
+        float u=b.x-t.x-x,v=b.y-t.y-y;
+        if(u<0||u>w||v<0||v>h)return false;
+        next=target;
+        return true;
+    }
+
+    boolean step(){
+        initializeTiles();
+        switch(section){
+        case 1:return exit(18,368,41,35,35,2);
+        case 2:
+            if(live(22,3984)){limit(0,550);return false;}
+            break;
+        case 3:return bridge();
+        case 4:
+            if(live(41,6415)){hold(2650);return false;}
+            return exit(41,555,284,35,60,6);
+        case 5:
+            for(int i=0;i<gas.length;i++){
+                if(gas[i]<0)continue;
+                int age=++gas[i];
+                float dx=tiles[43+2*i].x+325-age;
+                int radius=i==1?340:318;
+                if(age%55==0){
+                    if(abs(b.x-dx)<=radius+13&&b.y>(i==1?105:125)&&b.hit==0){
+                        b.audio.play(110);b.hurt(3+3*b.game.difficulty);
+                    }
+                    if(dx+radius<b.camX)gas[i]=-1;
+                }
+            }
+            break;
+        case 6:
+            truck();
+            if(!initialized[52]||live(52,4339)||live(52,4508))return false;
+            if(door==1)b.audio.play(108);
+            door=min(14,door+1);
+            break;
+        case 7:
+            if(live(53,0)){b.camY=0;b.y=max(0,b.y);if(b.y<=59)b.x=min(b.x,185);return false;}
+            return exit(54,0,60,35,60,8);
+        case 8:
+            helicopter();
+            return exit(64,0,0,590,60,9);
+        case 10:
+            if(live(72,5567)){
+                for(int i=0;i<b.actors.size();i++){
+                    Battle.Actor a=b.actors.get(i);
+                    if(a.dead==0&&a.id==5567&&a.source!=null&&a.source.x==1660){
+                        hold(1100);return false;
+                    }
+                }
+            }
+            return exit(72,555,117,35,60,11)||exit(72,555,276,35,60,13);
+        case 11:
+            if(live(76,3193)){hold(0);return false;}
+            break;
+        case 12:return exit(81,133,144,35,30,17)||exit(81,555,282,35,60,15);
+        case 13:
+            if(live(86,5567)||live(86,6435)){limit(0,625);return false;}
+            break;
+        case 14:return exit(91,634,196,35,30,17)||exit(91,765,313,35,60,15);
+        case 15:limit(0,550);break;
+        case 16:
+            if(live(101,2869)||live(101,3193)){b.camY=0;b.y=max(0,b.y);if(b.y<=59)b.x=max(b.x,315);return false;}
+            return exit(103,0,147,35,60,17);
+        case 17:case 19:case 21:limit(50,550);break;
+        case 18:
+            if(live(111,2741)){b.camY=0;b.y=max(0,b.y);if(b.y<=59)b.x=min(b.x,283);return false;}
+            return exit(113,555,147,35,60,19);
+        case 20:return exit(123,0,147,35,60,21);
+        case 22:
+            if(live(131,3093)||live(131,4508)){hold(0);return false;}
+            break;
+        case 23:
+            if(live(140,6474)){
+                hold(1770);
+                for(int i=0;i<b.actors.size();i++){
+                    Battle.Actor a=b.actors.get(i);
+                    if(a.id==6474&&a.opponent==null&&a.x>2220)a.x-=2;
+                }
+                return false;
+            }
+            break;
+        case 24:ascent();return false;
+        }
+        Levels.Section map=b.map;
+        float u=b.x-b.camX,v=b.y-b.camY;
+        return b.camX>=map.maxX && (map.ex<0||abs(u-map.ex)<=5)
+            && (map.low<0||v<=map.low||v>=map.high);
+    }
+
+    // Samples in local stage pixels from the upper fill edges of 6477, 6494 and 6503.
+    private static final float[][] CURVES={
+        {13,19.3f,24.7f,29.3f,33.1f,36.1f,38.5f,40.3f,41.5f,42.1f,42.3f,42.5f,42.3f,41.6f,40.5f,38.7f,36.2f,32.8f,28.4f,22.6f,15},
+        {15.9f,30.1f,41.9f,51.9f,60.1f,66.9f,72.4f,76.6f,79.4f,80.8f,80.7f,79.3f,76.9f,73.5f,69,63.1f,55.7f,46.9f,35.3f,20.7f,3},
+        {89.6f,105.3f,119,130.9f,140.8f,148.9f,155,159.3f,161.9f,162.9f,162.4f,160.3f,156.4f,150.5f,141.6f,129.5f,113.2f,92.5f,68.2f,42.1f,11.2f,0}
+    };
+    private static final int[] VINE_Y={840,966,1222,1246,1602,1619};
+    private float surface(int shape,float x,float y){
+        float u=(x-(shape==0?2385:shape==1?2394:2384))/25;
+        if(u<0||u>=(shape==2?20.32f:19.96f))return 9999;
+        int i=(int)u;
+        return y+MathUtils.lerp(CURVES[shape][i],CURVES[shape][i+1],u-i);
+    }
+
+    float floor(float x,float y){
+        float top=9999;
+        switch(section){
+        case 3:
+            if(bridge<40)top=surface(0,x,321);
+            if(top<y)top=9999;
+            for(int i=0;i<6;i++)if(vines[i]==1){
+                float h=surface(1+i%2,x,VINE_Y[i]);
+                if(h>=y)top=min(top,h);
+            }
+            break;
+        case 6:
+            if(vehicle!=null&&vehicle.x<=2730&&abs(x-vehicle.x)<=195)
+                top=vehicle.y-(x-vehicle.x<88?38.1f:108);
+            break;
+        case 8:
+            if(vehicle!=null&&abs(x-vehicle.x)<=40)top=vehicle.y-49;
+            break;
+        case 11:case 13:case 14:
+            if(x>=590&&x<800)top=b.levels.ground.floor(4,b.map.tiles.get(0).frame,x,y);
+            break;
+        case 24:
+            if(lift>=19&&!aboard&&abs(x-liftX)<=50)top=liftY+25;
+            if(boss!=null&&boss.id==6763){
+                float h=crown(x);
+                if(h>=y)top=min(top,h);
+            }
+            break;
+        }
+        return top>=y?top:9999;
+    }
+
+    private boolean bridge(){
+        if(live(30,3193)||live(30,4232)){hold(1700);return false;}
+        if(b.camX<2360)return false;
+        if(bridge==1){
+            limit(2410,2870);
+            for(int i=0;i<b.actors.size();i++){
+                Battle.Actor a=b.actors.get(i);
+                if(a.dead!=0||a.source==null||!tiles[31].actors.contains(a.source))continue;
+                a.enemy=true;
+                // Parachutes start above the normal actor activation window.
+                if(a.id==5567&&a.y<b.camY-180)a.y+=2;
+                if(a.id==3193){
+                    if(a.source.x<2360)a.x=min(2395,a.x);
+                    else a.x=max(2895,a.x);
+                }
+            }
+            if(live(31,0))return false;
+        }
+        if(bridge<79){
+            bridge++;
+            if(bridge==34)b.audio.play(51);
+            if(bridge==40)b.audio.play(100);
+        }
+        for(int i=0;i<6;i++){
+            if(vines[i]==1&&b.grounded&&abs(b.y-surface(1+i%2,b.x,VINE_Y[i]))<1){
+                b.audio.play(94);vines[i]++;
+            }else if(vines[i]>1&&vines[i]<13)vines[i]++;
+        }
+        if(!initialized[35]||live(35,0)){limit(2410,2870);return false;}
+        return exit(35,0,330,35,60,4)||exit(35,555,330,35,60,5);
+    }
+
+    private void helicopter(){
+        if(vehicle==null)return;
+        if(!riding){
+            limit(135,500);
+            if(!b.grounded||abs(b.y-vehicle.y+49)>1||abs(b.x-vehicle.x)>40)return;
+            b.audio.loop(109);riding=true;
+        }
+        limit(vehicle.x-35,vehicle.x+35);
+        vehicle.y-=3;b.y-=3;
+    }
+
+    private void truck(){
+        if(vehicle==null)return;
+        if(!riding){
+            if(!b.grounded||abs(b.y-floor(b.x,b.y-1))>1)return;
+            riding=true;b.audio.play(82);
+            if(robot!=null)robot.enemy=true;
+        }
+        speed=min(10,speed+1);
+        vehicle.x+=speed;
+        if(vehicle.x<=2730){
+            b.x+=speed;limit(vehicle.x-185,vehicle.x+185);
+            if(robot!=null&&robot.dead==0){
+                robot.x=vehicle.x-225;robot.y=min(370,robot.y+7);
+            }
+            b.camX=min(vehicle.x-370,2360);
+        }else{
+            if(vehicle.x-speed<=2730)b.audio.play(83);
+            if(vehicle.x-b.camX>800){
+                b.audio.play(56);b.actors.remove(vehicle);vehicle=null;
+            }
+        }
+    }
+
+    // Shape 6676 under the last boss, sampled every ten pixels.
+    private static final float[] CROWN={67.9f,56.2f,45,34.5f,25.7f,18.1f,11.7f,6.7f,
+        3.2f,1,.1f,.3f,1.6f,4.2f,8.3f,13.8f,20.4f,27.9f,36,45,54.3f,64.1f,74.2f,84};
+    private float crown(float x){
+        float u=(x-boss.x+100)/10;
+        if(u<0||u>=22.8f)return 9999;
+        int i=(int)u;
+        return boss.y-83+MathUtils.lerp(CROWN[i],CROWN[i+1],u-i);
+    }
+
+    // Frame 142 launches the rocket. The first boss only exists once the player boards.
+    private void ascent(){
+        if(!riding){
+            limit(0,865);
+            if(b.camX<=490)return;
+            b.camX=590;
+            if(launch<357){
+                if(launch==1)b.audio.play(78);
+                launch++;
+                if(launch==150)b.audio.play(72);
+                if(launch==192)b.audio.play(74);
+                if(launch==280)b.audio.loop(109);
+                if(launch==357)b.audio.stop(109);
+                return;
+            }
+            if(lift<19){
+                lift++;
+                if(lift>1&&lift%4==1)b.audio.play(69);
+                return;
+            }
+            if(!b.grounded||abs(b.y-liftY-25)>1||abs(b.x-liftX)>50)return;
+            riding=true;
+            b.spawn(6580,1050,-400,1,"stand","");
+        }
+        speed=max(-10,speed-1);
+        scroll+=speed;
+        for(int i=0;i<b.shots.size();i++){
+            Battle.Shot s=b.shots.get(i);
+            if(!s.enemy)s.y+=speed;
+        }
+        // The original repeats sky tile 145 during the ascent. Rebase by its exact height.
+        if(scroll<=-1200){
+            scroll+=400;b.y+=400;liftY+=400;
+            for(int i=0;i<b.actors.size();i++)if(b.actors.get(i).boss)b.actors.get(i).y+=400;
+            for(int i=0;i<b.shots.size();i++)b.shots.get(i).y+=400;
+            for(int i=0;i<b.effects.size();i++)b.effects.get(i).y+=400;
+        }
+        b.camY=scroll;
+        b.camX=590;
+        if(!landing){
+            float dx=b.stepDir*(b.duck?3:6);
+            if(liftX+dx>650&&liftX+dx<885)liftX+=dx/2;
+            limit(liftX-45,liftX+45);
+        }else if(!aboard){
+            float dx=(950-liftX)/20,dy=(scroll+150-liftY)/20;
+            liftX+=dx;liftY+=dy;b.x+=dx;b.y+=dy;
+            if(abs(dx)>=5)limit(liftX-45,liftX+45);
+            lift=min(26,lift+1);
+        }
+        liftY+=speed;
+        b.y+=speed;
+        for(int i=0;i<b.actors.size();i++){
+            Battle.Actor a=b.actors.get(i);
+            if(!a.boss)continue;
+            if(a!=boss){
+                if(boss!=null){
+                    a.y-=a.id==6763?464:284;
+                    b.audio.play(78);
+                }
+                boss=a;rocketSpeed=-6;arrived=false;beam=0;
+                a.width=100;a.height=a.id==6763?83:269;
+                a.enemy=false;
+            }
+            if(a.dead!=0){a.y+=speed;return;}
+            if(a.stun>0)a.stun--;
+            if(!arrived&&a.y-scroll>(a.id==6763?185:290)){
+                a.enemy=true;arrived=true;
+                if(a.id==6763){beam=1;b.audio.play(79);}
+            }
+            if(arrived)rocketSpeed=max(-10,rocketSpeed-.5f);
+            a.y+=rocketSpeed;
+            if(arrived)attacks(a);
+            if(landing&&b.grounded&&abs(b.y-crown(b.x))<1)aboard=true;
+            if(aboard)liftY+=.5f*a.time;
+            return;
+        }
+    }
+
+    private boolean roll(int interval){
+        return b.random.nextInt(max(1,interval))==0;
+    }
+
+    // The script calls hitTest(targeter.g) on sprite 6623. These are its frame bounds.
+    private static final int[][] BEAM={
+        {-35,5,-26,25},{-47,5,-26,24},{-50,5,-27,26},{-100,5,-29,29},
+        {-168,5,-32,32},{-564,5,-42,40},{-562,11,-41,38},{-561,13,-34,34},
+        {-561,15,-34,34},{-561,1,-23,22},{-561,1,-12,11},{-561,1,-7,6},{-561,1,-2,3}
+    };
+    private void laser(Battle.Actor a){
+        int n=beam/2;
+        int[] bounds=BEAM[n<=6?n-1:n<22?6+(n-7)%3:n<=23?9:n-14];
+        float x=b.x-a.x+(a.id==6629?134:53),y=b.y-a.y+(a.id==6629?147:-57);
+        if(x+13>=bounds[0]&&x-13<=bounds[1]&&y>=bounds[2]&&y-(b.duck?32:55)<=bounds[3])
+            b.hurt((a.id==6629?15:12)+b.game.difficulty*3);
+    }
+
+    // enemysAction45 through 48. All stage-relative shots inherit the ascent speed.
+    private void attacks(Battle.Actor a){
+        int d=b.game.difficulty;
+        if(beam>0){
+            beam++;
+            laser(a);
+            if(beam==15&&a.id==6763){landing=true;lift=b.art.label(6776,"die");}
+            if(beam>=53)beam=0;
+        }
+        switch(a.id){
+        case 6580:
+            if(roll(80-d*20)){
+                b.shot(6121,1,a.x-86,a.y-240,-3,speed+3,12,0,0,true);
+                b.audio.play(40);
+            }
+            for(int i=0;i<3;i++)if(roll(40-d*10)){
+                float x=a.x+35*i,y=a.y-140;
+                if(b.random.nextBoolean()){
+                    b.shot(2728,1,x,y,-5,speed,5,0,0,true);b.audio.play(25);
+                }else b.shot(2735,1,x,y,(b.x-x)/45*(.9f+b.random.nextFloat()*.1f),speed-7,5,.35f,0,true);
+            }
+            break;
+        case 6629:
+            if(beam==0&&roll(80-d*15)){beam=1;b.audio.play(79);}
+            for(int i=0;i<3;i++)if(roll(100-d*20)){
+                b.shot(6628,1,a.x+67,a.y-83-i*70,-5-b.random.nextInt(5),
+                    speed-5-b.random.nextInt(5),5,.35f,0,true);
+                b.audio.play(43);
+            }
+            break;
+        case 6674:
+            for(int i=0;i<3;i++){
+                if(roll(150-d*25)){
+                    b.shot(6669,1,a.x-90,a.y-222+64*i,0,speed-2,12,0,0,true);
+                    b.audio.play(40);
+                }
+                if(roll(200-d*30))b.shot(6670,1,b.x+b.random.nextInt(60)-30,scroll,0,speed+2,12,.2f,0,true);
+            }
+            break;
+        case 6763:
+            if(roll(40-d*10)){
+                int start=b.random.nextInt(360);
+                for(int i=0;i<12;i++){
+                    int angle=start+30*i;
+                    b.shot(3358,1,a.x-50,a.y+60,6*MathUtils.cosDeg(angle),speed+6*MathUtils.sinDeg(angle),12,0,0,true);
+                }
+                b.audio.play(92);
+            }
+            break;
+        }
+        for(int i=0;i<b.shots.size();i++){
+            Battle.Shot s=b.shots.get(i);
+            if(s.id!=6669&&s.id!=6121)continue;
+            float goal=MathUtils.atan2Deg(b.y-35-s.y,b.x-s.x);
+            float angle=MathUtils.atan2Deg(s.vy-speed,s.vx);
+            float rate=(s.id==6669?2:5)+d;
+            angle+=MathUtils.clamp((goal-angle+540)%360-180,-rate,rate);
+            s.vx=rate*MathUtils.cosDeg(angle);
+            s.vy=speed+rate*MathUtils.sinDeg(angle);
+        }
+    }
+
+    private void show(int id,int frame,float x,float y){
+        if(abs(x-b.camX-295)<900&&abs(y-b.camY-200)<600)
+            b.art.draw(id,frame,b.time,x-b.camX,y-b.camY);
+    }
+
+    void draw(){
+        switch(section){
+        case 3:
+            if(bridge<79)show(6491,bridge,2383,321);
+            for(int i=0;i<6;i++)if(vines[i]<=12)show(i%2==0?6500:6509,vines[i],2382,VINE_Y[i]);
+            if(initialized[35]&&!live(35,0)){
+                b.art.draw(1899,0,b.time,47,200,-1,1,0);
+                b.art.draw(1899,0,b.time,544,200);
+            }
+            break;
+        case 4:
+            show(6539,b.art.label(6539,"n1"),852,106);
+            show(6539,b.art.label(6539,"n2"),2032,106);
+            break;
+        case 5:
+            for(int i=0;i<3;i++)if(gas[i]>=0)
+                show(6544,i==1?2:1,tiles[43+2*i].x+325-gas[i],i==1?105:125);
+            break;
+        case 6:
+            show(5931,door,2605,258);
+            if(door>1)b.art.draw(1899,0,b.time,304,213,1,1,90);
+            break;
+        case 24:
+            if(!riding)show(6069,launch,887,.5f);
+            if(lift>0)show(6776,lift,liftX,liftY);
+            if(lift>0&&!riding)b.art.draw(1899,0,b.time,170,300,1,1,90);
+            if(landing&&!aboard)b.art.draw(1899,0,b.time,450,65,1,1,90);
+            if(beam>0&&boss!=null){
+                float x=boss.id==6629?boss.x-134:boss.x-53;
+                float y=boss.id==6629?boss.y-147:boss.y+57;
+                show(6623,beam,x,y);
+            }
+            break;
+        }
+    }
+}

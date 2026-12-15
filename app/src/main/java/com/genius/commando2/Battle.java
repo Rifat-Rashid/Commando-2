@@ -1,0 +1,448 @@
+package com.genius.commando2;
+import com.badlogic.gdx.math.MathUtils;
+import java.util.ArrayList;
+import java.util.Random;
+import static java.lang.Math.*;
+
+final class Battle {
+    static final int[] INTRO={0,3498,4585,5807,6780}, X={0,85,185,82,205}, Y={0,146,360,324,265};
+    static final int[] LAST={0,3,7,16,24};
+    final CommandoGame game;
+    final GameAudio audio;
+    final Art art;
+    final Weapons weapons;
+    final Levels levels;
+    final Projectiles projectiles=new Projectiles(this);
+    final Random random=new Random();
+    Levels.Section map;
+    Fortress fortress;
+    Journey journey;
+    City city;
+    int mission,section,time,score,hp,lives,weapon,cycle,hit,death,passed,intro,face,walk,stepDir;
+    boolean duck,grounded;
+    float x,y,vy,camX,camY,angle,shift;
+    final com.badlogic.gdx.math.Matrix4 world=new com.badlogic.gdx.math.Matrix4();
+    int warning,arrow;
+    boolean water;
+    static class Actor {
+        int id,face,cooldown,frame,time,dead,stun;
+        float x,y,hp,max,width,height;
+        String drop,stance;
+        Rifleman rifle;
+        Bosses bossState;
+        Opponents opponent;
+        Hazards hazard;
+        int limit=Integer.MIN_VALUE;
+        Patrol patrol;
+        Levels.Spawn source;
+        boolean enemy,boss,block;
+    }
+    static class Shot {
+        float x,y,vx,vy,power,gravity,accel;
+        int id,frame,age,weapon,bounce;
+        float remaining,speed;
+        Actor target;
+        boolean enemy;
+    }
+    static class Effect {
+        int id,age,life,frame;
+        float x,y;
+    }
+    final ArrayList<Actor> actors=new ArrayList<>();
+    final ArrayList<Shot> shots=new ArrayList<>();
+    final ArrayList<Effect> effects=new ArrayList<>();
+    Battle(CommandoGame g){game=g;art=g.art;audio=g.audio;weapons=g.weapons;levels=new Levels(art);}
+    void start(){
+        art.sex=game.sex;art.mission=game.mission;
+        mission=game.mission;score=0;hp=99999999;lives=999999;weapon=0;
+        audio.music(mission,1);enter(1);intro=art.clips[INTRO[mission]].frames.length;
+    }
+    void enter(int n){
+        if(fortress!=null)fortress.dispose();
+        fortress=null;journey=null;city=null;audio.stop(77);
+        section=n;map=levels.maps[mission][n];
+        actors.clear();shots.clear();effects.clear();
+        for(Levels.Tile t:map.tiles)t.active=false;
+        x=n==1?X[mission]:map.sx;y=n==1?Y[mission]:map.sy;
+        vy=camX=camY=angle=0;face=map.dir==-1?-1:1;
+        time=cycle=hit=death=passed=intro=warning=arrow=0;water=false;grounded=true;duck=false;
+        audio.stageFrame(mission,map.tiles.get(0).frame);
+        activate();
+        if(mission==4)fortress=new Fortress(this);else journey=new Journey(this);
+        if(mission==2)city=new City(this);
+    }
+    void activate(){
+        for(int i=0;i<map.tiles.size();i++){
+            Levels.Tile t=map.tiles.get(i);
+            if(t.active||t.x<camX-750||t.x>camX+750||t.y>camY+520||t.y+t.height<camY-120)continue;
+            t.active=true;
+            Art.Part[] decor=art.clips[Levels.BG[mission]].frames[t.frame-1];
+            for(Art.Part p:decor){
+                if(p.id==2051)spawn(1843,t.x+p.m.m02,t.y+p.m.m12,1,"","food");
+                if(p.id==2105){
+                    spawn(2741,t.x+p.m.m02,t.y+p.m.m12,p.m.m00<0?-1:1,"stand","");
+                    Levels.Spawn src=new Levels.Spawn();src.moves=1-random.nextInt(4);src.attacks=99;
+                    actors.get(actors.size()-1).source=src;
+                }
+            }
+            for(Levels.Spawn p:t.actors){
+                if(mission==1&&(t.frame==27&&p.id==3359||t.frame==33&&p.id==3093))continue;
+                if(p.mode!=min(1,game.difficulty)||p.id==6580||p.id==6629||p.id==6674||p.id==6763)continue;
+                spawn(p.id,p.x,p.y,p.dir,p.label,p.drop);
+                Actor actor=actors.get(actors.size()-1);
+                actor.source=p;
+                for(int[] gate:Cues.LOCKS)
+                    if(gate[0]==mission&&gate[1]==t.frame&&gate[2]==p.mode&&gate[3]==p.id&&gate[4]+t.x==p.x&&gate[5]+t.y==p.y)actor.limit=gate[6];
+            }
+        }
+    }
+    void spawn(int id,float px,float py,int dir,String label,String drop){
+        Actor a=new Actor();a.id=id;a.x=px;a.y=py;a.face=dir;a.stance=label;a.drop=drop;
+        a.boss=section==LAST[mission]&&(id==3269||id==3984||id==5257||id==6580||id==6629||id==6674||id==6763);
+        a.enemy=a.boss||Actors.hostile(id);
+        a.block=id==3386||id==4266||id==4273||id==4335||id==1843||id==1806||id==1809||id==1827||id==1835||id==1847||id==3298||id==4346||id==4353||id==4360;
+        a.hp=a.max=max(1,Actors.hp(id,game.difficulty));
+        a.frame=art.label(id,label);a.cooldown=18+random.nextInt(35);
+        a.width=id==3386?120:id==4266||id==4273?66:id==1843?11:a.boss?75:id==1806?74:a.block?19:16;
+        a.height=id==3386?190:id==4266||id==4273?48:id==1843?14:a.boss?116:id==1806?58:a.block?36:label.equals("grovel")?20:label.equals("crouch")?37:56;
+        if(id==1835){a.width=20;a.height=54;}
+        if(a.boss){
+            warning=80;audio.play(47);
+
+        }
+        actors.add(a);
+    }
+    void swap(int dx){weapon=(weapon+6+dx)%6;cycle=0;audio.play(53);}
+    float floor(float px,float py){
+        float f=levels.floor(mission,map,px,py);
+        for(int i=0;i<actors.size();i++){
+            Actor a=actors.get(i);
+            if(a.dead!=0||a.id==1843||a.id==3386||!a.block)continue;
+            float h=a.block?a.y-a.height:a.y;
+            if(abs(px-a.x)<(a.block?a.width:55)&&py<=h)f=min(f,h);
+        }
+        if(city!=null)f=min(f,city.floor(px,py));
+        if(fortress!=null)f=min(f,fortress.floor(px,py));
+        if(journey!=null)f=min(f,journey.floor(px,py));
+        return f;
+    }
+    void step(int move,boolean jump,boolean down,boolean fire,float aimX,float aimY){
+        time++;
+        if(intro>0){
+            if(mission==1){
+                if(time==3)audio.play(66);if(time==57)audio.play(69);
+                if(time==69||time==77)audio.play(70);if(time==118)audio.play(67);
+            }else if(mission==2){
+                if(time==46)audio.play(82);if(time==63)audio.play(89);
+                if(time==74)audio.play(55);if(time==80)audio.play(83);if(time==110)audio.play(69);
+            }
+            if(move==0&&!jump&&!fire){intro--;return;}
+            intro=0;
+        }
+        if(passed>0){if(++passed>=40){if(section==LAST[mission])game.finish(true);else enter(fortress!=null?fortress.next:section+1);}return;}
+        if(death>0){if(++death>=100){if(--lives>0){hp=99999999;enter(section);}else game.finish(false);}return;}
+        if(hit>0)hit--;
+        if(arrow>0)arrow--;
+        if(warning>0&&(--warning==50||warning==20))audio.play(47);
+        int material=levels.material(mission,map,x,y);
+        if(material==-1&&!water){effect(985,0,x,y,15);audio.play(85);water=true;}
+        if(material==-2)hurt(999);
+        if(material==-3)hurt(20);
+        if(grounded&&material!=-1)water=false;
+        duck=down&&grounded;
+        if(jump&&grounded&&!duck){grounded=false;vy=-15;audio.play(57);}
+        stepDir=move;
+        if(move!=0)walk++;
+        float nx=MathUtils.clamp(x+move*(duck?3:6)*(water?.5f:1),map.minX+6,map.maxX+584);
+        float f=floor(nx,y-(grounded?10:0));
+        if(grounded&&f==y-10&&floor(nx,y-30)<y-10)nx=x;
+        x=nx;
+        vy=water?MathUtils.clamp(vy+.3f,-9,9):min(15,vy+.85f);
+        f=floor(x,y-(grounded?10:0));
+        if(vy>=0&&f<=y+vy){y=f;vy=0;grounded=true;}else{y+=vy;grounded=false;}
+        if(vy<0){
+            if(levels.material(mission,map,x,y-54)==1)vy=3;
+            else if(y<map.minY+54)vy=0;
+            if(water&&material==-1){effect(985,0,x,y,15);water=false;}
+        }
+        if(y>max(map.maxY+440,camY+550)){hurt(hp);return;}
+        if(fire){
+            float dx=aimX+camX-x,dy=aimY+camY-(y-(duck?19:30));
+            face=dx>=0?1:-1;angle=MathUtils.atan2Deg(dy,abs(dx));
+        }else if(move!=0){face=move;angle=0;}
+        int w=game.loadout[weapon];
+        int duration=game.sex==0?weapons.delay[w]:weapons.altDelay[w];
+        if(cycle>0&&++cycle>duration)cycle=0;
+        if(fire&&cycle==0)cycle=1;
+        if(cycle==(game.sex==0?weapons.start[w]:weapons.altStart[w]))attack(w);
+        updateActors();updateShots();
+        for(int i=effects.size()-1;i>=0;i--){
+            Effect e=effects.get(i);
+            if(e.id==1169&&abs(e.x-x)<28&&abs(e.y-y)<52){
+                if(e.frame==10)hp=min(99999999,hp+20);score+=50;audio.play(53);effects.remove(i);
+            }else if(++e.age>=e.life)effects.remove(i);
+        }
+        camera();activate();
+        if(fortress!=null){if(fortress.step())passed=1;}
+        else {journey.step();if(city!=null)city.step();exit();}
+    }
+    void camera(){
+        float target=Levels.clampX(map,x-295);
+        if(mission==3&&section==7&&!journey.boarded){target=0;x=MathUtils.clamp(x,35,575);}
+        if(map.dir==1)target=max(camX,target);
+        if(map.dir==-1)target=min(camX,target);
+        for(int i=0;i<actors.size();i++){
+            Actor a=actors.get(i);
+            if(a.dead!=0||a.limit==Integer.MIN_VALUE)continue;
+            target=map.dir==-1?max(a.limit,target):min(a.limit,target);
+        }
+        camX=target;
+        if(map.dir==1||map.dir==-1||mission==3&&section==7)x=MathUtils.clamp(x,camX+5,camX+585);
+        if(journey!=null&&journey.track())return;
+        float low=map.minY,high=map.maxY;
+        if(map.dir==1||map.dir==-1){
+            low=9999;high=-9999;
+            for(int i=0;i<map.tiles.size();i++){
+                Levels.Tile t=map.tiles.get(i);
+                if(t.x<camX-589||t.x>camX+589)continue;
+                low=min(low,t.y);high=max(high,t.y+t.height-400);
+            }
+        }
+        float goal=MathUtils.clamp(y-276,low,high);
+        camY+=MathUtils.clamp(goal-camY,-15,15);
+    }
+    void exit(){
+        if(journey!=null&&journey.holdExit())return;
+        if(section==LAST[mission])return;
+        float u=x-camX,v=y-camY;
+
+        boolean end=map.dir==-1?camX==map.minX:camX==map.maxX;
+        if(map.dir==-2)end=camY<=map.minY+1;
+        if(!end)return;
+        if(map.ex==999){
+            if(map.dir==-2||u>500)passed=1;
+        }else if((map.ex<0||abs(u-map.ex)<=6)&&(map.low<0||v<=map.low||v>=map.high))passed=1;
+    }
+    void hurt(int damage){
+        if(hit>0&&damage<hp||death>0)return;
+        hp-=damage;hit=32;audio.play(33);
+        if(hp<=0){death=1;audio.play(111+game.sex);}
+    }
+    void attack(int w){
+        audio.weapon(w);
+        float dx=face*MathUtils.cosDeg(angle),dy=MathUtils.sinDeg(angle);
+        float ox=x+dx*29,oy=y-(duck?21:34)+dy*29;
+        if(weapons.symbol[w]==0){
+            for(int i=0;i<actors.size();i++){
+                Actor a=actors.get(i);
+                if((a.enemy||a.block)&&a.dead==0&&abs(a.x-ox)<a.width+42&&abs(a.y-oy)<a.height+15)
+                    damage(a,weapons.power[w]);
+            }
+            return;
+        }
+        for(int i=0;i<weapons.count[w];i++){
+            float direction=angle+(random.nextFloat()*2-1)*weapons.spread[w]*(90+angle)/90;
+            float speed=weapons.speed[w]+random.nextInt(max(1,weapons.variation[w]));
+            shot(weapons.symbol[w],weapons.frame[w],ox,oy,face*speed*MathUtils.cosDeg(direction),speed*MathUtils.sinDeg(direction),weapons.power[w],weapons.gravity[w],weapons.acceleration[w],false);
+            projectiles.launched(shots.get(shots.size()-1),w);
+        }
+    }
+    void shot(int id,int frame,float px,float py,float vx,float vy,float power,float g,float accel,boolean enemy){
+        Shot b=new Shot();b.id=id;b.frame=frame;b.x=px;b.y=py;b.vx=vx;b.vy=vy;b.power=power;b.gravity=g;b.accel=accel;b.enemy=enemy;shots.add(b);
+    }
+    void effect(int id,int frame,float px,float py,int life){
+        Effect e=new Effect();e.id=id;e.x=px;e.y=py;e.life=life;e.frame=frame;effects.add(e);
+    }
+    void damage(Actor a,float damage){
+        if(a.dead!=0)return;
+        if(journey!=null&&journey.damage(a,damage))return;
+        if(Hazards.damage(this,a,damage))return;
+        score+=Actors.score(a.id);a.hp-=damage;a.stun=3;
+        if(a.hp>0){audio.play(34);return;}
+        a.dead=1;a.time=0;
+        a.frame=art.label(a.id,a.id==2741||a.id==5567?"die1":a.id==1806||a.id==3269?"explode":"die");
+        audio.play(a.block?88:a.boss?56:60+random.nextInt(4));
+        if(!a.drop.isEmpty())effect(1169,a.drop.equals("food")?10:1,a.x,a.y-16,360);
+        if(a.limit!=Integer.MIN_VALUE){
+            arrow=61;
+            for(int i=0;i<actors.size();i++){
+                Actor other=actors.get(i);
+                if(other.dead==0&&other.limit==a.limit)arrow=0;
+            }
+        }
+        if(city!=null)city.killed(a);
+        if(journey!=null)journey.killed(a);
+        if(a.id==1835||a.id==1806||a.boss){
+            effect(973,0,a.x,a.y-26,10);audio.play(56);
+            for(int j=0;j<actors.size();j++){
+                Actor near=actors.get(j);
+                if(near.dead==0&&(near.enemy||near.block)&&abs(near.x-a.x)<85&&abs(near.y-a.y)<65)damage(near,6);
+            }
+        }
+    }
+    void updateShots(){
+        for(int i=shots.size()-1;i>=0;i--){
+            Shot b=shots.get(i);
+            if(!b.enemy){if(projectiles.update(b))shots.remove(i);continue;}
+            b.vy+=b.gravity;
+            if(b.accel!=0){float speed=(float)hypot(b.vx,b.vy);if(speed>0){b.vx+=b.accel*b.vx/speed;b.vy+=b.accel*b.vy/speed;}}
+            boolean remove=++b.age>110;
+            int steps=1+(int)(max(abs(b.vx),abs(b.vy))/10);
+            for(int s=0;s<steps&&!remove;s++){
+                b.x+=b.vx/steps;b.y+=b.vy/steps;
+                if(abs(x-b.x)<13&&b.y<=y&&b.y>=y-(duck?32:55)){
+                    hurt(round(b.power*(game.difficulty+1)*.5f));remove=true;
+                }
+                if(!remove&&levels.floor(mission,map,b.x,b.y)==b.y)remove=true;
+            }
+            if(remove){
+                if(b.id==2735){effect(2735,8,b.x,b.y,10);audio.play(90);}
+                else if(b.id==2728)effect(2728,7,b.x,b.y,6);
+                else effect(973,0,b.x,b.y,9);
+            }
+            if(remove||abs(b.x-camX-295)>520||abs(b.y-camY-200)>480)shots.remove(i);
+        }
+    }
+    void updateActors(){
+        for(int i=actors.size()-1;i>=0;i--){
+            Actor a=actors.get(i);a.time++;
+            if(a.dead>0){
+                if(++a.dead>28){
+                    actors.remove(i);
+                    if(a.boss){
+                        if(a.id==6580||a.id==6629||a.id==6674)
+                            spawn(a.id==6580?6629:a.id==6629?6674:6763,a.x,a.y,1,"","");
+                        else passed=1;
+                    }
+                }
+                continue;
+            }
+            if(a.id==3269||a.id==3984||a.id==5257){Bosses.tick(this,a);continue;}
+            if(a.boss&&mission==4||a.id==5720||a.id==4838)continue;
+            if(city!=null&&city.tick(a))continue;
+            if(Hazards.tick(this,a))continue;
+            if((!a.enemy&&a.id!=1806&&a.id!=4252)||abs(a.x-camX-295)>(a.id==3463?1500:a.limit!=Integer.MIN_VALUE?700:a.id==4581?510:470)||!a.boss&&abs(a.y-camY-200)>380)continue;
+            if(a.stun>0){a.stun--;continue;}
+            if(a.id==2741){Rifleman.tick(this,a);continue;}
+            if(a.id==5567||a.id==5080||a.id==5177){Patrol.tick(this,a);continue;}
+            if(Opponents.tick(this,a))continue;
+            float dx=x-a.x,dy=y-a.y;
+            a.face=dx<=0?1:-1;
+            if(a.boss){
+                if(a.id==3269&&a.x>camX+450)a.x-=2;
+                if(a.id>=6580)a.y=min(camY+190,a.y+4);
+            }
+            int id=a.id;
+            if(--a.cooldown==0){
+                String action=id==2741?(a.stance.equals("grovel")?"g_shoot":a.stance.equals("crouch")?"c_shoot":"s_shoot1"):
+                    id==5567?"shoot1_1":id==5080?"shoot_1":id==3984?"attack1":"shoot";
+                a.frame=art.label(id,action);a.time=0;
+                int projectile=Actors.projectile(id);
+                if(projectile>0||a.boss){
+                    float origin=a.y-a.height*.66f;
+                    float theta=MathUtils.atan2(y-29-origin,dx);
+                    for(int q=a.boss?-1:0;q<=(a.boss?1:0);q++){
+                        float dir=theta+q*.23f;
+                        shot(projectile>0?projectile:2728,1,a.x,origin,8*MathUtils.cos(dir),8*MathUtils.sin(dir),12,0,0,true);
+                    }
+                    audio.play(24);
+                }
+            }
+            if(a.cooldown<=-20){a.frame=art.label(id,a.stance);a.cooldown=max(16,Actors.cooldown(id));a.time=0;}
+            if(abs(dx)<a.width+10&&abs(dy)<46)hurt(8);
+            else if(a.cooldown>0&&abs(dx)>170&&!a.boss&&Actors.speed(id)>0&&a.stance.indexOf("grovel")<0){
+                float nx=a.x-a.face*Actors.speed(id),fy=levels.floor(mission,map,nx,a.y-5);
+                if(abs(fy-a.y)<9){a.x=nx;a.y=fy;a.frame=art.label(id,id==5567?"run1":id==5080?"walk":"s_walk");}
+            }
+        }
+    }
+    boolean bossInView(){
+        for(int i=0;i<actors.size();i++)if(actors.get(i).boss)return true;
+        return false;
+    }
+    void draw(){
+        float side=game.left/game.scale;
+        // Widen the view without moving the logical 590 px camera or changing enemy triggers.
+        shift=map.maxX-map.minX>=2*side?MathUtils.clamp(0,side+camX-map.maxX,camX-map.minX-side):0;
+        game.batch.setTransformMatrix(world.setToTranslation(shift,0,0));
+        // Fill uncovered edges of single-panel rooms and vertical turns with their own scenery.
+        for(int i=0;i<map.tiles.size();i++){
+            Levels.Tile t=map.tiles.get(i);
+            if(t.y>camY+400||t.y+t.height<camY||abs(t.x-camX+shift)>590+side)continue;
+            Art.Part[] parts=art.clips[Levels.BG[mission]].frames[t.frame-1];
+            for(Art.Part p:parts){
+                Art.Clip c=art.clips[p.id];
+                if(c==null||c.frames==null||c.frames.length!=1)continue;
+                for(Art.Part fill:c.frames[0]){
+                    Art.Clip img=art.clips[fill.id];
+                    if(img==null||img.w<590||img.h<400)continue;
+                    float sx=t.x-camX+p.m.m02+fill.m.m02;
+                    float sy=t.y-camY+p.m.m12+fill.m.m12;
+                    if(sx+shift>-side)art.draw(fill.id,1,0,sx,sy,-1,1,0);
+                    if(sx+shift+img.w<590+side)art.draw(fill.id,1,0,sx+2*img.w,sy,-1,1,0);
+                }
+            }
+        }
+        for(int i=0;i<map.tiles.size();i++){
+            Levels.Tile t=map.tiles.get(i);
+            if(t.x+800+shift<camX-side||t.x+shift>camX+590+side||t.y>camY+400||t.y+t.height<camY)continue;
+            art.draw(Levels.BG[mission],t.frame,time,t.x-camX,t.y-camY);
+        }
+        if(journey!=null)journey.draw();
+        if(city!=null)city.draw();
+        for(int i=0;i<actors.size();i++){
+            Actor a=actors.get(i);
+            if(a.id==4335&&(a.frame>=13&&a.frame<=15||a.frame>=30&&a.frame<=32))continue;
+            if(a.id==1843||a.id==4249&&a.dead==0&&(a.hazard==null||!a.hazard.visible))continue;
+            if(a.rifle!=null&&a.rifle.hidden())continue;
+            if(abs(a.x-camX-295)>580||abs(a.y-camY-200)>520||a.stun==2)continue;
+            if(journey!=null&&journey.drawActor(a))continue;
+            art.boss=a.dead==0?a.bossState:null;
+            art.draw(a.id,a.frame,a.time,a.x-camX,a.y-camY,a.face,1,0);
+            art.boss=null;
+
+        }
+        if(fortress!=null)fortress.draw();
+        if(intro>0){art.draw(INTRO[mission],art.clips[INTRO[mission]].frames.length-intro+1,time,0,0);game.batch.setTransformMatrix(world.idt());return;}
+        float px=x-camX,py=y-camY;
+        int w=game.loadout[weapon];
+        if(death>0)art.draw(game.sex==0?1428:1726,14,death,px,py,face,1,0);
+        else if(hit%4<3){
+            art.weapon=w;art.aim=90+angle;art.fire=cycle;
+            int legs=grounded?(duck?15:1)+(stepDir==0?0:7):vy>0?37:29;
+            art.draw(game.sex==0?663:1468,legs,walk,px-face,py-24,stepDir==0?face:stepDir,1,0);
+            int pose=min(10,(int)(art.aim/20)+1)+(cycle>0?10:0);
+            art.draw(game.sex==0?879:1680,pose,time,px,py-(duck?10:24),face,1,0);
+        }
+        for(int i=0;i<shots.size();i++){
+            Shot b=shots.get(i);art.draw(b.id,b.frame,b.age,b.x-camX,b.y-camY,1,1,b.id==2735?b.age*15:MathUtils.atan2Deg(b.vy,b.vx));
+        }
+        for(int i=0;i<effects.size();i++){
+            Effect e=effects.get(i);art.draw(e.id,e.frame,e.age,e.x-camX,e.y-camY);
+        }
+        for(int[] row:Cues.FRONT){
+            if(row[0]!=mission||mission==2)continue;
+            Levels.Tile t=levels.tiles[mission][row[1]];
+            if(t==null||!map.tiles.contains(t)||abs(t.x-camX)>950)continue;
+            art.draw(row[2],row[5],time,t.x+row[3]-camX,t.y+row[4]-camY);
+        }
+        game.batch.setTransformMatrix(world.idt());
+        for(int i=0;i<actors.size();i++){
+            Actor a=actors.get(i);
+            if(!a.boss||a.dead>0)continue;
+            if(warning>0)art.draw(1924,81-warning,80-warning,165,180);
+            else{
+                art.draw(1904,1,0,5,374);
+                art.draw(1908,1,0,9,378,a.hp/a.max,1,0);
+                art.draw(1919,mission,0,50,380);
+            }
+        }
+        if(arrow>0)art.draw(1899,62-arrow,61-arrow,map.dir==-1?47:544,200,map.dir==-1?-1:1,1,0);
+        if(section>1&&time<=116&&warning==0&&!bossInView())art.draw(1902,time,time,5,374);
+        art.draw(1929,game.sex+1,0,5,5);art.draw(1950,min(10,lives),0,102,13);
+        art.draw(1952,1,0,44,26);game.digits(score,143,9,12,1977);
+        art.draw(2029,w,0,506,31);art.draw(2002,8,0,523,28);art.draw(2026,8,0,562,30);
+        art.draw(2028,1,0,0,0);
+        if(passed>0)art.draw(388,min(25,passed),passed,0,0);
+    }
+}

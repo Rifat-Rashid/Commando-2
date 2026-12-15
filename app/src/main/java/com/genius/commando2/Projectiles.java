@@ -1,0 +1,242 @@
+package com.genius.commando2;
+
+import static java.lang.Math.*;
+
+/** Player-only timelines. Coordinates are stage pixels and one update is one source frame. */
+final class Projectiles {
+    private final Battle b;
+    private int lastTick=-1,lastWeapon,ordinal,bonus;
+    private float pairSpeed;
+
+    Projectiles(Battle battle){b=battle;}
+
+    void launched(Battle.Shot s,int w) {
+        s.weapon=w;
+        s.remaining=b.weapons.totalPower[w];
+        s.speed=(float)hypot(s.vx,s.vy);
+        if(lastTick!=b.time||lastWeapon!=w)ordinal=0;
+        lastTick=b.time;lastWeapon=w;
+        int i=ordinal++%max(1,b.weapons.count[w]);
+        double aim=toRadians(b.angle);
+        float dx=b.face*(float)cos(aim),dy=(float)sin(aim);
+        float side=0;
+        if(w==3||w==4)s.bounce=w==4?2:0;
+        if(w==30||w==31) {
+            int offset=w==30?45:49;
+            s.x+=offset*dx;s.y+=offset*dy;
+            // One arrow each side of an unperturbed middle trajectory.
+            double direction=aim+toRadians((1-i)*(90+b.angle)*b.random.nextFloat()*.1);
+            s.vx=b.face*s.speed*(float)cos(direction);
+            s.vy=s.speed*(float)sin(direction);
+        }
+        if(w==38) {
+            if(i==0)pairSpeed=s.speed;
+            s.speed=pairSpeed+2*i;
+            s.vx=s.speed*dx;s.vy=s.speed*dy;
+        }
+        if(w==45) {
+            s.speed=5+2*i;
+            s.vx=dx*s.speed;s.vy=dy*s.speed;
+        }
+        if(w==47)side=b.random.nextInt(8)*(b.random.nextBoolean()?1:-1);
+        if(w==54)side=21-14*i;
+        if(w==60){
+            side=3+i*6;
+            if(i==1&&++bonus==6) {
+                bonus=0;b.audio.play(41);
+                b.shot(1335,1,s.x-6*dy,s.y+6*dx,30*dx,30*dy,15,0,.05f,false);
+                Battle.Shot extra=b.shots.get(b.shots.size()-1);
+                extra.weapon=44;extra.remaining=30;extra.speed=30;
+            }
+        }
+        s.x+=side*dy;s.y-=side*dx;
+        if(w>=37&&w<=45||w==52||w==54||w==58)b.effect(1228,0,s.x,s.y,23);
+        if(w==53)s.frame=1+b.random.nextInt(4);
+    }
+
+    private boolean active(Battle.Actor a) {
+        return a.dead==0&&(a.enemy||a.block)&&a.width>0&&a.height>0;
+    }
+    private boolean contains(Battle.Actor a,float x,float y) {
+        if(a.id==4252)return x>=a.x-14&&x<=a.x+16&&y>=a.y-16&&y<=a.y+14;
+        if(a.id==5257)return abs(a.x-x)<91&&abs(a.y-y)<55;
+        return abs(a.x-x)<a.width&&y<=a.y+3&&y>=a.y-a.height;
+    }
+    private boolean solid(float x,float y) {
+        return b.levels.floor(b.mission,b.map,x,y)==y;
+    }
+    private void apply(Battle.Shot s,Battle.Actor a,int points) {
+        // Battle.damage supplies the generic actor award. Replace only that award.
+        b.damage(a,s.power);
+        b.score+=points-(a.id==4573||a.id==4249?0:Actors.score(a.id));
+    }
+
+    private void trace(Battle.Shot s) {
+        if(s.target==null||!active(s.target)){
+            s.target=null;
+            for(int j=b.actors.size()-1;j>=0;j--){
+                Battle.Actor a=b.actors.get(j);
+                if(!active(a)||abs(a.x-b.camX-295)>=295||abs(a.y-b.camY-200)>=200)continue;
+                s.target=a;
+                if(b.random.nextBoolean())break;
+            }
+        } else if(s.age<100) {
+            double heading=atan2(s.vy,s.vx);
+            double delta=atan2(s.target.y-s.y-35,s.target.x-s.x)-heading;
+            double degrees=toDegrees(atan2(sin(delta),cos(delta)));
+            heading+=toRadians(copySign(min(15,max(0,ceil(abs(degrees))-1)),degrees));
+            s.vx=s.speed*(float)cos(heading);s.vy=s.speed*(float)sin(heading);
+        }
+    }
+
+    private void walk(Battle.Shot s) {
+        float floor=b.levels.floor(b.mission,b.map,s.x,s.y-10);
+        if(floor>s.y+10) {
+            s.x+=s.vx;s.y+=s.vy;s.vy+=.85f;
+        } else {
+            s.frame=6;
+            s.y=floor;
+            float vx=copySign(s.speed,s.vx);
+            float target=b.levels.floor(b.mission,b.map,s.x+vx,s.y-10);
+            float dy=abs(target-s.y)<=10?target-s.y:0;
+            float factor=s.speed/(float)hypot(vx,dy);
+            s.vx=vx*factor;s.vy=dy*factor;
+            s.x+=s.vx;s.y+=s.vy;
+            s.speed+=s.accel;
+        }
+    }
+
+    boolean update(Battle.Shot s) {
+        if(s.bounce<0) {
+            int n=++s.age+1;
+            if(s.id==1332&&n==5)pulse(s,-119,-87,141,22);
+            if(s.id==1332&&n==10)pulse(s,-179,-87,201,22);
+            if(s.id==1337&&n==5)pulse(s,-133,-87,155,22);
+            return n>=-s.bounce;
+        }
+        int w=s.weapon;
+        if(abs(s.x-b.camX+b.shift-295)>=295+b.art.side||abs(s.y-b.camY-175)>=275||++s.age>300)return true;
+        if(w==38)trace(s);
+        boolean thrown=w==3||w==4;
+        float x0=s.x,y0=s.y;
+        if(w==45)walk(s);
+        else if(thrown){s.x+=s.vx;s.y+=s.vy;s.vy+=.85f;}
+        else {
+            double theta=atan2(s.vy,s.vx);
+            s.vx=s.speed*(float)cos(theta);
+            s.vy=s.speed*(float)sin(theta)+s.gravity;
+            s.x+=s.vx;s.y+=s.vy;
+            s.speed+=s.accel;
+        }
+        if(w==35||w==36||w==53)return sweep(s);
+        // The source tests the new point, once per tick, against stage masks first.
+        if(w!=45&&solid(s.x,s.y)) {
+            if(thrown&&s.bounce<2&&!solid(s.x,s.y-45)) {
+                s.bounce++;s.vx*=.6f;s.vy*=-.35f;
+                return false;
+            }
+            if(!thrown) {
+                float steps=max(abs(s.x-x0),abs(s.y-y0));
+                for(int i=0;i<steps&&solid(s.x,s.y);i++){
+                    s.x-=s.vx/steps;s.y-=s.vy/steps;
+                }
+            }
+            finish(s,false);
+            return s.bounce>=0;
+        }
+        if(thrown&&s.bounce>=2)return false;
+        for(int j=b.actors.size()-1;j>=0;j--){
+            Battle.Actor a=b.actors.get(j);
+            if(!active(a)||!contains(a,s.x,s.y))continue;
+            if(!thrown){
+                boolean piercing=(w==44||w==58)&&a.hp<s.power&&b.random.nextInt(8)!=0;
+                apply(s,a,w==38?10:100);
+                if(piercing){b.audio.play(55);return false;}
+            }
+            finish(s,true);
+            return s.bounce>=0;
+        }
+        return false;
+    }
+
+    private boolean sweep(Battle.Shot s) {
+        boolean electric=s.weapon==53;
+        s.frame++;
+        if(s.frame>=(electric?6:23))return true;
+        if(s.bounce!=0)return false;
+        int points=electric?24:6;
+        for(int i=0;i<points&&s.remaining>0;i++) {
+            float x=s.x+s.vx*i*(electric?30:10);
+            float y=s.y+s.vy*i*(electric?30:10);
+            if(abs(x-b.camX-295)>295||abs(y-b.camY-200)>200)break;
+            for(int j=b.actors.size()-1;j>=0;j--){
+                Battle.Actor a=b.actors.get(j);
+                if(active(a)&&contains(a,x,y)){
+                    apply(s,a,50);s.remaining-=s.power;
+                    if(electric)b.audio.play(44);
+                    s.bounce=1;
+                    return false;
+                }
+            }
+        }
+        return false;
+    }
+
+    private void finish(Battle.Shot s,boolean hit) {
+        int id=s.id==954?986:s.id==1005?1017:s.id==1340?1341:s.id;
+        int w=s.weapon;
+        boolean thrown=id==1256||id==1337;
+        if(id==1337||id==1332){} // Sound belongs to the child event.
+        else if(thrown||id==1341)b.audio.play(90);
+        else if(id==986||id==1017)b.audio.play(w==10||w==11||w==17||w==18||w==25||w==26||w==46||w==47?34:33);
+        else b.audio.play(w==58?56:59);
+        switch(id*4+(thrown?2:hit?1:0)) {
+            // Generated impact entries
+            case 3944: impact(s,986,8,10,-31.0f,-9.0f,1.0f,9.0f,false); break;
+            case 3945: impact(s,986,14,11,-10.0f,-11.0f,13.0f,12.0f,false); break;
+            case 4068: impact(s,1017,8,6,-22.0f,-7.0f,0.0f,7.0f,false); break;
+            case 4069: impact(s,1017,14,11,-10.0f,-11.0f,13.0f,12.0f,false); break;
+            case 5364: impact(s,1341,6,31,-35.7f,-37.05f,35.7f,35.75f,true); break;
+            case 5365: impact(s,1341,12,31,-35.7f,-37.05f,35.7f,35.75f,true); break;
+            case 5376: impact(s,1344,6,31,-35.7f,-36.05f,35.7f,36.75f,true); break;
+            case 5377: impact(s,1344,12,31,-51.0f,-51.65f,51.0f,52.35f,true); break;
+            case 5180: impact(s,1295,6,31,-51.0f,-51.65f,51.0f,52.35f,true); break;
+            case 5181: impact(s,1295,12,31,-51.0f,-51.65f,51.0f,52.35f,true); break;
+            case 5192: impact(s,1298,6,27,-72.5f,-278.0f,74.5f,22.0f,true); break;
+            case 5193: impact(s,1298,12,27,-72.5f,-278.0f,74.5f,22.0f,true); break;
+            case 5388: impact(s,1347,6,27,-75.0f,-266.0f,72.0f,34.0f,true); break;
+            case 5389: impact(s,1347,13,27,-75.0f,-266.0f,72.0f,34.0f,true); break;
+            case 5340: impact(s,1335,6,27,-75.0f,-266.0f,72.0f,34.0f,true); break;
+            case 5341: impact(s,1335,13,27,-75.0f,-266.0f,72.0f,34.0f,true); break;
+            case 5456: impact(s,1364,12,27,-75.0f,-266.0f,72.0f,34.0f,true); break;
+            case 5457: impact(s,1364,19,27,-75.0f,-266.0f,72.0f,34.0f,true); break;
+            case 5328: impact(s,1332,6,39,-49.0f,-87.0f,71.0f,22.0f,true); break;
+            case 5329: impact(s,1332,12,39,-49.0f,-87.0f,71.0f,22.0f,true); break;
+            case 5536: impact(s,1384,6,31,-49.0f,-86.0f,71.0f,23.0f,true); break;
+            case 5537: impact(s,1384,12,31,-49.0f,-86.0f,71.0f,23.0f,true); break;
+            case 5708: impact(s,1427,6,31,-94.0f,-115.0f,94.0f,63.0f,true); break;
+            case 5709: impact(s,1427,13,31,-94.0f,-115.0f,94.0f,63.0f,true); break;
+            case 5026: impact(s,1256,5,27,-72.5f,-278.0f,74.5f,22.0f,true); break;
+            case 5350: impact(s,1337,6,35,-49.0f,-87.0f,71.0f,22.0f,true); break;
+            // End impact entries
+        }
+    }
+
+    private void impact(Battle.Shot s,int id,int frame,int life,float l,float t,float r,float bottom,boolean explode) {
+        // Keep the original shot alive for nested frame actions in 1331 and 1336.
+        if(id==1337||id==1332){
+            s.bounce=-life;s.frame=frame;s.vx=s.vy=0;s.age=0;
+        } else b.effect(id,frame,s.x,s.y,life);
+        if(explode)pulse(s,l,t,r,bottom);
+    }
+
+    private void pulse(Battle.Shot s,float l,float t,float r,float bottom) {
+        if(s.bounce<0)b.audio.play(90);
+        for(int i=b.actors.size()-1;i>=0&&s.remaining>0;i--) {
+            Battle.Actor a=b.actors.get(i);
+            if(!active(a)||a.x+a.width<s.x+l||a.x-a.width>s.x+r||a.y+(a.id==4252?14:0)<s.y+t||a.y-(a.id==4252?16:a.height)>s.y+bottom)continue;
+            apply(s,a,s.weapon==3||s.weapon==4||s.weapon==38?100:50);
+            s.remaining-=s.power;
+        }
+    }
+}

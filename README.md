@@ -1,0 +1,32 @@
+﻿# Commando 2
+
+A landscape Android game built with Java and libGDX. Play four missions offline with either character across three difficulty settings.
+
+![Commando 2 title screen](screenshots/title.png)
+
+## On the Pixel 8 emulator
+
+| Mission 1 · Village | Mission 2 · City |
+| --- | --- |
+| ![Crossing the village below the mountain](screenshots/village.png) | ![A street encounter beside a red car](screenshots/city.png) |
+| **Mission 3 · Temple** | **Mission 4 · Cliffs** |
+| ![Jumping between temple statues](screenshots/temple.png) | ![Landing at the cliffside dock](screenshots/cliffs.png) |
+
+## Controls
+
+Tap **Play** and choose or create a profile. Pick a mission and difficulty on the left. To change equipment, tap an inventory slot on the right and choose an item in the center.
+
+![Mission selection and inventory](screenshots/missions.png)
+
+Hold the arrows to move or crouch. Drag on the playfield to aim and fire. Tap **Jump** to jump, **Swap** to cycle equipment, and the pause icon to resume later or change missions.
+
+## Android build
+
+Use JDK 25 and Android SDK 37. The Gradle wrapper builds a single ABI at a time. The optimized release uses local development signing.
+
+| Target | Command |
+| --- | --- |
+| ARM64 phone | `./gradlew :app:assembleRelease` |
+| x86_64 emulator | `./gradlew -Pabi=x86_64 :app:assembleRelease` |
+
+On Windows use `gradlew.bat`. Both builds write `app/build/outputs/apk/release/app-release.apk`.
