@@ -619,6 +619,7 @@ final class Opponents {
                     b.spawn(pick<2?6314:6245,b.camX+590*side,a.y,side==0?1:-1,"stand","");
                     Battle.Actor child=b.actors.get(b.actors.size()-1);
                     child.source=new Levels.Spawn();child.source.moves=1;
+                    child.noScore=true;
                     reinforcements[k]=child;released++;break;
                 }
             }

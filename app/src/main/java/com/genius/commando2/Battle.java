@@ -12,6 +12,10 @@ final class Battle {
     final Art art;
     final Weapons weapons;
     final Levels levels;
+    final Rewards rewards=new Rewards(this);
+    static final int CAPACITY=99_999_999;
+    final int[] ammo=new int[6];
+    int ammoFlash;
     final Projectiles projectiles=new Projectiles(this);
     final Random random=new Random();
     Levels.Section map;
@@ -46,7 +50,7 @@ final class Battle {
         int limit=Integer.MIN_VALUE;
         Patrol patrol;
         Levels.Spawn source;
-        boolean enemy,boss,block;
+        boolean enemy,boss,block,noScore;
         boolean emitter(){return id==5747||id==5761;}
         float originX(){return emitter()?x-face*width:x;}
         float originY(){return emitter()?y-height:y;}
@@ -78,17 +82,18 @@ final class Battle {
     void start(){
         art.sex=game.sex;art.mission=game.mission;
         mission=game.mission;score=0;hp=START_HP;lives=START_LIVES;weapon=0;
+        java.util.Arrays.fill(ammo,CAPACITY);
         audio.music(mission,1);enter(1);intro=art.clips[INTRO[mission]].frames.length;
     }
     void enter(int n){
         if(fortress!=null)fortress.dispose();
         fortress=null;journey=null;city=null;audio.stop(77);
         section=n;map=levels.maps[mission][n];
-        actors.clear();shots.clear();effects.clear();
+        actors.clear();shots.clear();effects.clear();rewards.clear();ammoFlash=0;
         for(Levels.Tile t:map.tiles)t.active=false;
         x=n==1?X[mission]:map.sx;y=n==1?Y[mission]:map.sy;
         vy=camX=camY=angle=0;face=map.dir==-1?-1:1;
-        damageFlash=0;frontBar=backBar=2*hp;heal(0);
+        damageFlash=0;frontBar=backBar=2*hp;healing=false;heal(0);
         electric=0;shakeX=shakeY=vx=0;legs=1;legTime=0;legFace=face;
         time=cycle=hit=death=passed=intro=warning=arrow=0;water=false;grounded=true;duck=false;
         audio.stageFrame(mission,map.tiles.get(0).frame);
@@ -103,7 +108,7 @@ final class Battle {
             t.active=true;
             Art.Part[] decor=art.clips[Levels.BG[mission]].frames[t.frame-1];
             for(Art.Part p:decor){
-                if(p.id==2051)spawn(1843,t.x+p.m.m02,t.y+p.m.m12,1,"","food");
+                if(p.id==2051)spawn(1843,t.x+p.m.m02,t.y+p.m.m12,1,"","");
                 if(p.id==2105){
                     spawn(2741,t.x+p.m.m02,t.y+p.m.m12,p.m.m00<0?-1:1,"stand","");
                     Levels.Spawn src=new Levels.Spawn();src.moves=1-random.nextInt(4);src.attacks=99;
@@ -125,11 +130,15 @@ final class Battle {
         Actor a=new Actor();a.id=id;a.x=px;a.y=py;a.face=dir;a.stance=label;a.drop=drop;
         a.boss=section==LAST[mission]&&(id==3269||id==3984||id==5257||id==6580||id==6629||id==6674||id==6763);
         a.enemy=a.boss||Actors.hostile(id);
+        a.noScore=Actors.noScore(id);
         a.block=id==3386||id==4266||id==4273||id==4335||id==1843||id==1806||id==1809||id==1827||id==1835||id==1847||id==3298||id==4346||id==4353||id==4360;
         a.hp=a.max=max(1,Actors.hp(id,game.difficulty));
         a.frame=art.label(id,label);a.cooldown=18+random.nextInt(35);
         a.width=id==3386?120:id==4266||id==4273?66:id==1843?11:a.boss?75:id==1806?74:a.block?19:16;
         a.height=id==3386?190:id==4266||id==4273?48:id==1843?14:a.boss?116:id==1806?58:a.block?36:label.equals("grovel")?20:label.equals("crouch")?37:56;
+        if(id==1843){a.hp=a.max=5;a.width=15;a.height=15;}
+        if(id==4804){a.block=true;a.width=27.5f;a.height=232;}
+        if(id==6510){a.frame="foodB".equals(drop)?9:1;a.width=15;a.height=26;}
         if(id==1835){a.width=20;a.height=54;}
         // Emitter artwork starts at the corner. Projectiles use a bottom-center anchor.
         if(a.emitter()){a.width=17.5f;a.height=35;a.x+=a.face*a.width;a.y+=a.height;}
@@ -144,7 +153,7 @@ final class Battle {
         float f=levels.floor(mission,map,px,py);
         for(int i=0;i<actors.size();i++){
             Actor a=actors.get(i);
-            if(a.dead!=0||a.id==1843||a.id==3386||!a.block)continue;
+            if(a.dead!=0||a.id==1843||a.id==4804||a.id==3386||!a.block)continue;
             float h=a.block?a.y-a.height:a.y;
             if(abs(px-a.x)<(a.block?a.width:55)&&py<=h)f=min(f,h);
         }
@@ -171,12 +180,13 @@ final class Battle {
             death++;
             if(backBar>0)advanceHealth();
             else if(--lossDelay==0){
-                if(--lives>0){hp=START_HP;enter(section);}
+                if(--lives>0){hp=START_HP;java.util.Arrays.fill(ammo,CAPACITY);enter(section);}
                 else {lives=9_999_999;game.finish(false);}
             }
             return;
         }
         advanceHealth();
+        if(ammoFlash>0)ammoFlash--;
         if(hit>0)hit--;
         if(electric>0){
             electric--;
@@ -226,15 +236,13 @@ final class Battle {
         int w=game.loadout[weapon];
         int duration=game.sex==0?weapons.delay[w]:weapons.altDelay[w];
         if(cycle>0&&++cycle>duration)cycle=0;
-        if(fire&&cycle==0)cycle=1;
+        if(fire&&cycle==0&&ammo[weapon]>0){cycle=1;ammo[weapon]--;}
         if(cycle==(game.sex==0?weapons.start[w]:weapons.altStart[w]))attack(w);
+        rewards.step();
         updateActors();updateShots();
         for(int i=effects.size()-1;i>=0;i--){
             Effect e=effects.get(i);
-            if(e.id==1169&&abs(e.x-x)<28&&abs(e.y-y)<52){
-                if(e.frame==10&&death==0)heal(20);
-                score+=50;audio.play(53);effects.remove(i);
-            }else if(++e.age>=e.life)effects.remove(i);
+            if(++e.age>=e.life)effects.remove(i);
         }
         camera();activate();
         if(fortress!=null){if(fortress.step())passed=1;}
@@ -294,7 +302,12 @@ final class Battle {
             if(map.dir==-2||u>500)passed=1;
         }else if((map.ex<0||abs(u-map.ex)<=6)&&(map.low<0||v<=map.low||v>=map.high))passed=1;
     }
-    private void heal(int amount){
+    boolean refill(){
+        if(ammo[weapon]>=999)return false;
+        ammo[weapon]=CAPACITY;ammoFlash=2;
+        return true;
+    }
+    void heal(int amount){
         recoverTo=(healing?recoverTo:hp)+amount;
         if(recoverTo>100)recoverTo=START_HP;
         healing=true;
@@ -347,10 +360,13 @@ final class Battle {
         float dx=face*MathUtils.cosDeg(angle),dy=MathUtils.sinDeg(angle);
         float ox=x+dx*29,oy=y-(duck?21:34)+dy*29;
         if(weapons.symbol[w]==0){
-            for(int i=0;i<actors.size();i++){
+            float remaining=weapons.totalPower[w];
+            for(int i=actors.size()-1;i>=0&&remaining>0;i--){
                 Actor a=actors.get(i);
-                if((a.enemy||a.block)&&a.dead==0&&abs(a.x-ox)<a.width+42&&abs(a.y-oy)<a.height+15)
-                    damage(a,weapons.power[w]);
+                if((a.enemy||a.block)&&a.dead==0&&a.id!=1809&&abs(a.x-ox)<a.width+42&&abs(a.y-oy)<a.height+15){
+                    damage(a,weapons.power[w],500);
+                    remaining-=weapons.power[w];
+                }
             }
             return;
         }
@@ -367,16 +383,18 @@ final class Battle {
     void effect(int id,int frame,float px,float py,int life){
         Effect e=new Effect();e.id=id;e.x=px;e.y=py;e.life=life;e.frame=frame;effects.add(e);
     }
-    void damage(Actor a,float damage){
-        if(a.dead!=0)return;
+    void damage(Actor a,float damage){damage(a,damage,0);}
+    void damage(Actor a,float damage,int points){
+        if(a.dead!=0||a.id==1809)return;
+        if(!a.noScore)score+=points;
         if(journey!=null&&journey.damage(a,damage))return;
         if(Hazards.damage(this,a,damage))return;
-        score+=Actors.score(a.id);a.hp-=damage;a.stun=3;
+        a.hp-=damage;a.stun=3;
         if(a.hp>0){audio.play(34);return;}
         a.dead=1;a.time=0;
         a.frame=art.label(a.id,a.id==2741||a.id==5567?"die1":a.id==1806||a.id==3269?"explode":"die");
         audio.play(a.block?88:a.boss?56:60+random.nextInt(4));
-        if(!a.drop.isEmpty())effect(1169,a.drop.equals("food")?10:1,a.x,a.y-16,360);
+        rewards.drop(a);
         if(a.limit!=Integer.MIN_VALUE){
             arrow=61;
             for(int i=0;i<actors.size();i++){
@@ -540,6 +558,7 @@ final class Battle {
 
         }
         if(fortress!=null)fortress.draw();
+        rewards.draw();
         if(intro>0){
             art.worldOffset=shift;
             art.draw(INTRO[mission],art.clips[INTRO[mission]].frames.length-intro+1,time,0,0);
@@ -585,7 +604,7 @@ final class Battle {
         if(section>1&&time<=116&&warning==0&&!bossInView())art.draw(1902,time,time,5,374);
         art.health(lives,min(200,frontBar),min(200,backBar),damageFlash>0);
         game.digits(score,143,9,12,1977);
-        art.draw(2029,w,0,506,31);art.draw(2002,8,0,523,28);art.draw(2026,8,0,562,30);
+        art.draw(2029,w,0,506,31);art.ammo(2002,523,ammo[weapon],ammoFlash>0);art.ammo(2026,562,CAPACITY,ammoFlash>0);
         art.draw(2028,1,0,0,0);
         if(passed>0)art.draw(388,min(25,passed),passed,0,0);
     }

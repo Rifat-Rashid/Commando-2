@@ -153,7 +153,7 @@ final class Actors {
         }
     }
 
-    static int score(int id) {
+    static boolean noScore(int id) {
         switch (id) {
             case 489:
             case 1809:
@@ -164,12 +164,10 @@ final class Actors {
             case 5723:
             case 5747:
             case 5761:
-            case 5775:
             case 5806:
-            case 6415:
             case 6518:
-                return 0;
-            default: return 10;
+                return true;
+            default: return false;
         }
     }
 
