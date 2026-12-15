@@ -40,6 +40,7 @@ final class Hazards {
     }
     static boolean tick(Battle b,Battle.Actor a){
         switch(a.id){
+            case 6121:a.hazard.track(b,a);return true;
             case 1887:case 6128:case 4249:case 4573:case 4985:case 5620:case 5644:
             case 5664:case 5747:case 5761:break;
             default:return false;
@@ -89,6 +90,11 @@ final class Hazards {
     }
 
     static boolean damage(Battle b,Battle.Actor a,float amount){
+        if(a.id==6121){
+            a.hp-=amount;
+            if(a.hp<=0)intercept(b,a);
+            return true;
+        }
         if(a.id==4573){
             if(a.hazard==null)a.hazard=new Hazards(b,a);
             Hazards h=a.hazard;
@@ -205,10 +211,58 @@ final class Hazards {
             if(++wait>=30-b.game.difficulty*10){wait=0;a.frame=10;}
         }else if(++a.frame==25){
             b.audio.play(75);
-            b.shot(1856,1,a.x-1,a.y+32,0,3,12,0,0,true);
+            b.shot(1856,1,a.x-1,a.y+32,0,3,12,.4f,0,true).age=-1;
         }else if(a.frame>=30){
             if(++count>=4+b.game.difficulty){count=0;a.frame=1;}
             else a.frame=10;
+        }
+    }
+    private static boolean outside(Battle b,float x,float y){
+        return abs(x-b.camX-295)>=295||abs(y-b.camY-150)>=250;
+    }
+    static boolean dropStep(Battle b,Battle.Shot s){
+        if(++s.age==0)return false;
+        if(outside(b,s.x,s.y))return true;
+        s.vy+=s.gravity;
+        s.y+=s.vy;
+        int material=b.levels.material(b.mission,b.map,s.x,s.y);
+        if(material==-1&&s.bounce==0){
+            s.bounce=1;b.audio.play(85);b.effect(985,0,s.x,s.y,15);
+        }
+        if(material!=1){
+            if(abs(s.x-b.x)>12||s.y>b.y||s.y<b.y-b.bodyHeight())return false;
+            b.enemyHit(s.power);
+        }
+        b.effect(1856,9,s.x,s.y,27);b.audio.play(90);
+        return true;
+    }
+    // A separate moving clip with its own health and no score.
+    static void launch(Battle b,float x,float y){
+        Battle.Actor a=new Battle.Actor();
+        a.id=6121;a.face=a.frame=1;a.enemy=a.noScore=true;a.stance=a.drop="";
+        a.hp=a.max=5*(b.game.difficulty+1);
+        // The 180-degree placement maps its center to (-9.5,0.5) from the pivot.
+        a.x=x-9.5f;a.y=y+13;a.width=27.5f;a.height=25;
+        a.hazard=new Hazards(b,a);
+        a.hazard.vx=-3;a.hazard.vy=3;
+        b.actors.add(a);b.audio.play(40);
+    }
+    private static void intercept(Battle b,Battle.Actor a){
+        a.dead=28;
+        b.effect(6121,9,a.originX(),a.originY(),31);
+        b.audio.play(59);
+    }
+    private void track(Battle b,Battle.Actor a){
+        if(outside(b,a.originX(),a.originY())){a.dead=28;return;}
+        vx*=1.05f;
+        float dy=b.y-20-a.originY();
+        if(dy>15&&vy<dy/30||dy< -15&&vy>dy/30)vy=dy/30;
+        a.x+=vx;a.y+=vy;
+        if(b.levels.material(b.mission,b.map,a.originX(),a.originY())==1){
+            intercept(b,a);
+        }else if(abs(b.x-a.x)<=12+a.width&&a.y>=b.y-b.bodyHeight()&&a.y-a.height<=b.y){
+            b.enemyHit(12);
+            intercept(b,a);
         }
     }
     private void plane(Battle b,Battle.Actor a){
@@ -219,8 +273,7 @@ final class Hazards {
         if(count==0&&abs(a.x-b.camX-wait)<20){count=1;a.frame=9;}
         else if(a.frame>=9){
             if(++a.frame==17){
-                b.audio.play(40);
-                b.shot(6121,1,a.x-14,a.y+29,-3,3,12,0,.1f,true);
+                launch(b,a.x-14.05f,a.y+29);
             }
             if(a.frame>=25)a.frame=1;
         }
