@@ -154,7 +154,7 @@ final class Hazards {
         for(int i=b.actors.size()-1;i>=0;i--){
             Battle.Actor a=b.actors.get(i);
             if(a.dead!=0||a.x<=b.camX||a.x>=b.camX+590)continue;
-            if(!a.enemy&&!(a instanceof Breakable)&&!(a instanceof Rolling))continue;
+            if(!a.enemy&&a.id!=1806&&!(a instanceof Breakable)&&!(a instanceof Rolling))continue;
             b.projectiles.hit(a,left,top,right,bottom,power,0,Defeat.Cause.BLAST);
         }
     }

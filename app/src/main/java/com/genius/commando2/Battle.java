@@ -173,6 +173,7 @@ final class Battle {
     void spawn(int id,float px,float py,int dir,String label,String drop){
         Actor a;
         if(id==4909)a=elephant=new Elephant();
+        else if(id==4237)a=new Transport();
         else if(Breakable.accepts(id))a=new Breakable();
         else a=id==3372||id==3382?new Rolling():new Actor();
         a.id=id;a.x=px;a.y=py;a.face=dir;a.stance=label;a.drop=drop;
@@ -190,6 +191,7 @@ final class Battle {
         a.submerged=id==4985&&label.equals("water");
         if(id==4804){a.block=true;a.width=27.5f;a.height=232;}
         if(id==6510){a.frame="foodB".equals(drop)?9:1;a.width=15;a.height=26;}
+        if(a instanceof Transport){a.width=80;a.height=38;a.frame=1;}
         if(a instanceof Breakable)((Breakable)a).init(art);
         // Emitter artwork starts at the corner. Projectiles use a bottom-center anchor.
         if(a.emitter()){a.width=17.5f;a.height=35;a.x+=a.face*a.width;a.y+=a.height;}
@@ -619,6 +621,7 @@ final class Battle {
             a.opponent.jeepHit(damage,cause);
             return;
         }
+        if(a instanceof Transport){((Transport)a).damage(damage);return;}
         if(a instanceof Breakable){((Breakable)a).damage(this,damage);return;}
         if(Hazards.damage(this,a,damage))return;
         if(a instanceof Rolling){
@@ -774,6 +777,10 @@ final class Battle {
             Actor a=actors.get(i);
             if(a==gate||a.dead>0&&a.boss&&passed>0)continue;
             if(a==elephant){elephant.step(this);continue;}
+            if(a instanceof Transport){
+                if(((Transport)a).step(this))actors.remove(i);
+                continue;
+            }
             if(a instanceof Breakable){
                 if(((Breakable)a).step(this))actors.remove(i);
                 continue;
