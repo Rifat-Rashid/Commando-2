@@ -438,7 +438,8 @@ final class Battle {
         if(vx!=0){
             // Probe ahead for solid walls even while airborne. One-way floors let us pass.
             float ahead=x+2*vx;
-            if(solidAt(ahead,y-15)||solidAt(ahead,y-oldHeight)||Landing.blocks(this,ahead))nx=x;
+            if(solidAt(ahead,y-15)||solidAt(ahead,y-oldHeight)&&!leavingBunker(oldHeight)
+                    ||Landing.blocks(this,ahead))nx=x;
         }
         // moveX_action checks standing support before translating. The fall
         // clip then starts the jumper at +5 at the new horizontal position.
@@ -503,6 +504,13 @@ final class Battle {
         if(fortress!=null){if(fortress.step()&&!wiping)passed=1;}
         else {journey.step();if(city!=null)city.step();if(!wiping)exit();}
         if(passed==25)passed=0;
+    }
+    // A jump into the tank can leave the player's head inside the roof.
+    // Allow retreat toward the opening only while already wedged there.
+    private boolean leavingBunker(float height){
+        if(mission!=1||section!=1||!grounded||vx>=0||!standHitHead)return false;
+        float localX=x-levels.tiles[1][15].x;
+        return localX>=270&&localX<350&&y>=325&&y<345&&solidAt(x,y-height);
     }
     private boolean solidAt(float px,float py){return terrainContact(px,py,false)==1;}
     int pitContact(float probe){return terrainContact(x,probe,true);}
