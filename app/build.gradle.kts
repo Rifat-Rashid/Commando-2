@@ -29,6 +29,14 @@ android {
         jniLibs.srcDir(layout.buildDirectory.dir("generated/gdx").get().asFile)
     }
     androidResources { noCompress += "mp3" }
+    // The game supplies its own glyphs and uses only the 2D renderer.
+    packaging.resources.excludes += setOf(
+        "com/badlogic/gdx/utils/lsans-15.fnt",
+        "com/badlogic/gdx/utils/lsans-15.png",
+        "com/badlogic/gdx/graphics/g3d/**/*.glsl",
+        "com/badlogic/gdx/utils/*.rl",
+        "com/badlogic/gdx.gwt.xml"
+    )
     buildTypes {
         release {
             signingConfig = signingConfigs.getByName("debug")

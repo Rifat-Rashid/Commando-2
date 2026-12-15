@@ -4,24 +4,22 @@ import com.badlogic.gdx.graphics.*;
 import com.badlogic.gdx.graphics.g2d.*;
 import com.badlogic.gdx.graphics.glutils.PixmapTextureData;
 import com.badlogic.gdx.math.*;
-import com.badlogic.gdx.utils.Align;
 import static com.badlogic.gdx.Input.Keys.*;
 
 public final class CommandoGame extends ApplicationAdapter {
     SpriteBatch batch;
-    BitmapFont font;
+    Lettering letters;
     Art art;
     GameAudio audio;
     Preferences prefs;
     Texture white,button,staticTile;
     int dialogStart;
     final int[] slotFrame=new int[4];
-    final Color nameInk=new Color(0x3c1c11ff);
     boolean skipHints;
     float scale,left,top,margin,elapsed;
     int screen=1,clock,dialog,slot,quality,sex,mission=1,difficulty;
     boolean paused,music,sound;
-    String draft="COMMANDO",nameError="";
+    String draft="",nameError="";
     // All twelve mission choices are available for new profiles.
     static final int INITIAL_PROGRESS=12;
     final String[] names=new String[4];
@@ -85,19 +83,18 @@ public final class CommandoGame extends ApplicationAdapter {
 
     // Android can destroy the GL context while the game is in the background.
     // Keep one pixmap per generated texture so libGDX can upload it again.
-    private static Texture managed(Pixmap pixels){
+    static Texture managed(Pixmap pixels){
         return new Texture(new PixmapTextureData(pixels,pixels.getFormat(),false,false,true));
     }
-    private static void release(Texture texture){
+    static void release(Texture texture){
         texture.getTextureData().consumePixmap().dispose();
         texture.dispose();
     }
 
     @Override public void create(){
         batch=new SpriteBatch();
-        font=new BitmapFont(true);
-        font.setUseIntegerPositions(false);
-        font.getRegion().getTexture().setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
+        letters=new Lettering();
+        letters.upload();
         Pixmap pixel=new Pixmap(1,1,Pixmap.Format.RGBA8888);
         pixel.drawPixel(0,0,0xffffffff);white=managed(pixel);
         Pixmap pix=new Pixmap(128,128,Pixmap.Format.RGBA8888);
@@ -119,7 +116,7 @@ public final class CommandoGame extends ApplicationAdapter {
             progress[i]=names[i].isEmpty()?0:MathUtils.clamp(prefs.getInteger("progress"+i,INITIAL_PROGRESS),1,13);
         }
         slot=prefs.getInteger("slot",0);
-        music=prefs.getBoolean("music",true);sound=prefs.getBoolean("sound",true);quality=prefs.getInteger("quality",2);
+        music=prefs.getBoolean("music",true);sound=prefs.getBoolean("sound",true);quality=prefs.getInteger("quality",1);
         art=new Art(batch);audio=new GameAudio();audio.settings(sound,music);audio.music(9);
         for(int i=0;i<6;i++)keys[i]=prefs.getInteger("key"+i,keys[i]);
         configure();
@@ -209,8 +206,7 @@ public final class CommandoGame extends ApplicationAdapter {
     }
     void newPlayer(){
         openDialog(4);sex=0;nameError="";
-        draft="COMMANDO";
-        for(int i=2;java.util.Arrays.asList(names).contains(draft);i++)draft="COMMANDO "+i;
+        draft="";
     }
     void select(){
         if(names[slot].isEmpty()){newPlayer();return;}
@@ -237,13 +233,14 @@ public final class CommandoGame extends ApplicationAdapter {
             if(dialog==4&&x>=188&&x<=409&&y>125&&y<226){sex=x>295?1:0;return;}
             if(dialog==4&&x>=215&&x<410&&y>=226&&y<269){
                 Gdx.input.getTextInput(new Input.TextInputListener(){
-                    public void input(String s){s=s.replaceAll("[^a-zA-Z0-9 _-]","").trim();nameError="";draft=s.substring(0,Math.min(14,s.length()));}
+                    public void input(String s){nameError="";draft=letters.impact.name(s);}
                     public void canceled(){}
                 },"Create new character",draft,"Name");return;
             }
             if(x>=195&&x<=400&&y>=(dialog==4?269:245)&&y<(dialog==4?304:280)){
                 if(x>295&&x<430){
                     if(dialog==4){
+                        if(draft.isEmpty())draft="Player"+MathUtils.random(99998);
                         if(draft.length()<2){nameError="Use at least two characters";return;}
                         if(java.util.Arrays.asList(names).contains(draft)){nameError="Name already in use";return;}
                         names[slot]=draft;characters[slot]=sex;progress[slot]=INITIAL_PROGRESS;save();select();return;
@@ -277,7 +274,7 @@ public final class CommandoGame extends ApplicationAdapter {
             case 21:
                 if(x>=211&&x<320&&y>=65&&y<302){binding=(int)((y-65)/40);break;}
                 binding=-1;
-                if(y>330){if(x<300)go(1);else{sound=music=true;quality=2;System.arraycopy(defaults,0,keys,0,6);}}
+                if(y>330){if(x<300)go(1);else{sound=music=true;quality=1;System.arraycopy(defaults,0,keys,0,6);}}
                 else if(x>350){if(y<155)sound=x<410;else if(y<245)music=x<410;else quality=x<427?0:x<497?1:2;}
                 configure();save();break;
             case 30:go(1);break;
@@ -331,12 +328,8 @@ public final class CommandoGame extends ApplicationAdapter {
     void rect(float x,float y,float w,float h,float r,float g,float b,float a){
         batch.setColor(r,g,b,a);batch.draw(white,x,y,w,h);
     }
-    void line(float x,float y,float w,float h){rect(x,y,w,h,1,.79f,.24f,.95f);}
-    void text(String s,float x,float y,float size,Color c){
-        font.getData().setScale(size);font.setColor(c);font.draw(batch,s,x,y);
-    }
     void center(String s,float x,float y,float size){
-        font.getData().setScale(size);font.setColor(Color.WHITE);font.draw(batch,s,x,y,0,Align.center,false);
+        letters.keys.draw(batch,s,x,y+11*size,14*size,526,.5f,Color.WHITE);
     }
     void backdrop(){
         float side=left/scale;
@@ -373,16 +366,15 @@ public final class CommandoGame extends ApplicationAdapter {
                     art.draw(179,characters[i]+1,0,x+26,y+7);
                     art.draw(168,progress[i]+1,0,x+83,y+62);
                 }
-                text(names[i].isEmpty()?"EMPTY SAVE SLOT":names[i],x+78,y+29,1f,nameInk);
+                letters.slot(batch,names[i],x,y);
             }
         }else if(screen==21){
-            for(int i=0;i<6;i++)text(binding==i?"...":keyNames[i],232,76+40*i,1,Color.BLACK);
-            line(sound?378:416,132,30,2);line(music?378:416,212,30,2);line(quality==0?379:quality==1?430:508,293,40,2);
+            for(int i=0;i<6;i++)letters.key(batch,binding==i?"PRESS A KEY":keyNames[i],i);
         }else if(screen==30){
             rect(26,48,538,62,.12f,.055f,.01f,.81f);
             center("Hold the arrows to move or crouch. Tap JUMP to leap.",295,58,.97f);
             center("Drag to aim and fire. Tap SWAP to change weapons.",295,82,.97f);
-            center("Copyright 2008 Miniclip Ltd",295,323,.86f);
+            letters.credit(batch);
         }else if(screen==40)inventory();
         else if(screen==62){
             int frame=advance<0?Math.min(133,clock+1):(mission==4?142:133)+advance;
@@ -401,7 +393,8 @@ public final class CommandoGame extends ApplicationAdapter {
             art.checkHints=skipHints;
             art.draw(619,dialog-3+Math.min(3,elapsedTicks),elapsedTicks,0,0);
             if(dialog==4&&elapsedTicks>=3){
-                text(draft,236,236,1,Color.WHITE);
+                letters.draft(batch,draft);
+                if(draft.isEmpty()&&elapsedTicks%35<18)rect(321,234,1,25,1,.8f,0,1);
                 center(nameError,295,318,.95f);
             }
         }
@@ -500,5 +493,5 @@ public final class CommandoGame extends ApplicationAdapter {
     public void audioFocus(boolean gained){if(audio!=null){if(!gained||paused)audio.pause();else audio.resume();}}
     @Override public void pause(){if(screen==0)paused=true;clearControls();audio.background();art.clear();}
     @Override public void resume(){elapsed=0;if(paused)audio.pause();else audio.resume();}
-    @Override public void dispose(){audio.dispose();art.dispose();release(staticTile);release(white);release(button);batch.dispose();font.dispose();}
+    @Override public void dispose(){audio.dispose();art.dispose();release(staticTile);release(white);release(button);batch.dispose();letters.dispose();}
 }

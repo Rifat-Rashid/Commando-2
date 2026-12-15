@@ -30,11 +30,13 @@ Jump onto the elephant when it kneels. You can move along its back, jump and fir
 
 ## Controls
 
-Tap **Play** and choose or create a profile. The last unlocked mission is selected by default. Tap the top-left mission to start on Easy.
+Tap **Play** and choose or create a profile. Enter a name with 2 to 12 characters or leave the field blank for a random name. The last unlocked mission is selected by default. Tap the top-left mission to start on Easy.
 
 The first two inventory slots are fixed. Tap an item on the right to free a slot, then pick a replacement from the center tabs. **Start** fills all four optional slots with the default gear if you leave them all empty. You can change equipment again before tapping **Next Mission**.
 
-![Mission selection and inventory](screenshots/missions.png)
+| Character selection | Mission selection and inventory |
+| --- | --- |
+| ![Character profiles](screenshots/characters.png) | ![Mission selection and inventory](screenshots/missions.png) |
 
 Hold the arrows to move or crouch. Drag on the playfield to aim and fire. Tap **Jump** to jump, **Swap** to cycle equipment, and the pause icon to resume later or change missions.
 
