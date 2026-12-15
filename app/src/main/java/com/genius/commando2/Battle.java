@@ -370,7 +370,8 @@ final class Battle {
         if(ammoFlash>0)ammoFlash--;
         if(hit>0)hit--;
         if(electric>0)electric--;
-        if(mission==3&&(section==1||section==3)||mission==4&&section==5){
+        // Only these rooms spawn crocodiles or swarms.
+        if(mission==1&&section==1||mission==3&&section<=7&&section%2==1||mission==4&&section==5){
             Hazards.bites(this);
             if(death>0)return;
         }
@@ -876,6 +877,7 @@ final class Battle {
         if(a instanceof Incoming){((Incoming)a).damage(this,damage);return;}
         if(!a.noScore)score+=points;
         if(journey!=null&&journey.damage(a,damage))return;
+        if(a.id==4985)Hazards.wake(this,a);
         if(a.id!=5620){
             a.flashTick=time;
             a.flash=hitColor(a,damage);

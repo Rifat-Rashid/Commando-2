@@ -6,11 +6,10 @@ import static java.lang.Math.*;
 final class Hazards {
     boolean visible;
     private int state, count, wait, speed;
-    private float vx,vy,homeX,homeY;
-    private boolean water;
+    private float vx,vy,homeX;
 
     private Hazards(Battle b,Battle.Actor a){
-        homeX=a.x;homeY=a.y;
+        homeX=a.x;
         if(a.stance.isEmpty())a.frame=1;
         switch(a.id){
             case 1887:a.width=79;a.height=22;break;
@@ -19,10 +18,9 @@ final class Hazards {
                 wait=590+b.random.nextInt(50);vy=2;break;
             case 4249:a.width=21;a.height=14;break;
             case 4985:
-                water="water".equals(a.stance);
                 a.width=60;a.height=35;
-                a.frame=water?54:b.random.nextBoolean()?1:12;
-                if(!water&&a.source!=null&&a.source.moves<0)state=1;
+                if(a.source!=null)count=a.source.moves;
+                stand(b,a);
                 break;
             case 5620:a.width=20;a.height=30;break;
             case 5644:a.width=20;a.height=70;speed=4+b.random.nextInt(3);break;
@@ -45,7 +43,7 @@ final class Hazards {
                 return true;
             default:return false;
         }
-        if(a.hazard==null){a.hazard=new Hazards(b,a);a.time=a.id==5644?1:0;}
+        if(a.hazard==null){a.hazard=new Hazards(b,a);a.time=a.id==5644||a.submerged?1:0;}
         if(a.stun>0)a.stun--;
         if(a.aircraft()&&a.hp==0){a.hazard.crash(b,a);return true;}
         float sx=a.x-b.camX,sy=a.y-b.camY;
@@ -350,12 +348,14 @@ final class Hazards {
         b.effect(1205,0,b.x,b.y-30,10).impact=true;
         return true;
     }
-    // The attack child's frame 10 script runs before onEnterFrame
-    // advances the jumper or reads the next set of movement keys.
+    // Child frame actions run before the jumper and movement callbacks.
     static void bites(Battle b){
         for(int i=b.actors.size()-1;i>=0;i--){
             Battle.Actor a=b.actors.get(i);
-            if(a.id==5644&&a.dead==0&&a.frame==9&&a.time==8)b.strike(a,10,5,Battle.Hit.CUT);
+            if(a.dead!=0)continue;
+            if(a.id==5644&&a.frame==9&&a.time==8)b.strike(a,10,5,Battle.Hit.CUT);
+            if(a.id==4985&&(a.frame==45&&a.time%29==11||a.frame==63&&a.time%28==11))
+                b.strike(a,13,12,Battle.Hit.CUT);
         }
     }
     private void insect(Battle b,Battle.Actor a){
@@ -380,67 +380,86 @@ final class Hazards {
         vy=min(15,vy+.85f);
         if(a.y+vy>=floor){a.y=floor;vy=0;}else a.y+=vy;
     }
-    void wake(Battle b,Battle.Actor a){
+    static void wake(Battle b,Battle.Actor a){
+        if(a.hazard==null){a.hazard=new Hazards(b,a);a.time=0;}
         if(abs(a.x-b.x)>1)a.face=a.x>b.x?1:-1;
-        if(state!=2)state=1;
+        if(a.hazard.state==0){a.hazard.state=1;a.hazard.wait=0;}
+    }
+    private static void pose(Battle.Actor a,int frame){
+        if(a.frame!=frame){a.frame=frame;a.time=0;}
+    }
+    private void stand(Battle b,Battle.Actor a){
+        state=0;
+        if(a.submerged)pose(a,54);
+        else if(count<0)state=1;
+        else pose(a,b.random.nextBoolean()?1:12);
     }
     private void crocodile(Battle b,Battle.Actor a){
-        boolean locked=a.limit!=Integer.MIN_VALUE&&b.camX+1>=a.limit;
-        // A player against the camera stop must not push the crocodile's
-        // preferred 95 px bite distance past the edge of the playable area.
-        if(locked&&(a.x>b.camX+545||a.x<b.camX+45)){
-            boolean right=a.x>b.camX+545;
-            a.face=right?1:-1;
-            a.x+=right?-6:6;
-            a.frame=water?54:23;
-            if(!water)fall(b,a);
-            state=1;
-            return;
-        }
-        float dx=a.x-b.x,dy=a.y-b.y;
-        double distance=hypot(dx,dy);
-        if(locked&&abs(dx)>1)a.face=dx>0?1:-1;
-        if(state==2){
-            if(a.time==12)b.strike(a,13,12,Battle.Hit.CUT);
-            if(a.time>=(water?27:28)){
-                state=water&&b.random.nextBoolean()?1:0;
-                a.frame=water?54:b.random.nextBoolean()?1:12;a.time=0;
-            }
-            return;
-        }
         if(state==0){
-            if(locked)state=1;
-            if(water){
-                float next=a.x-(3+b.random.nextInt(3))*a.face;
-                if(withinWaterX(b,a,next))a.x=next;else a.face=-a.face;
-                dx=a.x-b.x;distance=hypot(dx,dy);
+            if(b.death>0)return;
+            if(a.submerged){
+                vx=-(3+b.random.nextInt(3))*a.face;vy=0;
+                if(withinWaterX(b,a,a.x+vx))a.x=GuardMotion.advance(a.x,vx);
+                else a.face=-a.face;
             }
-            if(distance<(water?150:250)&&a.face*dx>=0)state=1;
-            else if(a.x<b.camX){a.face=dx>0?1:-1;state=1;}
+            if((a.x-b.x)*a.face>=0&&hypot(a.x-b.x,a.y-b.y)<(a.submerged?150:250)){
+                count=1;state=1;wait=0;
+            }else if(a.x<b.camX)wake(b,a);
             return;
         }
-        if(dx*a.face<0){a.face=-a.face;state=0;return;}
-        if(distance>70&&distance<=120&&(!water||abs(dy)<30)){
-            a.frame=water?63:45;a.time=0;state=2;
-            if(water)wait=b.random.nextInt(35);
-        }else if(!water){
-            a.frame=distance<=70?34:23;
-            a.x+=(distance<=70?1:-1)*(7+b.game.difficulty)*a.face;
-            fall(b,a);
+        if(state==2){
+            GuardMotion.step(b,a,0,false,false,false);
+            if(a.blocked||a.time%29==28)stand(b,a);
+            return;
+        }
+        double dx=(round(a.x*20)-round(b.x*20))/20.0;
+        double dy=(round(a.y*20)-round(b.y*20))/20.0;
+        if(dx*a.face<0){
+            count=abs(count);
+            stand(b,a);
+            return;
+        }
+        double distance=hypot(dx,dy);
+        if(a.submerged){
+            swim(b,a,dy,distance);
+        }else if(distance>70&&distance<120){
+            pose(a,45);
+            state=2;
         }else{
-            if(--wait<0){
-                float aim=95*a.face-dx;
-                if(abs(aim)>12)vx=copySign(6f,aim);
-                if(abs(dy)>8)vy=copySign(4f,-dy);
-            }
-            if(withinWaterX(b,a,a.x+vx))a.x+=vx;
-            float next=a.y+vy;
-            if(b.mission==1?next>460&&next<520:next>980&&next<1130)a.y=next;
-            vx=round(vx*95)/100f;vy=round(vy*95)/100f;
+            pose(a,distance<=70?34:23);
+            int step=(7+b.game.difficulty)*a.face;
+            GuardMotion.step(b,a,distance<=70?step:-step,false,false,false);
+            if(a.blocked)stand(b,a);
         }
     }
+    private void swim(Battle b,Battle.Actor a,double dy,double distance){
+        // Flash keeps hundredths of velocity even though positions use twips.
+        double sx=round(vx*100)/100.0,sy=round(vy*100)/100.0;
+        // Swimming continues through the attack. Repeating the same label
+        // renews the steering delay without restarting the jaw clip.
+        if(distance>70&&distance<=120&&abs(dy)<30){
+            pose(a,63);
+            wait=b.random.nextInt(35);
+        }else{
+            if(a.frame==63?a.time%28==27:a.time%21==20){
+                if(!b.random.nextBoolean()){stand(b,a);return;}
+                pose(a,54);
+            }
+            if(--wait<0){
+                // Preserve operation order at fractional twip boundaries.
+                double aim=round(b.x*20)/20.0-(round(a.x*20)/20.0-95*a.face);
+                if(abs(aim)>12)sx=6*abs(aim)/aim;
+                if(abs(dy)>8)sy=copySign(4,-dy);
+            }
+        }
+        if(withinWaterX(b,a,round(a.x*20)/20.0+sx))a.x=GuardMotion.advance(a.x,sx);
+        double next=round(a.y*20)/20.0+sy;
+        if(b.mission==1?next>460&&next<520:next>980&&next<1130)
+            a.y=GuardMotion.advance(a.y,sy);
+        vx=round(sx*95)/100f;vy=round(sy*95)/100f;
+    }
     // World limits from stage 1 frames 8 and 10 and stage 3 frames 39, 42 and 43.
-    private boolean withinWaterX(Battle b,Battle.Actor a,float x){
+    private boolean withinWaterX(Battle b,Battle.Actor a,double x){
         if(a.source!=null)return x>a.source.minX&&x<a.source.maxX;
         if(b.mission==1)return x>(homeX>=5310?4810:3630)&&x<5410;
         if(homeX<590)return x>0&&x<540;

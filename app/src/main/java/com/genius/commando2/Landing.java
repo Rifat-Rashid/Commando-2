@@ -81,7 +81,7 @@ final class Landing {
                 }
             }else{
                 if(a.rifle!=null)a.rifle.startle(b,a);
-                if(a.id==4985&&a.hazard!=null)a.hazard.wake(b,a);
+                if(a.id==4985)Hazards.wake(b,a);
             }
             b.grounded=false;
             b.vy=injured?-.85:-5;
