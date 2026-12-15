@@ -109,6 +109,11 @@ final class Journey {
         return true;
     }
     void killed(Battle.Actor a){
+        if(a.id==3298){
+            b.spawn(1887,a.x,a.y-400,1,"","weapon");
+            b.actors.get(b.actors.size()-1).limit=5780;
+            b.arrow=0;
+        }
         if(a.id==3386){
             boolean hut=a.x<9000;
             b.spawn(hut?3359:3093,a.x,a.y,1,"stand",hut?"weapon":"");

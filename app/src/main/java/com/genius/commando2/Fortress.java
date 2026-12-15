@@ -51,7 +51,6 @@ final class Fortress {
                 }
                 if(a.id==6560||a.id==6568||a.id==6510||a.id==6534)a.block=true;
                 if(a.id==6474){a.width=104;a.height=120;}
-                if(a.id==1887&&frame==35){a.x=t.x+295;a.y=t.y+100;a.width=74;}
                 if(frame==31)a.enemy=false; // Wait for the bridge ambush trigger.
             }
         }

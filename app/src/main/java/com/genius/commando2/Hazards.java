@@ -14,7 +14,10 @@ final class Hazards {
         if(a.stance.isEmpty())a.frame=1;
         switch(a.id){
             case 1887:a.width=79;a.height=22;break;
-            case 6128:a.width=73;a.height=18;wait=590+b.random.nextInt(50);break;
+            case 6128:
+                a.width=73;a.height=18;
+                if(a.source!=null)a.y+=b.random.nextInt(50)-25;
+                wait=590+b.random.nextInt(50);vy=2;break;
             case 4249:a.width=21;a.height=14;break;
             case 4573:
                 boolean large="rock1".equals(a.stance);
@@ -43,12 +46,13 @@ final class Hazards {
         }
         if(a.hazard==null){a.hazard=new Hazards(b,a);a.time=0;}
         if(a.stun>0)a.stun--;
+        if(a.aircraft()&&a.hp==0){a.hazard.crash(b,a);return true;}
         float sx=a.x-b.camX,sy=a.y-b.camY;
         if(a.id!=1887&&a.id!=6128&&a.id!=4985&&(abs(sx-295)>580||abs(sy-200)>490))return true;
         Hazards h=a.hazard;
         switch(a.id){
             case 1887:
-                if(abs(sx-295)<610&&abs(sy-200)<730)h.bomber(b,a);
+                h.bomber(b,a);
                 break;
             case 6128:h.plane(b,a);break;
             case 4249:
@@ -103,8 +107,12 @@ final class Hazards {
         if(a.id==4249){mine(b,a);b.rewards.drop(a);return true;}
         int frame,sound;
         switch(a.id){
-            case 1887:frame=66;sound=56;break;
-            case 6128:frame=53;sound=56;break;
+            case 1887:case 6128:
+                if(a.hazard==null)a.hazard=new Hazards(b,a);
+                a.hp=0;a.width=a.height=0;a.time=a.stun=0;
+                a.frame=a.id==1887?32:27;
+                a.hazard.vy=0;
+                return true;
             case 4985:frame=72;sound=64;break;
             case 5620:frame=23;sound=98;break;
             case 5644:frame=17;sound=96;break;
@@ -115,7 +123,6 @@ final class Hazards {
         }
         a.dead=1;a.time=0;a.frame=frame;a.hp=0;
         b.audio.play(sound);
-        if(a.id==1887||a.id==6128)b.effect(973,0,a.x,a.y,12);
         b.rewards.drop(a);
         if(b.journey!=null)b.journey.killed(a);
         return true;
@@ -131,13 +138,36 @@ final class Hazards {
             b.effect(1205,0,b.x,b.y-30,11);
     }
     static void blast(Battle b,Battle.Effect e){
-        // Five ticks later frame 14 spans [-12,13] by [-18,4].
+        blast(b,e.x-12,e.x+13,e.y-18,e.y+4);
+    }
+    private static void blast(Battle b,float left,float right,float top,float bottom){
         for(int i=b.actors.size()-1;i>=0;i--){
             Battle.Actor a=b.actors.get(i);
             if(a.dead!=0||!a.enemy||a.x<=b.camX||a.x>=b.camX+590)continue;
-            if(a.x+a.width>=e.x-12&&a.x-a.width<=e.x+13&&a.y>=e.y-18&&a.y-a.height<=e.y+4)
+            if(a.x+a.width>=left&&a.x-a.width<=right&&a.y>=top&&a.y-a.height<=bottom)
                 b.damage(a,10);
         }
+    }
+    private void crash(Battle b,Battle.Actor a){
+        boolean bomber=a.id==1887;
+        a.x-=2*a.face;
+        fall(b,a);
+        if(++a.frame<(bomber?64:51)&&vy!=0)return;
+        a.frame=bomber?66:53;
+        a.dead=1;a.time=0;
+        b.audio.play(56);b.shakeTicks=8;
+        b.unlock(a);
+        b.rewards.drop(a);
+    }
+    static boolean wreck(Battle b,Battle.Actor a){
+        if(a.frame==0)return true;
+        boolean bomber=a.id==1887;
+        if(a.time==5){
+            if(bomber)blast(b,a.x-119,a.x+137,a.y-203,a.y+47);
+            else blast(b,a.x-113,a.x+137,a.y-197,a.y+53);
+        }
+        if(a.frame<(bomber?99:94))a.frame++;
+        return abs(a.x-b.camX-295)>1000||abs(a.y-b.camY-200)>1000;
     }
     private void laser(Battle b,Battle.Actor a){
         int f=a.frame=1+a.time%49;
@@ -184,7 +214,7 @@ final class Hazards {
     private void plane(Battle b,Battle.Actor a){
         if(abs(a.y-b.camY-200)>410)return;
         a.x-=8;
-        if(vy>2||vy< -2)state=state==0?1:0;
+        if(state==0?vy>2:vy< -2)state=1-state;
         vy+=state==0?.2f:-.2f;a.y+=vy;
         if(count==0&&abs(a.x-b.camX-wait)<20){count=1;a.frame=9;}
         else if(a.frame>=9){
@@ -194,7 +224,7 @@ final class Hazards {
             }
             if(a.frame>=25)a.frame=1;
         }
-        if(a.x-b.camX< -100)a.dead=28;
+        if(a.x-b.camX< -100){a.frame=0;a.dead=28;}
     }
     private void plant(Battle b,Battle.Actor a){
         if(state==0){
