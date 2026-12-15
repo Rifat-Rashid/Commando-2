@@ -292,7 +292,7 @@ final class Battle {
             // Probe ahead for solid walls even while airborne. One-way floors let us pass.
             float ahead=x+2*vx;
             if(levels.material(mission,map,ahead,y-15)==1||
-                    levels.material(mission,map,ahead,y-bodyHeight())==1)nx=x;
+                    levels.material(mission,map,ahead,y-bodyHeight())==1||Landing.blocks(this,ahead))nx=x;
         }
         x=nx;
         if(water&&mission==3&&x>levels.tiles[3][43].x+300)water=false;
