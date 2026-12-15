@@ -157,20 +157,22 @@ final class Battle {
         if(fortress!=null)fortress.dispose();
         fortress=null;journey=null;city=null;audio.stop(77);
         wildlife.reset();gate=null;elephant=null;meter=null;
+        // A room change repositions the same player. Only a fresh
+        // start or a checkpoint recovery clears the injury timers.
+        if(!keepMeter||n==section)hit=electric=damageFlash=0;
         section=n;map=levels.maps[mission][n];
         actors.clear();shots.clear();effects.clear();rewards.clear();ammoFlash=recoilX=recoilY=0;
         for(Levels.Tile t:map.tiles)t.active=false;
         x=n==1?X[mission]:map.sx;y=n==1?Y[mission]:map.sy;
         vy=camX=camY=angle=0;face=map.dir==-1?-1:1;
-        damageFlash=0;
         if(!keepMeter){
             // level_start calls adjust_life(0) with both bars placed at x=39.
             frontBar=backBar=min(200,2*hp);
             healing=false;heal(0);
         }
-        electric=shakeTicks=0;shakeX=shakeY=vx=0;legs=1;legTime=0;legFace=face;
+        shakeTicks=0;shakeX=shakeY=vx=0;legs=1;legTime=0;legFace=face;
         defeat=null;captor=null;restartFlash=splashUp=splashDown=0;
-        time=cycle=hit=death=passed=intro=warning=arrow=0;water=false;grounded=true;duck=fallen=false;
+        time=cycle=death=passed=intro=warning=arrow=0;water=false;grounded=true;duck=fallen=false;
         audio.stageFrame(mission,map.tiles.get(0).frame);
         activate();
         if(mission==4)fortress=new Fortress(this);else journey=new Journey(this);
@@ -286,7 +288,9 @@ final class Battle {
         }
         actors.add(a);
     }
+    private boolean missionClear(){return passed==1&&section==LAST[mission];}
     void swap(int dx){
+        if(passed!=0)return;
         for(int i=0;i<6;i++){
             weapon=(weapon+6+dx)%6;
             if(game.loadout[weapon]!=0)break;
@@ -344,17 +348,27 @@ final class Battle {
             if(move==0&&!jump&&!fire){intro--;return;}
             intro=0;
         }
-        if(passed>0&&section==LAST[mission]){
+        if(missionClear()){
             shots.clear();
             for(int i=actors.size()-1;i>=0;i--)if(actors.get(i).airborneShot())actors.remove(i);
             if(mission==4)effects.clear();
             game.finish(true);return;
         }
-        if(passed>0){if(++passed>=40)enter(fortress!=null?fortress.next:section+1,true);return;}
         advanceHealth();
         if(ammoFlash>0)ammoFlash--;
         if(hit>0)hit--;
         if(electric>0)electric--;
+        // The stage keeps moving beneath the wipe. Frame 13 switches
+        // rooms under full cover, and frame 25 removes the overlay.
+        boolean wiping=passed>0;
+        if(wiping){
+            if(++passed==13){
+                enter(fortress!=null?fortress.next:section+1,true);
+                passed=13;time=1;
+                return;
+            }
+            move=cycle=0;vx=0;jump=down=fire=false;
+        }
         if(fallen&&hit<=PROTECTION){
             // Control returns after the injury. Don't leave a survivor in
             // a repeated damage loop if the camera never caught up.
@@ -442,8 +456,9 @@ final class Battle {
         wildlife.step(this,fire&&w>=15&&cycle!=0);
         if(!cliff())camera(travel);
         activate();
-        if(fortress!=null){if(fortress.step())passed=1;}
-        else {journey.step();if(city!=null)city.step();exit();}
+        if(fortress!=null){if(fortress.step()&&!wiping)passed=1;}
+        else {journey.step();if(city!=null)city.step();if(!wiping)exit();}
+        if(passed==25)passed=0;
     }
     private boolean surface(float px,float py){
         return (mission==1&&section==1||mission==3&&section==7)&&levels.material(mission,map,px,py)==-1;
@@ -509,7 +524,7 @@ final class Battle {
                 impact(999,Hit.ACID);
             }else if(material==-3&&impact(20,Hit.CUT))contactEffect(false,y);
             // A fall stops the jumper, even if the hit was survivable.
-            if(y-camY>450&&death==0){
+            if(y-camY>450&&death==0&&passed==0){
                 hit=electric=0;
                 fallen=impact(999,Hit.FALL)&&death==0;
                 return;
@@ -596,7 +611,7 @@ final class Battle {
             // A secondary blast can create another effect during this loop.
             e.age=e.id==5296||e.id==5312||e.id==4249||e.id==1856||e.id==6121||e.impact?time-e.born:e.age+1;
             if(e.age>=e.life)effects.remove(i);
-            else if(passed==0&&e.id==4249&&e.age==5)Hazards.blast(this,e);
+            else if(!missionClear()&&e.id==4249&&e.age==5)Hazards.blast(this,e);
         }
     }
     // The mission-end clip is composited over the stage while the boss finishes.
@@ -769,7 +784,7 @@ final class Battle {
     }
     boolean impact(float power){return impact(power,Hit.SHOT);}
     boolean impact(float power,Hit cause){
-        if(hit>0||death>0||passed>0)return false;
+        if(hit>0||death>0||missionClear())return false;
         hurt(round(power*(game.difficulty+1)*.5f),cause);
         if(vy<0)vy=3;
         if(death==0&&power>10&&captor==null){
@@ -970,7 +985,7 @@ final class Battle {
             Shot b=shots.get(i);
             if(!b.enemy){
                 boolean remove=projectiles.update(b);
-                if(passed>0)return;
+                if(missionClear())return;
                 if(remove)shots.remove(i);
                 continue;
             }
@@ -1229,6 +1244,6 @@ final class Battle {
         game.digits(score,143,9,12,1977);
         art.draw(2029,w,0,506,31);art.ammo(2002,523,ammo[weapon],ammoFlash>0);art.ammo(2026,562,CAPACITY,ammoFlash>0);
         art.draw(2028,1,0,0,0);
-        if(passed>0&&section!=LAST[mission])art.draw(388,min(25,passed),passed,0,0);
+        if(passed>0&&!missionClear())art.draw(388,passed,passed-1,-side,0,1+side/295,1,0);
     }
 }
