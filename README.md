@@ -16,6 +16,12 @@ A landscape Android game built with Java and libGDX. Play four missions offline 
 | --- | --- |
 | ![Parachutists landing on the moving train](screenshots/train.png) | ![Facing the mechanical crab on the trestle](screenshots/trestle.png) |
 
+### Mission 3 elephant ride
+
+Jump onto the elephant when it kneels. You can move along its back, jump and fire as it carries you to the temple.
+
+![Crossing the jungle on the elephant](screenshots/elephant.png)
+
 ## Controls
 
 Tap **Play** and choose or create a profile. The last unlocked mission is selected by default. Tap the top-left mission to start on Easy.

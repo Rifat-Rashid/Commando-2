@@ -29,6 +29,7 @@ final class Patrol {
         soldier=a.id==5567;
         type=soldier&&s!=null&&s.typ>=1&&s.typ<=3?s.typ:soldier?1:0;
         moves=s==null||s.moves==-9999?1:s.moves;
+        if(moves==-2&&b.mission==3&&b.section==7&&a.x>=3540)moves=-1-b.random.nextInt(2);
         attacks=s==null||s.attacks==-9999?99:s.attacks;
         stance="2".equals(a.stance)?2:1;
         if("1 + random(2)".equals(a.stance))stance+=b.random.nextInt(2);
