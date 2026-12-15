@@ -59,6 +59,7 @@ final class Projectiles {
     }
     private boolean contains(Battle.Actor a,float x,float y) {
         if(a.id==4252)return x>=a.x-14&&x<=a.x+16&&y>=a.y-16&&y<=a.y+14;
+        if(a.emitter())return abs(a.x-x)<=a.width&&y<=a.y&&y>=a.originY();
         if(a.id==5257)return abs(a.x-x)<91&&abs(a.y-y)<55;
         return abs(a.x-x)<a.width&&y<=a.y+3&&y>=a.y-a.height;
     }

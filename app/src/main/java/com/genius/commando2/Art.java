@@ -199,6 +199,11 @@ final class Art {
         stack[0].setToTrnRotScl(x,y,deg,sx,sy);
         render(id,frame,time,0,1,1,1,1,0,0,0,0,false);
     }
+    void player(int id,int frame,int time,float x,float y,int face,float alpha,boolean flash){
+        stack[0].setToTrnRotScl(x,y,0,face,1);
+        float scale=flash?0:1,add=flash?1:0;
+        render(id,frame,time,0,scale,scale,scale,alpha,add,add,add,0,false);
+    }
     private void render(int id,int frame,int time,int depth,float r,float g,float b,float alpha,
                         float dr,float dg,float db,float da,boolean gray){
         Clip s=clips[id];if(s==null||depth>=38||alpha<=0&&da<=0)return;
@@ -271,7 +276,7 @@ final class Art {
                 child.setToTrnRotScl(-side,-(zoom-1)*108,0,zoom,zoom);
             }
             int f=0,t=Math.max(0,time-p.start+1);
-            if(s.hold||frame!=time%n+1)t=time;
+            if(s.hold||frame!=time%n+1||p.id==899||p.id==1700)t=time;
             if(p.name.equals("r_arm")){child.rotate(aim);f=weapon;}
             if(p.name.equals("l_arm")){child.rotate(aim*1.15f);f=1;}
             if(id==850||id==1652)f=1+fire;

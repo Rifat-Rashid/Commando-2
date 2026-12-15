@@ -129,15 +129,30 @@ final class Hazards {
     }
     private void laser(Battle b,Battle.Actor a){
         int f=a.frame=1+a.time%49;
-        if(f<29)return;
-        if(a.id==5761){
-            if(f>=38&&abs(b.x-a.x-15)<15&&b.y>=a.y+67&&b.y<=a.y+280)shock(b,15);
-        }else if(f<=37){
-            // Six samples between the two animated points (enemy action 38).
-            for(int i=0;i<=5;i++){
-                float x=a.x+15+(f-28)*40*i/15f,y=a.y+71+158*i/5f;
-                if(abs(b.x-x)<13&&y<=b.y&&y>b.y-(b.duck?32:55)){shock(b,15);break;}
+        if(f<29||b.hit>0||b.death>0)return;
+        // Resolve collision from the same placed points that define the visible
+        // sweep. The last twelve attack frames hold the far endpoint.
+        Art.Part start=null,end=null;
+        float x=(b.x-a.originX())*a.face,y=b.y-a.originY();
+        for(Art.Part p:b.art.clips[a.id].frames[f-1]){
+            if(p.name.equals("killer")){
+                // The vertical beam uses a scaled 21 x 58 rectangle.
+                float dx=x-p.m.m02,dy=y-p.m.m12;
+                if(dx>=-12&&dx<=21*p.m.m00+12&&dy>=0&&dy<=58*p.m.m11+54){
+                    b.electrocute(15+3*b.game.difficulty);
+                    b.effect(1205,0,b.x,b.y-30,11);
+                }
+                return;
             }
+            if(p.name.equals("point1"))start=p;
+            if(p.name.equals("point2"))end=p;
+        }
+        if(start==null||end==null)return;
+        // The player hit area is 24 x 54, anchored at the feet.
+        for(int i=0;i<=5;i++){
+            float px=start.m.m02+(end.m.m02-start.m.m02)*i/5;
+            float py=start.m.m12+(end.m.m12-start.m.m12)*i/5;
+            if(abs(x-px)<=12&&py<=y&&py>=y-54){b.electrocute(15);return;}
         }
     }
     private void bomber(Battle b,Battle.Actor a){

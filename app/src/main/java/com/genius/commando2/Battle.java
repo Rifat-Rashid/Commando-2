@@ -23,6 +23,9 @@ final class Battle {
     float x,y,vy,camX,camY,angle,shift;
     final com.badlogic.gdx.math.Matrix4 world=new com.badlogic.gdx.math.Matrix4();
     int warning,arrow;
+    int electric;
+    float shakeX,shakeY;
+    private final Random shake=new Random(0);
     boolean water;
     static class Actor {
         int id,face,cooldown,frame,time,dead,stun;
@@ -36,6 +39,9 @@ final class Battle {
         Patrol patrol;
         Levels.Spawn source;
         boolean enemy,boss,block;
+        boolean emitter(){return id==5747||id==5761;}
+        float originX(){return emitter()?x-face*width:x;}
+        float originY(){return emitter()?y-height:y;}
     }
     static class Shot {
         float x,y,vx,vy,power,gravity,accel;
@@ -65,6 +71,7 @@ final class Battle {
         for(Levels.Tile t:map.tiles)t.active=false;
         x=n==1?X[mission]:map.sx;y=n==1?Y[mission]:map.sy;
         vy=camX=camY=angle=0;face=map.dir==-1?-1:1;
+        electric=0;shakeX=shakeY=0;
         time=cycle=hit=death=passed=intro=warning=arrow=0;water=false;grounded=true;duck=false;
         audio.stageFrame(mission,map.tiles.get(0).frame);
         activate();
@@ -106,6 +113,8 @@ final class Battle {
         a.width=id==3386?120:id==4266||id==4273?66:id==1843?11:a.boss?75:id==1806?74:a.block?19:16;
         a.height=id==3386?190:id==4266||id==4273?48:id==1843?14:a.boss?116:id==1806?58:a.block?36:label.equals("grovel")?20:label.equals("crouch")?37:56;
         if(id==1835){a.width=20;a.height=54;}
+        // Emitter artwork starts at the corner. Projectiles use a bottom-center anchor.
+        if(a.emitter()){a.width=17.5f;a.height=35;a.x+=a.face*a.width;a.y+=a.height;}
         if(a.boss){
             warning=80;audio.play(47);
 
@@ -142,6 +151,15 @@ final class Battle {
         if(passed>0){if(++passed>=40){if(section==LAST[mission])game.finish(true);else enter(fortress!=null?fortress.next:section+1);}return;}
         if(death>0){if(++death>=100){if(--lives>0){hp=99999999;enter(section);}else game.finish(false);}return;}
         if(hit>0)hit--;
+        if(electric>0){
+            electric--;
+            int age=115-electric;
+            if(age<=7){
+                int sign=age%2==1?1:-1;
+                shakeX=sign*shake.nextInt(3);shakeY=sign*shake.nextInt(3);
+            }else shakeX=shakeY=0;
+            if(electric>51){move=0;jump=down=fire=false;}
+        }
         if(arrow>0)arrow--;
         if(warning>0&&(--warning==50||warning==20))audio.play(47);
         int material=levels.material(mission,map,x,y);
@@ -222,6 +240,16 @@ final class Battle {
         if(map.ex==999){
             if(map.dir==-2||u>500)passed=1;
         }else if((map.ex<0||abs(u-map.ex)<=6)&&(map.low<0||v<=map.low||v>=map.high))passed=1;
+    }
+    void electrocute(int power){
+        hurt(round(power*(game.difficulty+1)*.5f));
+        audio.play(44);
+        if(vy<0)vy=3;
+        if(death==0){
+            // Play the 64-frame injury, then the 51-tick recovery.
+            hit=electric=115;
+            cycle=0;
+        }
     }
     void hurt(int damage){
         if(hit>0&&damage<hp||death>0)return;
@@ -364,7 +392,7 @@ final class Battle {
         float side=game.left/game.scale;
         // Widen the view without moving the logical 590 px camera or changing enemy triggers.
         shift=map.maxX-map.minX>=2*side?MathUtils.clamp(0,side+camX-map.maxX,camX-map.minX-side):0;
-        game.batch.setTransformMatrix(world.setToTranslation(shift,0,0));
+        game.batch.setTransformMatrix(world.setToTranslation(shift+shakeX,shakeY,0));
         // Fill uncovered edges of single-panel rooms and vertical turns with their own scenery.
         for(int i=0;i<map.tiles.size();i++){
             Levels.Tile t=map.tiles.get(i);
@@ -398,7 +426,7 @@ final class Battle {
             if(abs(a.x-camX-295)>580||abs(a.y-camY-200)>520||a.stun==2)continue;
             if(journey!=null&&journey.drawActor(a))continue;
             art.boss=a.dead==0?a.bossState:null;
-            art.draw(a.id,a.frame,a.time,a.x-camX,a.y-camY,a.face,1,0);
+            art.draw(a.id,a.frame,a.time,a.originX()-camX,a.originY()-camY,a.face,1,0);
             art.boss=null;
 
         }
@@ -411,12 +439,16 @@ final class Battle {
         float px=x-camX,py=y-camY;
         int w=game.loadout[weapon];
         if(death>0)art.draw(game.sex==0?1428:1726,14,death,px,py,face,1,0);
-        else if(hit%4<3){
+        else if(electric>51){
+            int age=115-electric;
+            art.player(game.sex==0?1428:1726,14,age,px,py,face,1,age>0&&age<=32&&age%5<3);
+        }else if(electric>0||hit%4<3){
+            float alpha=electric>0&&(51-electric)%10<5?.6f:1;
             art.weapon=w;art.aim=90+angle;art.fire=cycle;
             int legs=grounded?(duck?15:1)+(stepDir==0?0:7):vy>0?37:29;
-            art.draw(game.sex==0?663:1468,legs,walk,px-face,py-24,stepDir==0?face:stepDir,1,0);
+            art.player(game.sex==0?663:1468,legs,walk,px-face,py-24,stepDir==0?face:stepDir,alpha,false);
             int pose=min(10,(int)(art.aim/20)+1)+(cycle>0?10:0);
-            art.draw(game.sex==0?879:1680,pose,time,px,py-(duck?10:24),face,1,0);
+            art.player(game.sex==0?879:1680,pose,time,px,py-(duck?10:24),face,alpha,false);
         }
         for(int i=0;i<shots.size();i++){
             Shot b=shots.get(i);art.draw(b.id,b.frame,b.age,b.x-camX,b.y-camY,1,1,b.id==2735?b.age*15:MathUtils.atan2Deg(b.vy,b.vx));
