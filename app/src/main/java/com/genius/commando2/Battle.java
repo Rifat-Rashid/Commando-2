@@ -764,9 +764,15 @@ final class Battle {
             }
         }
     }
-    private boolean touches(Shot s){
-        return abs(x-s.x)<=12&&s.y<=y&&s.y>=y-bodyHeight();
+    // The injured and defeated poses replace the player's g clip entirely.
+    // The flashing recovery pose still blocks shots even while HP is protected.
+    boolean hasBody(){return death==0&&hit<=PROTECTION;}
+    boolean containsPoint(float px,float py){
+        // Shape 3 in symbol 623 includes the top and right edges for point
+        // tests. MovieClip-to-MovieClip tests use inclusive bounds instead.
+        return hasBody()&&px>x-12&&px<=x+12&&py>=y-bodyHeight()&&py<y;
     }
+    private boolean touches(Shot s){return containsPoint(s.x,s.y);}
     private void shotImpact(Shot s){
         // The hit labels stop the parent while a nested clip runs to its removal action.
         int frame=7,life=31,sound=90;
@@ -801,44 +807,29 @@ final class Battle {
                 if(((Lob)b).step(this))shots.remove(i);
                 continue;
             }
-            if(b.id==3358&&mission==4&&section==23){
-                if(b.born==time)continue;
-                if(abs(b.x-camX-295)>=295||abs(b.y-camY-150)>=250){shots.remove(i);continue;}
-            }
-            if(b.id==2728&&mission==2&&section==7&&
-                (abs(b.x-camX-295)>=295||abs(b.y-camY-150)>=250)){shots.remove(i);continue;}
-            if(b.id==6673||b.id==3358&&mission==4&&section==24){
-                if(abs(b.x-camX-295)>=295||abs(b.y-camY-150)>=250){shots.remove(i);continue;}
-                b.x+=b.vx;b.y+=b.vy;b.age++;
-                if(touches(b)){
-                    enemyHit(b.power);
-                    shotImpact(b);
-                    shots.remove(i);
-                }
-                continue;
-            }
             if(b.id==1856){
                 if(Hazards.dropStep(this,b))shots.remove(i);
                 continue;
             }
+            // A newly attached clip starts moving on the next enterFrame.
+            if(b.born==time)continue;
+            if(abs(b.x-camX-295)>=295||abs(b.y-camY-150)>=250){
+                shots.remove(i);
+                continue;
+            }
             b.vy+=b.gravity;
-            if(b.accel!=0){float speed=(float)hypot(b.vx,b.vy);if(speed>0){b.vx+=b.accel*b.vx/speed;b.vy+=b.accel*b.vy/speed;}}
             if(b.id==2728&&b.age>=1)b.frame=2;
-            boolean remove=++b.age>110;
-            int steps=1+(int)(max(abs(b.vx),abs(b.vy))/10);
-            for(int s=0;s<steps&&!remove;s++){
-                b.x+=b.vx/steps;b.y+=b.vy/steps;
-                if(touches(b)){
-                    enemyHit(b.power);
-                    remove=true;
-                }
-                if(!remove&&levels.floor(mission,map,b.x,b.y)==b.y)remove=true;
-            }
-            crossWater(b);
-            if(remove){
+            b.age++;
+            b.x+=b.vx;b.y+=b.vy;
+            // Ordinary enemy shots have no g clip. Test the moved point once.
+            int material=levels.material(mission,map,b.x,b.y);
+            if(material==-1)crossWater(b);
+            boolean hit=touches(b);
+            if(hit)enemyHit(b.power);
+            if(hit||material==1){
                 shotImpact(b);
+                shots.remove(i);
             }
-            if(remove||abs(b.x-camX-295)>520||abs(b.y-camY-200)>480)shots.remove(i);
         }
     }
     void updateActors(){

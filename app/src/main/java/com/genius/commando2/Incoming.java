@@ -94,7 +94,7 @@ final class Incoming extends Battle.Actor {
         }else x+=landed?vx:vx*.5f;
         if(!landed){vy=min(15,vy+.85f);y+=vy;}
         rotation=(rotation+vx*5)%360;
-        if(intersects(b.x-12,b.y-b.bodyHeight(),b.x+12,b.y)){b.impact(power);blocked(b);}
+        if(b.hasBody()&&intersects(b.x-12,b.y-b.bodyHeight(),b.x+12,b.y)){b.impact(power);blocked(b);}
     }
     boolean rolling(){return rolling;}
     void step(Battle b){
@@ -105,7 +105,7 @@ final class Incoming extends Battle.Actor {
             dead=28;return;
         }
         // Homing contact uses the previous point. Ordinary shots use their moved bounds.
-        boolean hit=tracking&&abs(x-b.x)<=12&&y<=b.y&&y>=b.y-b.bodyHeight();
+        boolean hit=tracking&&b.containsPoint(x,y);
         if(speed!=0){
             if(tracking&&time<150)steer(b,this,turn);
             vx=(float)(speed*cos(rotation*.01745));vy=(float)(speed*sin(rotation*.01745));
@@ -118,7 +118,7 @@ final class Incoming extends Battle.Actor {
         }
         x+=vx;y+=vy;
         if(b.levels.material(b.mission,b.map,x,y)==1)blocked(b);
-        if(hit||!tracking&&dead==0&&intersects(b.x-12,b.y-b.bodyHeight(),b.x+12,b.y)){
+        if(hit||!tracking&&dead==0&&b.hasBody()&&intersects(b.x-12,b.y-b.bodyHeight(),b.x+12,b.y)){
             b.impact(power);
             if(dead==0)blocked(b);
         }
