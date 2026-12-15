@@ -61,7 +61,8 @@ final class Projectiles {
     // registration point and mirror both edges when the actor turns.
     boolean intersects(Battle.Actor a,float left,float top,float right,float bottom) {
         if(a.width<=0||a.height<=0)return false;
-        Art.Part p=a.id==6121||a.id==5806||a.id==6580?null:b.art.body(a);
+        if(a.crew!=null&&a.crew.left>0)return a.crew.hits(b,a,left,top,right,bottom)!=0;
+        Art.Part p=a.id==6121||a.id==5806?null:b.art.body(a);
         if(p!=null){
             boolean tall=p.id==1851||p.id==4954;
             float x=a.originX()+a.face*p.m.m02,y=a.originY()+p.m.m12;
@@ -79,28 +80,47 @@ final class Projectiles {
         }
         return left<=a.x+a.width&&right>=a.x-a.width&&top<=a.y+3&&bottom>=a.y-a.height;
     }
-    private boolean contains(Battle.Actor a,float x,float y) {
-        return intersects(a,x,y,x,y);
-    }
     private boolean solid(float x,float y) {
         return b.levels.floor(b.mission,b.map,x,y)==y;
     }
-    private void apply(Battle.Shot s,Battle.Actor a,int points) {
-        b.damage(a,s.power,points);
+    // Return the number of targets charged against the attack's remaining power.
+    int hit(Battle.Actor a,float l,float t,float r,float d,float power,int points) {
+        if(a.crew!=null&&a.crew.left>0){
+            int mask=a.crew.hits(b,a,l,t,r,d);
+            if(l==r&&t==d)mask=Integer.highestOneBit(mask);
+            a.crew.damage(b,a,mask,power,points);
+            return Integer.bitCount(mask);
+        }
+        if(!intersects(a,l,t,r,d))return 0;
+        b.damage(a,power,points);
+        return 1;
     }
 
     private void trace(Battle.Shot s) {
-        if(s.target==null||!active(s.target)){
+        if(s.target==null||!active(s.target)||s.targetPart>=0&&s.target.crew.hp[s.targetPart]<=0){
             s.target=null;
+            s.targetPart=-1;
             for(int j=b.actors.size()-1;j>=0;j--){
                 Battle.Actor a=b.actors.get(j);
                 if(!active(a)||abs(a.x-b.camX-295)>=295||abs(a.y-b.camY-200)>=200)continue;
                 s.target=a;
+                s.targetPart=-1;
+                if(a.crew!=null&&a.crew.left>0){
+                    for(int k=3;k>=0;k--)if(a.crew.hp[k]>0){
+                        s.targetPart=k;
+                        if(b.random.nextBoolean())break;
+                    }
+                }
                 if(b.random.nextBoolean())break;
             }
         } else if(s.age<100) {
             double heading=atan2(s.vy,s.vx);
-            double delta=atan2(s.target.y-s.y-35,s.target.x-s.x)-heading;
+            float tx=s.target.x,ty=s.target.y;
+            if(s.targetPart>=0){
+                Art.Part mount=s.target.crew.mounts[s.targetPart];
+                tx+=mount.m.m02;ty+=mount.m.m12;
+            }
+            double delta=atan2(ty-s.y-35,tx-s.x)-heading;
             double degrees=toDegrees(atan2(sin(delta),cos(delta)));
             heading+=toRadians(copySign(min(15,max(0,ceil(abs(degrees))-1)),degrees));
             s.vx=s.speed*(float)cos(heading);s.vy=s.speed*(float)sin(heading);
@@ -165,11 +185,16 @@ final class Projectiles {
         if(thrown&&s.bounce>=2)return false;
         for(int j=b.actors.size()-1;j>=0;j--){
             Battle.Actor a=b.actors.get(j);
-            if(!active(a)||!contains(a,s.x,s.y))continue;
-            if(!thrown){
-                boolean piercing=(w==44||w==58)&&a.hp<s.power&&b.random.nextInt(8)!=0;
-                apply(s,a,w==38?10:100);
-                if(piercing){b.audio.play(55);return false;}
+            if(!active(a))continue;
+            if(thrown){
+                if(!intersects(a,s.x,s.y,s.x,s.y))continue;
+            }else{
+                if((w==44||w==58)&&a.hp<s.power&&intersects(a,s.x,s.y,s.x,s.y)&&b.random.nextInt(8)!=0){
+                    hit(a,s.x,s.y,s.x,s.y,s.power,100);
+                    b.audio.play(55);
+                    return false;
+                }
+                if(hit(a,s.x,s.y,s.x,s.y,s.power,w==38?10:100)==0)continue;
             }
             finish(s,true);
             return s.bounce>=0;
@@ -189,8 +214,8 @@ final class Projectiles {
             if(abs(x-b.camX-295)>295||abs(y-b.camY-200)>200)break;
             for(int j=b.actors.size()-1;j>=0;j--){
                 Battle.Actor a=b.actors.get(j);
-                if(active(a)&&contains(a,x,y)){
-                    apply(s,a,50);s.remaining-=s.power;
+                if(active(a)&&hit(a,x,y,x,y,s.power,50)>0){
+                    s.remaining-=s.power;
                     if(electric)b.audio.play(44);
                     s.bounce=1;
                     return false;
@@ -252,9 +277,9 @@ final class Projectiles {
         if(s.bounce<0)b.audio.play(90);
         for(int i=b.actors.size()-1;i>=0&&s.remaining>0;i--) {
             Battle.Actor a=b.actors.get(i);
-            if(!active(a)||!intersects(a,s.x+l,s.y+t,s.x+r,s.y+bottom))continue;
-            apply(s,a,s.weapon==3||s.weapon==4||s.weapon==38?100:50);
-            s.remaining-=s.power;
+            if(!active(a))continue;
+            int points=s.weapon==3||s.weapon==4||s.weapon==38?100:50;
+            s.remaining-=s.power*hit(a,s.x+l,s.y+t,s.x+r,s.y+bottom,s.power,points);
         }
     }
 }

@@ -119,6 +119,8 @@ final class Art {
     };
     private static final float[] MONO={.3086f,.6094f,.082f,0, .3086f,.6094f,.082f,0, .3086f,.6094f,.082f,0};
     int beamFrame,launchFrame=1;
+    private RocketCrew crew;
+    private int actorTick;
     private Pixmap photo;
     void setPhoto(Pixmap pixels){
         Clip slot=clips[429];
@@ -238,7 +240,10 @@ final class Art {
         }
         stack[0].setToTrnRotScl(x,y,tilt,a.face,1);
         float[] filter=a.strong?STRONG:null;
+        crew=a.crew;
+        actorTick=tick;
         render(a.id,a.frame,a.time,0,scale,scale,scale,alpha,dr,dg,db,0,filter);
+        crew=null;
         int age=tick-a.contactTick;
         if(age>=0&&age<11){
             stack[0].translate(0,-a.contactHeight*.5f);
@@ -393,7 +398,23 @@ final class Art {
             }
             if(p.id==6623)f=beamFrame;
             if(p.id==6578){f=launchFrame;t=f-1;}
-            if(p.id==6575)f=1;
+            if(p.id==6575){
+                f=crew==null?1:crew.frame[0];
+                if(f==9)t=crew.age[0];
+            }
+            if(crew!=null&&id==6580&&(p.id==2741||p.id==6578)){
+                int index=p.name.charAt(1)-'1';
+                if(index!=0){
+                    f=crew.frame[index];t=crew.age[index];
+                    if(crew.hp[index]<=0&&t>=(f==318?51:f==326?59:55))continue;
+                }
+                if(crew.flash[index]==actorTick){
+                    if(index==0)render(p.id,f,t,depth+1,0,0,0,alpha,1,1,1,0,matrix);
+                    else render(p.id,f,t,depth+1,r,g,b,alpha,dr+r*100f/255,dg,db,da,matrix);
+                    continue;
+                }
+            }
+            if(id==6575&&frame==9&&p.id==1294&&time>=31)continue;
             if(id==3269&&boss!=null){
                 if(p.id==3193){f=boss.manFrame;t=boss.manTime;}
                 if(p.id==3206)t=boss.stoneTime;
