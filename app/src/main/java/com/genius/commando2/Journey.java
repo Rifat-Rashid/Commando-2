@@ -34,16 +34,42 @@ final class Journey {
 
     // Shape 4835 is a four-step outline at (-322,-176) inside the train.
     static float roof(Battle.Actor car,float x){
-        float dx=x-car.x;
-        if(dx< -322||dx>189)return 9999;
-        return car.y-176+(dx< -177?47.95f:dx< -77?28.95f:dx<27?0:25.95f);
+        int u=round((x-car.x)*20);
+        if(u<=-6440||u>3780)return 9999;
+        return car.y-176+(u<=-3540?47.95f:u<=-1540?28.95f:u<=540?0:25.95f);
     }
     boolean onTrain(){return train!=null&&boarded;}
+    // get_ground_hit requires both the vector hit and a solid pixel at (1,1)
+    // in the tiny sample. The latter clips the right and bottom edges.
+    boolean trainSolid(float x,float y){
+        int u=round((x-train.x)*20),v=round((y-train.y)*20);
+        if(u<=-6440||u>=3755||v>=115)return false;
+        if(u>=515&&u<=540)return v>=-3036;
+        return v>=round((roof(train,x)-train.y)*20);
+    }
     float trainLimit(float x){
-        if(!onTrain())return x;
-        x=MathUtils.clamp(x,train.x-290,train.x+189);
-        if(roof(train,x)<b.y-10&&roof(train,x)<roof(train,b.x))return b.x;
-        return x;
+        if(x<=b.camX+10||x>=b.camX+580)return b.x;
+        float ahead=b.x+2*(x-b.x),feet=b.y-15;
+        return trainSolid(ahead,feet)&&!trainSolid(b.x,feet)?b.x:x;
+    }
+    boolean trainContact(float before,float probe){
+        if(b.vy<0){
+            if(trainSolid(b.x,b.y-54)&&!trainSolid(b.x,before)){b.vy=3;return true;}
+            return false;
+        }
+        if(trainSolid(b.x,b.grounded?b.y+10:probe)&&!trainSolid(b.x,b.y-54)){
+            if(!boarded){
+                boarded=true;b.camY=target=1200;b.audio.play(76);
+            }
+            if(!b.grounded)b.vx=0;
+            b.vy=Battle.footAdjustment(b.y,roof(train,b.x));
+            b.y+=b.vy;b.grounded=true;
+            return true;
+        }
+        if(!b.grounded)return false;
+        // The fall clip starts the jumper at +5 for the next update.
+        b.grounded=false;b.vy=5;
+        return true;
     }
     boolean ready(Levels.Tile t){
         if(t.frame==109)return bridgeDown&&b.camY>750;
@@ -212,10 +238,7 @@ final class Journey {
     }
 
     void rideTrain(){
-        if(!boarded){
-            if(!b.grounded||abs(b.y-roof(train,b.x))>1){train.x+=10;return;}
-            boarded=true;target=1200;b.audio.play(76);
-        }
+        if(!boarded){train.x+=10;return;}
         // At the repeat point keep local coordinates bounded and scroll the trestle.
         float dx=min(10,7965-train.x);
         railOffset=(railOffset+10-(int)dx)%590;

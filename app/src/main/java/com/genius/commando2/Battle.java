@@ -371,9 +371,12 @@ final class Battle {
             if(levels.material(mission,map,ahead,y-15)==1||
                     levels.material(mission,map,ahead,y-bodyHeight())==1||Landing.blocks(this,ahead))nx=x;
         }
+        // On the train moveX_action tests the current support before translating.
+        boolean onRoof=grounded&&journey!=null&&journey.onTrain();
+        if(onRoof&&!fallen)verticalMotion();
         x=nx;
         if(water&&mission==3&&x>levels.tiles[3][43].x+300)water=false;
-        if(!fallen)verticalMotion();
+        if(!fallen&&!onRoof)verticalMotion();
         if(death>0)return;
         // Pit contact can interrupt input during the vertical step.
         if(hit>PROTECTION)fire=false;
@@ -457,6 +460,11 @@ final class Battle {
         float probe=(float)(y+vy);
         if(!grounded&&elephant!=null&&elephant.land(this))return;
         if(!grounded&&vy>=0&&Landing.rebound(this))return;
+        if(journey!=null&&journey.train!=null){
+            if(journey.trainContact(before,probe))return;
+            // The geometric roof alone cannot catch a miss at the front lip.
+            if(f==Journey.roof(journey.train,x))f=9999;
+        }
         // The descending probe is one step beyond the new foot position.
         // A platform above a pit takes priority over the background below it.
         if(!grounded&&vy>=0&&death==0&&f>probe){
