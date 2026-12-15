@@ -403,6 +403,14 @@ final class Battle {
         if(a.hp>0){audio.play(34);return;}
         a.dead=1;a.time=0;
         a.frame=art.label(a.id,a.id==2741||a.id==5567?"die1":a.id==1806||a.id==3269?"explode":"die");
+        if(a.crew!=null){
+            // The next section launches while the previous one falls behind the camera.
+            a.flash=0;audio.play(56);audio.play(78);shakeTicks=8;
+            int next=a.id==6580?6629:a.id==6629?6674:6763;
+            spawn(next,a.x,a.y-(next==6763?464:284),1,"stand","");
+            actors.get(actors.size()-1).enemy=false;
+            return;
+        }
         if(a.id==6763){
             passed=1;cycle=0;legs=1;duck=false;
             return;
@@ -524,13 +532,9 @@ final class Battle {
                     if(Hazards.wreck(this,a))actors.remove(i);
                     continue;
                 }
-                if(++a.dead>(a.id==3298?66:28)){
+                if(++a.dead>(a.id==3298?66:a.crew!=null?30:28)){
                     actors.remove(i);
-                    if(a.boss){
-                        if(a.id==6580||a.id==6629||a.id==6674)
-                            spawn(a.id==6580?6629:a.id==6629?6674:6763,a.x,a.y,1,"","");
-                        else passed=1;
-                    }
+                    if(a.boss&&a.crew==null)passed=1;
                 }
                 continue;
             }
