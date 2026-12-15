@@ -85,6 +85,9 @@ final class Rewards {
         item.full=false;
         item.animation=1;
     }
+    void carry(float dx){
+        for(int i=0;i<items.size();i++)items.get(i).x+=dx;
+    }
     void step(){
         for(int i=items.size()-1;i>=0;i--){
             Item item=items.get(i);

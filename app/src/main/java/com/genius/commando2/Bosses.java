@@ -8,7 +8,7 @@ final class Bosses {
     boolean rolling;
     private int mode, anger, sword, manWait, stoneWait, moveCount, repeats;
     private boolean laughed;
-    private float home, vx, vy, targetX, targetY, previousCamera;
+    private float home, vx, vy, targetX, targetY;
     private static final String[] MOVES={"stand1","attack1","run","jump","attack2","attack4_1",
             "attack3","attack4_2","laugh","come","run"};
     // 5257 timeline frame, direction, and point placement (relative to parent).
@@ -23,7 +23,6 @@ final class Bosses {
         if(a.bossState==null){
             Bosses m=a.bossState=new Bosses();
             m.home=a.x;
-            m.previousCamera=b.camX;
             a.time=0;
             if(a.id==3984)m.pose(b,a,a.boss?9:10);
             else if(a.id==5257)m.flight(b,a,1);
@@ -248,7 +247,7 @@ final class Bosses {
         int speed=angry?6:3;
         vx=abs(dx)<30?round(vx*95)/1000f:copySign((float)speed,dx);
         vy=abs(dy)<30?round(vy*975)/1000f:copySign((float)speed,dy);
-        a.x+=vx+b.camX-previousCamera;previousCamera=b.camX;
+        a.x+=vx;
         a.y+=vy;
         if(++moveCount==50){moveCount=0;target(b,a);}
         a.frame=f==30?1:f+1;
