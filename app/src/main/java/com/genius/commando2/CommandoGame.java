@@ -12,7 +12,11 @@ public final class CommandoGame extends ApplicationAdapter {
     Art art;
     GameAudio audio;
     Preferences prefs;
-    Texture white,button;
+    Texture white,button,staticTile;
+    int dialogStart;
+    final int[] slotFrame=new int[4];
+    final Color nameInk=new Color(0x3c1c11ff);
+    boolean skipHints;
     float scale,left,top,margin,elapsed;
     int screen=1,clock,dialog,slot,quality,tab,chosen,sex,mission=1,difficulty;
     boolean paused,music,sound;
@@ -51,6 +55,14 @@ public final class CommandoGame extends ApplicationAdapter {
         pix.setColor(0);pix.fill();pix.setColor(0xf7db97ca);pix.fillCircle(64,64,62);
         pix.setColor(0x191811b8);pix.fillCircle(64,64,59);button=new Texture(pix);pix.dispose();
         button.setFilter(Texture.TextureFilter.Linear,Texture.TextureFilter.Linear);
+        Pixmap grain=new Pixmap(128,128,Pixmap.Format.RGBA8888);
+        java.util.Random noise=new java.util.Random(35);
+        for(int y=0;y<128;y++)for(int x=0;x<128;x++){
+            int v=noise.nextInt(226);
+            grain.drawPixel(x,y,v*0x01010100|255);
+        }
+        staticTile=new Texture(grain);grain.dispose();
+        staticTile.setWrap(Texture.TextureWrap.Repeat,Texture.TextureWrap.Repeat);
         prefs=Gdx.app.getPreferences("userSave_file");
         for(int i=0;i<4;i++){
             names[i]=prefs.getString("name"+i,"");characters[i]=prefs.getInteger("sex"+i);
@@ -76,7 +88,8 @@ public final class CommandoGame extends ApplicationAdapter {
                 if(screen==0){
                     if(key==keys[0]||key==UP||key==SPACE)jump=true;
                     if(key==keys[4]||key==keys[5])battle.swap(key==keys[4]?-1:1);
-                }else if(key==ENTER){if(screen==1)go(11);else if(screen==11)select();else tap(450,375);}
+                }else if(key==ENTER){if(dialog==14)tap(300,256);else if(dialog==4)tap(350,280);else if(dialog!=0)return true;
+                    else if(screen==1)go(11);else if(screen==11)select();else tap(450,375);}
                 return true;
             }
             public boolean touchDown(int x,int y,int id,int btn){
@@ -104,9 +117,27 @@ public final class CommandoGame extends ApplicationAdapter {
             public boolean scrolled(float x,float y){if(screen==0)battle.swap(y<0?-1:1);return true;}
         });
     }
-    void go(int state){if(screen==0){audio.stop(109);audio.stop(77);}clock=0;binding=advance=-1;art.endClock=-1;screen=state;dialog=0;movement=shoot=-1;jump=false;}
+    void go(int state){
+        if(screen==0){audio.stop(109);audio.stop(77);}
+        clock=0;binding=advance=-1;art.endClock=-1;screen=state;dialog=0;movement=shoot=-1;jump=false;
+        if(state==11){java.util.Arrays.fill(slotFrame,1);chooseProfile();}
+        if(state==40&&prefs.getBoolean("hints"+slot,true)){
+            skipHints=false;
+            openDialog(14);
+        }
+    }
+    void openDialog(int frame){dialogStart=clock;dialog=frame;}
+    void restoreSelection(){
+        if(!names[slot].isEmpty())return;
+        for(int i=0;i<4;i++)if(!names[i].isEmpty()){slot=i;return;}
+        slot=0;
+    }
+    void chooseProfile(){
+        restoreSelection();
+        if(names[slot].isEmpty())newPlayer();
+    }
     void back(){
-        if(dialog!=0){dialog=0;return;}
+        if(dialog!=0){dialog=0;restoreSelection();return;}
         if(screen==0){
             paused=!paused;movement=shoot=-1;jump=false;
             if(paused)audio.pause();else audio.resume();
@@ -118,7 +149,7 @@ public final class CommandoGame extends ApplicationAdapter {
              .putInteger("progress"+slot,progress[slot]).putBoolean("music",music).putBoolean("sound",sound).putInteger("quality",quality).flush();
     }
     void newPlayer(){
-        dialog=4;nameError="";
+        openDialog(4);sex=0;nameError="";
         draft="COMMANDO";
         for(int i=2;java.util.Arrays.asList(names).contains(draft);i++)draft="COMMANDO "+i;
     }
@@ -130,27 +161,37 @@ public final class CommandoGame extends ApplicationAdapter {
     }
     static final int[] DEFAULT={1,15,22,30,37,43};
     void tap(float x,float y){
+        if(dialog==14){
+            if(x>=140&&x<=343&&y>=271&&y<=304){
+                audio.play(91);skipHints=!skipHints;
+            }else if(x>=252&&x<=349&&y>=234&&y<271){
+                audio.play(53);
+                if(skipHints)prefs.putBoolean("hints"+slot,false).flush();
+                dialog=0;
+            }
+            return;
+        }
         audio.play(53);
         if(dialog!=0){
-            if(dialog==4&&y>125&&y<221){sex=x>295?1:0;return;}
-            if(dialog==4&&y>=221&&y<270){
+            if(dialog==4&&x>=188&&x<=409&&y>125&&y<226){sex=x>295?1:0;return;}
+            if(dialog==4&&x>=215&&x<410&&y>=226&&y<269){
                 Gdx.input.getTextInput(new Input.TextInputListener(){
                     public void input(String s){s=s.replaceAll("[^a-zA-Z0-9 _-]","").trim();nameError="";draft=s.substring(0,Math.min(14,s.length()));}
                     public void canceled(){}
                 },"Create new character",draft,"Name");return;
             }
-            if(y>=(dialog==4?270:245)&&y<311){
+            if(x>=195&&x<=400&&y>=(dialog==4?269:245)&&y<(dialog==4?304:280)){
                 if(x>295&&x<430){
                     if(dialog==4){
                         if(draft.length()<2){nameError="Use at least two characters";return;}
                         if(java.util.Arrays.asList(names).contains(draft)){nameError="Name already in use";return;}
                         names[slot]=draft;characters[slot]=sex;progress[slot]=INITIAL_PROGRESS;save();select();return;
                     }
-                    names[slot]="";progress[slot]=0;
+                    names[slot]="";characters[slot]=progress[slot]=0;prefs.remove("hints"+slot);
                     for(int i=0;i<6;i++)prefs.remove("w"+slot+"-"+i);
-                    save();
+                    save();dialog=0;chooseProfile();return;
                 }
-                dialog=0;
+                dialog=0;restoreSelection();
             }
             return;
         }
@@ -160,11 +201,17 @@ public final class CommandoGame extends ApplicationAdapter {
                 break;
             case 11:
                 if(x<0||x>590)break;
-                if(x<365){int i=MathUtils.clamp((int)((y-58)/80),0,3);if(i==slot&&!names[i].isEmpty())select();else slot=i;}
+                if(x<365){
+                    if(y<58||y>=378)break;
+                    int i=(int)((y-58)/80);
+                    if(!names[i].isEmpty()){
+                        if(i==slot)select();else slot=i;
+                    }
+                }
                 else if(y<250)select();
                 else if(y<300)go(1);
                 else if(y<348){for(int i=0;i<4;i++)if(names[i].isEmpty()){slot=i;newPlayer();break;}}
-                else if(!names[slot].isEmpty())dialog=9;
+                else if(!names[slot].isEmpty())openDialog(9);
                 break;
             case 21:
                 if(x>=211&&x<320&&y>=65&&y<302){binding=(int)((y-65)/40);break;}
@@ -241,19 +288,16 @@ public final class CommandoGame extends ApplicationAdapter {
         Gdx.gl.glScissor(Math.round(left),Math.round(top),Math.round(590*scale),Math.round(400*scale));}
         art.draw(2037,screen,clock,0,0);
         if(screen==11){
-            for(int i=0;i<4;i++){
+            // Lower plates sit behind the medals on the preceding row.
+            for(int i=3;i>=0;i--){
                 int y=58+80*i;
-                art.draw(154,1,0,i==slot?0:-60,y);
+                float x=art.clips[181].frames[slotFrame[i]-1][0].m.m02;
+                art.draw(154,1,0,x,y);
                 if(!names[i].isEmpty()){
-                    art.draw(179,characters[i]+1,0,28,y+7);
-                    art.draw(168,progress[i]+1,0,85,y+62);
+                    art.draw(179,characters[i]+1,0,x+26,y+7);
+                    art.draw(168,progress[i]+1,0,x+83,y+62);
                 }
-                text(names[i].isEmpty()?"EMPTY SAVE SLOT":names[i],i==slot?80:24,y+29,1f,i==slot?Color.WHITE:Color.TAN);
-                if(i==slot)line(0,y+74,330,2);
-            }
-            if(dialog!=0){
-                rect(0,0,590,400,0,0,0,.68f);art.draw(619,dialog,0,0,0);
-                if(dialog==4){line(195+120*sex,217,80,2);text(draft,236,236,1,Color.WHITE);center(nameError,295,318,.95f);}
+                text(names[i].isEmpty()?"EMPTY SAVE SLOT":names[i],x+78,y+29,1f,nameInk);
             }
         }else if(screen==21){
             for(int i=0;i<6;i++)text(binding==i?"...":keyNames[i],232,76+40*i,1,Color.BLACK);
@@ -285,7 +329,25 @@ public final class CommandoGame extends ApplicationAdapter {
             }
             digits(battle.score,317,302,30,450);art.draw(196,1,0,354,350);
         }
+        if(dialog!=0){
+            int elapsedTicks=clock-dialogStart;
+            rect(0,0,590,400,0,0,0,.68f);
+            art.checkHints=skipHints;
+            art.draw(619,dialog-3+Math.min(3,elapsedTicks),elapsedTicks,0,0);
+            if(dialog==4&&elapsedTicks>=3){
+                line(195+120*sex,226,89,2);text(draft,236,236,1,Color.WHITE);
+                center(nameError,295,318,.95f);
+            }
+        }
         batch.flush();Gdx.gl.glDisable(GL20.GL_SCISSOR_TEST);
+        if(screen!=62&&clock<3){
+            float w=590+2*art.side;
+            if(clock==0)rect(-art.side,0,w,400,.8f,.8f,.8f,.8f);
+            else{
+                batch.setColor(1,1,1,.8f);
+                batch.draw(staticTile,-art.side,0,w,400,clock*47,clock*23,(int)w,400,false,false);
+            }
+        }
     }
     void inventory(){
         art.draw(237,1,0,7,9);art.draw(271,1,0,196,9);
@@ -344,6 +406,12 @@ public final class CommandoGame extends ApplicationAdapter {
             elapsed-=1f/35;
             if(!paused){
                 clock++;
+                if(screen==11){
+                    for(int i=0;i<4;i++){
+                        if(slot==i&&!names[i].isEmpty())slotFrame[i]=Math.min(5,slotFrame[i]+1);
+                        else slotFrame[i]=Math.max(1,slotFrame[i]-1);
+                    }
+                }
                 if(screen==87&&art.endClock>=0)art.endClock++;
                 if(screen==62&&advance>=0&&++advance>=54){
                     if(mission==4)go(87);
@@ -367,5 +435,5 @@ public final class CommandoGame extends ApplicationAdapter {
     public void audioFocus(boolean gained){if(audio!=null){if(!gained||paused)audio.pause();else audio.resume();}}
     @Override public void pause(){if(screen==0)paused=true;movement=shoot=-1;audio.background();art.clear();}
     @Override public void resume(){elapsed=0;if(paused)audio.pause();else audio.resume();}
-    @Override public void dispose(){if(deathPhoto!=null)deathPhoto.dispose();audio.dispose();art.clear();white.dispose();button.dispose();batch.dispose();font.dispose();}
+    @Override public void dispose(){if(deathPhoto!=null)deathPhoto.dispose();audio.dispose();art.clear();staticTile.dispose();white.dispose();button.dispose();batch.dispose();font.dispose();}
 }
