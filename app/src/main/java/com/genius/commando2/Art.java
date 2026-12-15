@@ -230,6 +230,12 @@ final class Art {
             if(p.name.equals("g")&&(p.id==1851||p.id==4954||p.id==1019||p.id==1842||p.id==488))return p;
         return null;
     }
+    private int gear=4;
+    void dropped(Battle.Effect e,float x,float y){
+        stack[0].setToTrnRotScl(x,y+e.age,e.age*20,e.face,1);
+        float alpha=e.age>=6&&e.age<10?.2f:1;
+        render(e.id,e.frame,0,0,1,1,1,alpha,0,0,0,0,null);
+    }
     void actor(Battle.Actor a,int tick,float x,float y,float tilt,float alpha){
         int flash=a.flashTick==tick?a.flash:0;
         float scale=1,dr=0,dg=0,db=0;
@@ -241,11 +247,12 @@ final class Art {
         }
         stack[0].setToTrnRotScl(x,y,tilt,a.face,1);
         float[] filter=a.strong?STRONG:null;
+        gear=Defeat.gear(a);
         crew=a.crew;
         jeep=a.id==4581?a.opponent:null;
         actorTick=tick;
         render(a.id,a.frame,a.time,0,scale,scale,scale,alpha,dr,dg,db,0,filter);
-        crew=null;jeep=null;
+        gear=4;crew=null;jeep=null;
         int age=tick-a.contactTick;
         if(age>=0&&age<11){
             stack[0].translate(0,-a.contactHeight*.5f);
@@ -402,6 +409,8 @@ final class Art {
             if(p.id==6623)f=beamFrame;
             if(p.id==6681){f=cannonFrame;t=f-1;}
             if(p.id==6775||p.id==6762)f=1+time;
+            if(p.id==5312)f=gear;
+            if(p.id==5296)f=1;
             if(p.id==6578){f=launchFrame;t=f-1;}
             if(p.id==6575){
                 f=crew==null?1:crew.frame[0];

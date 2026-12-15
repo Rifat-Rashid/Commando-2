@@ -43,6 +43,10 @@ final class Patrol {
         a.frame=b.art.label(a.id,label);
         a.time=0;
     }
+    boolean descending(){return mode==FALL;}
+    static void releaseChute(Battle b,Battle.Actor a){
+        b.effect(5296,0,a.x,a.y-50,29).face=a.face;
+    }
     private void stand(Battle b,Battle.Actor a){
         if(moves==-50)enter(b,a,WALK,"walk");
         else if(moves==-3)enter(b,a,FALL,"fall");
@@ -151,7 +155,7 @@ final class Patrol {
                 break;
             case FALL:
                 if(move(b,a,0)){
-                    b.effect(5296,1,a.x,a.y-50,29);
+                    releaseChute(b,a);
                     moves=3;stand(b,a);
                 }else{
                     turn(b,a);

@@ -108,9 +108,9 @@ final class Projectiles {
     }
     // Return the number of targets charged against the attack's remaining power.
     int hit(Battle.Actor a,float l,float t,float r,float d,float power,int points) {
-        return hit(a,l,t,r,d,power,points,0);
+        return hit(a,l,t,r,d,power,points,Defeat.Cause.NORMAL);
     }
-    private int hit(Battle.Actor a,float l,float t,float r,float d,float power,int points,int weapon) {
+    int hit(Battle.Actor a,float l,float t,float r,float d,float power,int points,Defeat.Cause cause) {
         if(a.crew!=null&&a.crew.left>0){
             int mask=a.crew.hits(b,a,l,t,r,d);
             if(l==r&&t==d)mask=Integer.highestOneBit(mask);
@@ -118,7 +118,7 @@ final class Projectiles {
             return Integer.bitCount(mask);
         }
         if(!intersects(a,l,t,r,d))return 0;
-        b.damage(a,power,points,weapon);
+        b.damage(a,power,points,cause);
         return 1;
     }
 
@@ -215,11 +215,11 @@ final class Projectiles {
                 if(!intersects(a,s.x,s.y,s.x,s.y))continue;
             }else{
                 if((w==44||w==58)&&a.hp<s.power&&intersects(a,s.x,s.y,s.x,s.y)&&b.random.nextInt(8)!=0){
-                    hit(a,s.x,s.y,s.x,s.y,s.power,100);
+                    hit(a,s.x,s.y,s.x,s.y,s.power,100,Defeat.Cause.FLY);
                     b.audio.play(55);
                     return false;
                 }
-                if(hit(a,s.x,s.y,s.x,s.y,s.power,w==38?10:100,w)==0)continue;
+                if(hit(a,s.x,s.y,s.x,s.y,s.power,w==38?10:100,Defeat.cause(w))==0)continue;
             }
             finish(s,true);
             return s.bounce>=0;
@@ -239,7 +239,7 @@ final class Projectiles {
             if(abs(x-b.camX-295)>295||abs(y-b.camY-200)>200)break;
             for(int j=b.actors.size()-1;j>=0;j--){
                 Battle.Actor a=b.actors.get(j);
-                if(active(a)&&hit(a,x,y,x,y,s.power,50,s.weapon)>0){
+                if(active(a)&&hit(a,x,y,x,y,s.power,50,Defeat.cause(s.weapon))>0){
                     s.remaining-=s.power;
                     if(electric)b.audio.play(44);
                     s.bounce=1;
@@ -304,7 +304,7 @@ final class Projectiles {
             Battle.Actor a=b.actors.get(i);
             if(!active(a))continue;
             int points=s.weapon==3||s.weapon==4||s.weapon==38?100:50;
-            s.remaining-=s.power*hit(a,s.x+l,s.y+t,s.x+r,s.y+bottom,s.power,points,s.weapon);
+            s.remaining-=s.power*hit(a,s.x+l,s.y+t,s.x+r,s.y+bottom,s.power,points,Defeat.Cause.BLAST);
         }
     }
 }
