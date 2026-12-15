@@ -197,7 +197,7 @@ final class Journey {
         b.camX=max(2360,train.x-295);
         for(int i=0;i<b.actors.size();i++){
             Battle.Actor a=b.actors.get(i);
-            if(a.id==5257||a.id==5567&&a.source!=null&&a.source.moves==-3)a.x+=dx;
+            if(a instanceof Incoming||a.id==5257||a.id==5567&&a.source!=null&&a.source.moves==-3)a.x+=dx;
         }
         for(int i=0;i<b.shots.size();i++)b.shots.get(i).x+=dx;
         for(int i=0;i<b.effects.size();i++)b.effects.get(i).x+=dx;
@@ -218,8 +218,7 @@ final class Journey {
             burst=0;gunTick=1;
             gunSide=a.hp<=a.max*.5f?0:b.random.nextBoolean()?1:-1;
             if(a.hp>a.max*.5f&&a.hp<=a.max*.75f){
-                float x=a.x-70*gunSide,angle=MathUtils.atan2(b.y-30-a.y,b.x-x);
-                b.shot(5566,1,x,a.y,4*MathUtils.cos(angle),4*MathUtils.sin(angle),12,0,0,true).tracer=true;
+                Incoming.homing(b,5566,a.x-70*gunSide,a.y,90,4,12);
             }
         }
         if(gunTick>0&&++gunTick<=37&&gunTick>=13&&gunTick%4==1){
@@ -230,7 +229,7 @@ final class Journey {
         if(a.hp<=a.max*.5f&&++headTick==80){
             headTick=0;
             float x=b.x-b.camX,angle=x<50?180:x<245?135:x<345?90:x<540?45:0;
-            b.shot(5719,1,a.x,a.y-166,15*MathUtils.cosDeg(angle),15*MathUtils.sinDeg(angle),15,0,0,true);
+            Incoming.aimed(b,5719,a.x,a.y-166,angle);
         }
     }
     Device find(Battle.Actor a){

@@ -83,7 +83,7 @@ final class Bosses {
                 if(i>0&&!b.random.nextBoolean())continue;
                 float dx=i==1?speed:speed+(1-i)*b.random.nextFloat();
                 b.audio.play(32);
-                b.shot(3268,1,a.x-77,a.y-210,dx,-3+b.random.nextInt(3),12,.4f,0,true);
+                Incoming.stone(b,a.x-77,a.y-210,dx,-3+b.random.nextInt(3));
             }
         }else if(stoneTime>=99)stoneTime=0;
     }
@@ -111,8 +111,7 @@ final class Bosses {
     }
     private void wave(Battle b,Battle.Actor a,int degrees,int offset){
         b.audio.play(49);
-        b.shot(3983,1,a.x+offset*a.face,a.y-35,(float)(-a.face*5*cos(toRadians(degrees))),
-                (float)(5*sin(toRadians(degrees))),12,0,0,true);
+        Incoming.aimed(b,3983,a.x+offset*a.face,a.y-35,a.face==1?180-degrees:degrees);
     }
     private void fighter(Battle b,Battle.Actor a){
         boolean angry=a.hp<a.max/2;
@@ -220,7 +219,7 @@ final class Bosses {
         if(angry&&(f==7||f==9||f==11||f==13)){
             int sign=f%4==3?-1:1;
             b.audio.play(39);
-            b.shot(5774,1,a.x+(sign<0?-70:21),a.y-131,sign*(1+b.random.nextInt(4)),-3,15,.4f,0,true);
+            Incoming.ball(b,a.x+(sign<0?-70:21),a.y-131,sign*(1+b.random.nextInt(4)));
         }
         if(angry&&f==28){
             b.audio.play(92);

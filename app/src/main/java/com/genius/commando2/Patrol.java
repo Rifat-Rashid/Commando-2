@@ -88,7 +88,8 @@ final class Patrol {
             b.shot(2735,1,x,y,max(-cap,min(cap,speed)),-7,5,.4f,0,true);
         }else{
             b.audio.play(type==3?92:25);
-            b.shot(type==3?5566:2728,1,x,y,-5*a.face,0,5,0,0,true);
+            if(type==3)Incoming.rocket(b,x,y,a.face);
+            else b.shot(2728,1,x,y,-5*a.face,0,5,0,0,true);
         }
     }
     private boolean move(Battle b,Battle.Actor a,float step){
@@ -157,7 +158,8 @@ final class Patrol {
                     if(b.random.nextInt(200-b.game.difficulty*50)==0){
                         double angle=max(0,atan2(30-dy,abs(dx)));
                         angle=angle>=toRadians(77)?PI/2:toRadians(round(toDegrees(angle)/22)*22);
-                        b.shot(5566,1,a.x,a.y-30,(float)(-5*a.face*cos(angle)),(float)(5*sin(angle)),5,0,0,true).tracer=true;
+                        float degrees=(float)toDegrees(angle);
+                        Incoming.homing(b,5566,a.x,a.y-30,a.face==1?180-degrees:degrees,5,5);
                     }
                 }
                 break;
