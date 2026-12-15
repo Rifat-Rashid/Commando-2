@@ -58,7 +58,7 @@ final class Bosses {
         int delay=40-b.game.difficulty*10;
         if(++sword>=delay/2){
             sword=0;
-            if(a.x-b.x<186&&a.y-b.y<92&&a.y-b.y> -44)b.hurt(12);
+            if(a.x-b.x<186&&a.y-b.y<92&&a.y-b.y> -44)b.enemyHit(12);
         }
         manTime++;
         if(manFrame==8){
@@ -73,7 +73,7 @@ final class Bosses {
             }
             if(manTime>=27){manFrame=8;manTime=0;}
         }else{
-            if(manTime==12&&abs(b.x-a.x+104)<45&&abs(b.y-a.y+120)<48)b.hurt(10);
+            if(manTime==12&&abs(b.x-a.x+104)<45&&abs(b.y-a.y+120)<48)b.enemyHit(10);
             if(manTime>=34){manFrame=8;manTime=0;}
         }
         if(stoneTime==0){
@@ -108,7 +108,7 @@ final class Bosses {
         a.y+=vy;return false;
     }
     private void blow(Battle b,Battle.Actor a){
-        if(abs(a.x-b.x)<60&&abs(a.y-b.y)<67)b.hurt(15);
+        if(abs(a.x-b.x)<60&&abs(a.y-b.y)<67)b.enemyHit(15);
     }
     private void wave(Battle b,Battle.Actor a,int degrees,int offset){
         b.audio.play(49);
@@ -235,7 +235,7 @@ final class Bosses {
         }
         if(f==149||f==189){
             b.audio.play(50);
-            if(abs(b.x-a.x+(f==149?90:-90))<68&&abs(b.y-a.y-125)<90)b.hurt(15);
+            if(abs(b.x-a.x+(f==149?90:-90))<68&&abs(b.y-a.y-125)<90)b.enemyHit(15);
         }
         if(f==30&&mode==1){
             int side=a.x>b.x?4:5;

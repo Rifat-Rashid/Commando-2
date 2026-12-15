@@ -97,7 +97,7 @@ final class Fortress {
                 int radius=i==1?340:318;
                 if(age%55==0){
                     if(abs(b.x-dx)<=radius+13&&b.y>(i==1?105:125)&&b.hit==0){
-                        b.audio.play(110);b.hurt(3+3*b.game.difficulty);
+                        b.audio.play(110);b.enemyHit(3);
                     }
                     if(dx+radius<b.camX)gas[i]=-1;
                 }
@@ -378,7 +378,7 @@ final class Fortress {
         int[] bounds=BEAM[n<=6?n-1:n<22?6+(n-7)%3:n<=23?9:n-14];
         float x=b.x-a.x+(a.id==6629?134:53),y=b.y-a.y+(a.id==6629?147:-57);
         if(x+13>=bounds[0]&&x-13<=bounds[1]&&y>=bounds[2]&&y-b.bodyHeight()<=bounds[3])
-            b.hurt((a.id==6629?15:12)+b.game.difficulty*3);
+            b.enemyHit(a.id==6629?15:12);
     }
 
     // enemysAction45 through 48. All stage-relative shots inherit the ascent speed.
@@ -414,7 +414,7 @@ final class Fortress {
         case 6674:
             for(int i=0;i<3;i++){
                 if(roll(150-d*25)){
-                    b.shot(6669,1,a.x-90,a.y-222+64*i,0,speed-2,12,0,0,true);
+                    b.shot(6669,1,a.x-90,a.y-222+64*i,0,speed-2,12,0,0,true).tracer=true;
                     b.audio.play(40);
                 }
                 if(roll(200-d*30))b.shot(6670,1,b.x+b.random.nextInt(60)-30,scroll,0,speed+2,12,.2f,0,true);

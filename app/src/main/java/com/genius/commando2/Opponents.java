@@ -139,14 +139,14 @@ final class Opponents {
         b.audio.play(audio);
         double radians=(a.face==1?angle:-(angle+180))*.01745;
         b.shot(id,id==2728?2:1,a.x-a.face*x,a.y-y,(float)cos(radians)*(velocity+d),
-                (float)sin(radians)*(velocity+d),power+3*d,0,0,true);
+                (float)sin(radians)*(velocity+d),power,0,0,true);
     }
 
     /** Action-frame killer rectangle after applying both sprite translations. */
     private boolean strike(int left,int top,int width,int height,int power) {
         float x=(b.x-a.x)*a.face;
         if(x<left-13||x>left+width+13||b.y<a.y+top||b.y-b.bodyHeight()>a.y+top+height||b.hit>0)return false;
-        b.hurt(round((power+3*d)*(d+1)*.5f));
+        if(!b.enemyHit(power))return false;
         b.audio.play(power==12?55:99+b.random.nextInt(2));
         return true;
     }
@@ -406,7 +406,7 @@ final class Opponents {
                 if(burst==5||burst==11||burst==17||burst==23) {
                     int direction=b.x<a.x?1:-1;
                     b.audio.play(25);
-                    b.shot(2728,2,a.x-direction*76,a.y-69,-direction*(10+d),0,5+3*d,0,0,true);
+                    b.shot(2728,2,a.x-direction*76,a.y-69,-direction*(10+d),0,5,0,0,true);
                 }
                 if(++burst>28)burst=0;
             }
@@ -441,7 +441,7 @@ final class Opponents {
             if(f==21) {
                 float limit=8+2*d;
                 float vx=(b.x-a.x)/45*(.9f+b.random.nextFloat()/10);
-                b.shot(2735,1,a.x-a.face*13,a.y-34,max(-limit,min(limit,vx)),-7,5+3*d,.4f,0,true);
+                b.shot(2735,1,a.x-a.face*13,a.y-34,max(-limit,min(limit,vx)),-7,5,.4f,0,true);
             }
             if(f>=32)show(8);
         }
@@ -458,7 +458,7 @@ final class Opponents {
             if(n==70)fire(3358,64,52,180,6,12,92);
             if(n==115) {
                 float vx=(b.x-a.x)/45*(.9f+b.random.nextFloat()/10);
-                b.shot(2735,1,a.x-21*a.face,a.y-92,max(-6,min(6,vx)),-7,5+3*d,.4f,0,true);
+                b.shot(2735,1,a.x-21*a.face,a.y-92,max(-6,min(6,vx)),-7,5,.4f,0,true);
             }
         }
     }
@@ -520,7 +520,7 @@ final class Opponents {
                 if(move(0)){rest();return;}
                 if(f>=19&&f<=27&&f%2==1) {
                     b.audio.play(32);
-                    b.shot(3791,1,a.x-23*a.face,a.y-26,-a.face*(2+(f-19)*3/2),4,5+3*d,.4f,0,true);
+                    b.shot(3791,1,a.x-23*a.face,a.y-26,-a.face*(2+(f-19)*3/2),4,5,.4f,0,true);
                 }
                 break;
             case 60:
@@ -543,7 +543,7 @@ final class Opponents {
         if(direction>90)direction=180-direction;
         a.frame=prone?45:direction<15?1:direction<45?12:direction<75?23:34;
         if(burst>0){
-            if(++burst==6){b.audio.play(26);b.hurt(round(5*(d+1)*.5f));}
+            if(++burst==6){b.audio.play(26);b.impact(5);}
             if(burst>=16)burst=0;
         }
         a.time=max(0,burst-1);
@@ -592,7 +592,7 @@ final class Opponents {
             if(a.frame==17&&f==10)fire(6244,39,32,180,7,5,104);
             if(a.frame==21&&f==15) {
                 b.audio.play(32);
-                b.shot(6313,1,a.x-47*a.face,a.y-44,-12*a.face,-4,5+3*d,.4f,0,true);
+                b.shot(6313,1,a.x-47*a.face,a.y-44,-12*a.face,-4,5,.4f,0,true);
             }
             if(f>=(a.frame==15?35:a.frame==17?29:27))rest();
         }
@@ -652,7 +652,7 @@ final class Opponents {
         if(n>=60&&n<=72&&n%2==0) {
             float vx=(b.x<a.x?-1:1)*(3+b.random.nextInt(3))-1.5f+(n-60)*.375f;
             b.audio.play(92);
-            b.shot(6473,1,a.x-83,a.y-120,vx,-8,15+3*d,.4f,0,true);
+            b.shot(6473,1,a.x-83,a.y-120,vx,-8,15,.4f,0,true);
         }
         if(n==82)show(a.hp>400*(d+1)?1:84);
         if(n==118) {
