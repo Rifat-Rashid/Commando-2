@@ -92,6 +92,7 @@ final class Projectiles {
     // registration point and mirror both edges when the actor turns.
     boolean intersects(Battle.Actor a,float left,float top,float right,float bottom) {
         if(a.width<=0||a.height<=0)return false;
+        if(a.id==3372)return rotated(a,-4,-32.5f,left,top,right,bottom);
         if(a.id==3269){
             // Clip 3097 is the cart's stepped silhouette. Flash uses its whole
             // bounding box for area attacks and shape 3096 for point tests.
@@ -136,9 +137,11 @@ final class Projectiles {
     }
     // Point attacks test the local shape. Area attacks use its transformed bounds.
     static boolean rotated(Battle.Actor a,float dx,float dy,float left,float top,float right,float bottom){
+        return rotated(a,dx,dy,a.width,a.height*.5f,left,top,right,bottom);
+    }
+    static boolean rotated(Battle.Actor a,float dx,float dy,float w,float h,float left,float top,float right,float bottom){
         double angle=toRadians(a.rotation);
         float c=(float)cos(angle),s=(float)sin(angle);
-        float w=a.width,h=a.height*.5f;
         float x=a.x+c*dx-s*dy,y=a.y+s*dx+c*dy;
         if(left==right&&top==bottom)
             return abs((left-x)*c+(top-y)*s)<=w&&abs((top-y)*c-(left-x)*s)<=h;

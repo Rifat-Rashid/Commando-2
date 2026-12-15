@@ -47,13 +47,22 @@ final class Landing {
         return art.part(a.id,a.frame,"g");
     }
     static boolean inside(Battle.Actor a,Art.Part p,float x,float y){
-        return contains(p.id,((x-a.x)*a.face-p.m.m02)/p.m.m00,(y-a.y-p.m.m12)/p.m.m11);
+        return sample(a,p,x,y,false);
     }
     static boolean solid(Battle.Actor a,Art.Part p,float x,float y){
-        float u=((x-a.x)*a.face-p.m.m02)/p.m.m00,v=(y-a.y-p.m.m12)/p.m.m11;
+        return sample(a,p,x,y,true);
+    }
+    private static boolean sample(Battle.Actor a,Art.Part p,float x,float y,boolean pixel){
+        float dx=x-a.x,dy=y-a.y;
+        if(a.rotation!=0){
+            double angle=Math.toRadians(a.rotation),c=Math.cos(angle),s=Math.sin(angle);
+            float localX=(float)(dx*c+dy*s);
+            dy=(float)(dy*c-dx*s);dx=localX;
+        }
+        float u=(dx*a.face-p.m.m02)/p.m.m00,v=(dy-p.m.m12)/p.m.m11;
         // The original samples pixel (1,1) in a 2x2 local bitmap after its
         // point test. The 1.3 pixel inset matches the measured edge coverage.
-        return contains(p.id,u,v)&&contains(p.id,u+1.3f,v+1.3f);
+        return contains(p.id,u,v)&&(!pixel||contains(p.id,u+1.3f,v+1.3f));
     }
     static boolean contains(int id,float x,float y){
         if(x<=0||y<0)return false;
