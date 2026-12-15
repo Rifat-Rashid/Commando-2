@@ -96,7 +96,7 @@ final class Projectiles {
             if(left==right&&top==bottom)return Landing.contains(1737,(left-a.x)*a.face+83,top-a.y+63);
             return left<=a.x+76&&right>=a.x-83&&top<=a.y+2.15f&&bottom>=a.y-63;
         }
-        if(a.armored()&&a.frame<43)return false;
+        if(a.armored()&&a.frame<43||a.id==6474&&!a.enemy)return false;
         if(a.id==3359){
             if(left==right&&top==bottom)return Landing.contains(3312,(left-a.x)*a.face+70,top-a.y+64);
             return left<=a.x+(a.face>0?71:70)&&right>=a.x-(a.face>0?70:71)&&top<=a.y+9&&bottom>=a.y-64;

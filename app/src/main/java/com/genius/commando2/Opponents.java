@@ -45,7 +45,7 @@ final class Opponents {
                 a.height=41;show(moves<0?(a.id==6245?9:8):1);
                 break;
             case 6415: reinforcements=new Battle.Actor[3+d];show(1);break;
-            case 6474: a.width=104;a.height=120;b.audio.loop(93);show(10);break;
+            case 6474: show(1);break;
             case 5775: show(1);break;
             case 2869:case 3193:
                 if(moves<0)advance();else rest();
@@ -143,7 +143,7 @@ final class Opponents {
         }
     }
 
-    private void fire(int id,int x,int y,int angle,int velocity,int power,int audio) {
+    private void fire(int id,int x,float y,int angle,int velocity,int power,int audio) {
         b.audio.play(audio);
         double radians=(a.face==1?angle:-(angle+180))*.01745;
         b.shot(id,1,a.x-a.face*x,a.y-y,(float)cos(radians)*(velocity+d),
@@ -667,9 +667,15 @@ final class Opponents {
 
     // Action 09
     private void heavy() {
-        if(a.frame==10) {
+        if(!a.enemy){
+            if(first){
+                first=false;b.audio.loop(93);show(10);return;
+            }
             move(-3);
-            if(screen<=460){b.audio.stop(93);show(1);}
+            if(a.x-b.camX<=460){
+                b.audio.stop(93);show(1);a.enemy=true;
+                a.flash=Battle.YELLOW;a.flashTick=b.time;
+            }
             return;
         }
         if(a.frame==1) {
@@ -677,7 +683,11 @@ final class Opponents {
             return;
         }
         int n=++a.frame;
-        if(n==28)for(int angle=170;angle<=190;angle+=10)fire(3358,133,76,angle,6,15,92);
+        if(n==28){
+            fire(3358,133,76.05f,-170,6,15,92);
+            fire(3358,133,76.05f,180,6,15,92);
+            fire(3358,133,76.05f,170,6,15,92);
+        }
         if(n==50)show(52);
         if(n>=60&&n<=72&&n%2==0) {
             float vx=(b.x<a.x?-1:1)*(3+b.random.nextInt(3))-1.5f+(n-60)*.375f;
@@ -685,7 +695,7 @@ final class Opponents {
             b.shot(6473,1,a.x-83,a.y-120,vx,-8,15,.4f,0,true);
         }
         if(n==82)show(a.hp>400*(d+1)?1:84);
-        if(n==118)Incoming.homing(b,6465,a.x+47*a.face,a.y-182,-103,7,45);
+        if(n==118)Incoming.homing(b,6465,a.x+46.85f,a.y-182.1f,-103,7,45);
         if(n==142)show(a.hp>200*(d+1)?1:b.random.nextBoolean()?18:b.random.nextBoolean()?52:84);
     }
 

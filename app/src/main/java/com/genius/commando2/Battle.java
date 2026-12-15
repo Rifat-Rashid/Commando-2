@@ -31,7 +31,9 @@ final class Battle {
     boolean duck,grounded;
     float x,y,vy,camX,camY,angle,shift;
     final com.badlogic.gdx.math.Matrix4 world=new com.badlogic.gdx.math.Matrix4();
-    int warning,arrow;
+    int warning,arrow,meterPixels,meterFlash;
+    private Actor meter;
+    private int meterGoal;
     static final int START_HP=99_999_999, START_LIVES=999_999;
     static final int PROTECTION=51, INJURY=64;
     int electric,damageFlash;
@@ -82,12 +84,39 @@ final class Battle {
         Actor target;
         int targetPart=-1;
         boolean enemy,submerged;
-        int nextSplash;
+        int nextSplash,born;
         float rotation(){
             if(id==2735)return age*15;
             if(id==3791)return age*60;
             if(enemy&&id==1856)return 0;
             return vx==0&&vy==0?0:MathUtils.atan2Deg(vy,vx);
+        }
+    }
+    // Sprite 6473 duplicates its previous pose on each update. Five copies
+    // fade independently, including those left behind after impact.
+    static final class Lob extends Shot {
+        final float[] trail=new float[10];
+        int fade;
+        private double vertical,position;
+        float opacity(int i){return (192-39*(i+max(0,fade-1)))/256f;}
+        int copies(){return min(age,5-max(0,fade-1));}
+        boolean step(Battle b){
+            if(fade!=0)return ++fade>5;
+            if(b.time==born)return false;
+            if(abs(x-b.camX-295)>=295||abs(y-b.camY-150)>=250){fade=2;return false;}
+            if(age==0){position=y;vertical=vy;}
+            System.arraycopy(trail,0,trail,2,8);
+            trail[0]=x;trail[1]=y;
+            age++;x+=vx;
+            vertical+=.4;
+            position=(int)((position+vertical)*20)/20.0;
+            y=(float)position;vy=(float)vertical;
+            boolean hit=b.touches(this);
+            if(hit)b.enemyHit(power);
+            if(hit||b.levels.material(b.mission,b.map,x,y)==1){
+                b.shotImpact(this);fade=1;
+            }
+            return false;
         }
     }
     static class Effect {
@@ -111,7 +140,7 @@ final class Battle {
     void enter(int n){
         if(fortress!=null)fortress.dispose();
         fortress=null;journey=null;city=null;audio.stop(77);
-        wildlife.reset();gate=null;elephant=null;
+        wildlife.reset();gate=null;elephant=null;meter=null;
         section=n;map=levels.maps[mission][n];
         actors.clear();shots.clear();effects.clear();rewards.clear();ammoFlash=recoilX=recoilY=0;
         for(Levels.Tile t:map.tiles)t.active=false;
@@ -130,6 +159,8 @@ final class Battle {
         for(int i=0;i<map.tiles.size();i++){
             Levels.Tile t=map.tiles.get(i);
             if(t.active||t.x<camX-750||t.x>camX+750||t.y>camY+520||t.y+t.height<camY-120)continue;
+            // The previous panel must be within 50 px of the left edge.
+            if(mission==4&&t.frame==140&&t.x-camX>=640)continue;
             if(mission==3&&section==16&&t.frame>=109&&(journey==null||!journey.ready(t)))continue;
             t.active=true;
             wildlife.activate(mission,t);
@@ -201,7 +232,9 @@ final class Battle {
         if(a instanceof Breakable)((Breakable)a).init(art);
         // Emitter artwork starts at the corner. Projectiles use a bottom-center anchor.
         if(a.emitter()){a.width=17.5f;a.height=35;a.x+=a.face*a.width;a.y+=a.height;}
-        if(a.boss&&(mission!=4||id==6763)){
+        if(id==6474){a.enemy=false;a.width=104;a.height=120;a.limit=1770;}
+        if(id==6474||a.boss&&(mission!=4||id==6763)){
+            meter=a;meterFlash=0;meterPixels=meterGoal=200;
             warning=80;audio.play(47);
         }
         actors.add(a);
@@ -242,6 +275,7 @@ final class Battle {
     void step(int move,boolean jump,boolean down,boolean fire,float aimX,float aimY){
         time++;
         if(restartFlash>0)restartFlash--;
+        advanceMeter();
         // The animation stops on frame 29 or 23. Sound starts on frame 3.
         if(gate!=null&&gate.time>0&&gate.time<(gate.frame==37?28:22)){
             gate.time++;
@@ -274,7 +308,6 @@ final class Battle {
         if(captor!=null){move=0;jump=down=false;}
         if(hit>PROTECTION){move=0;jump=down=fire=false;}
         if(arrow>0)arrow--;
-        if(warning>0&&(--warning==50||warning==20))audio.play(47);
         int material=levels.material(mission,map,x,y);
         if(material==-2&&hit<=PROTECTION){hit=0;impact(999,Hit.ACID);}
         if(material==-3&&impact(20,Hit.CUT))contactEffect(false,y);
@@ -432,7 +465,7 @@ final class Battle {
     }
     // The mission-end clip is composited over the stage while the boss finishes.
     void victory(){
-        time++;legTime++;
+        time++;legTime++;advanceMeter();
         if(hit>0)hit--;
         if(electric>0)electric--;
         if(damageFlash>0)damageFlash--;
@@ -607,7 +640,7 @@ final class Battle {
         }
     }
     Shot shot(int id,int frame,float px,float py,float vx,float vy,float power,float g,float accel,boolean enemy){
-        Shot b=new Shot();b.id=id;b.frame=frame;b.x=px;b.y=py;b.vx=vx;b.vy=vy;b.power=power;b.gravity=g;b.accel=accel;b.enemy=enemy;b.submerged=!enemy&&water;shots.add(b);return b;
+        Shot b=id==6473?new Lob():new Shot();b.born=time;b.id=id;b.frame=frame;b.x=px;b.y=py;b.vx=vx;b.vy=vy;b.power=power;b.gravity=g;b.accel=accel;b.enemy=enemy;b.submerged=!enemy&&water;shots.add(b);return b;
     }
     Effect effect(int id,int frame,float px,float py,int life){
         Effect e=new Effect();e.id=id;e.x=px;e.y=py;e.life=life;e.frame=frame;e.born=time;effects.add(e);return e;
@@ -620,7 +653,7 @@ final class Battle {
     void damage(Actor a,float damage){damage(a,damage,0);}
     void damage(Actor a,float damage,int points){damage(a,damage,points,Defeat.Cause.NORMAL);}
     void damage(Actor a,float damage,int points,Defeat.Cause cause){
-        if(a.dead!=0||a.id==1809||a.aircraft()&&a.hp<=0)return;
+        if(a.dead!=0||a.id==1809||a.aircraft()&&a.hp<=0||a.id==6474&&!a.enemy)return;
         if(a.crew!=null&&a.crew.left>0)return;
         if(a instanceof Incoming){((Incoming)a).damage(this,damage);return;}
         if(!a.noScore)score+=points;
@@ -650,7 +683,15 @@ final class Battle {
             audio.play(56);shakeTicks=8;rewards.drop(a);
             return;
         }
-        a.hp-=damage;a.stun=3;
+        a.hp-=damage;
+        if(a==meter&&warning==0)meterGoal=max(0,round(200*a.hp/a.max));
+        if(a.id==6474){
+            if(a.hp>0)return;
+            a.dead=1;a.time=0;a.frame=144;
+            shakeTicks=8;audio.play(56);killed(a);
+            return;
+        }
+        a.stun=3;
         if(a.hp>0){audio.play(34);return;}
         a.dead=1;a.time=0;
         if(Defeat.applies(a.id))
@@ -751,6 +792,14 @@ final class Battle {
                 if(remove)shots.remove(i);
                 continue;
             }
+            if(b instanceof Lob){
+                if(((Lob)b).step(this))shots.remove(i);
+                continue;
+            }
+            if(b.id==3358&&mission==4&&section==23){
+                if(b.born==time)continue;
+                if(abs(b.x-camX-295)>=295||abs(b.y-camY-150)>=250){shots.remove(i);continue;}
+            }
             if(b.id==2728&&mission==2&&section==7&&
                 (abs(b.x-camX-295)>=295||abs(b.y-camY-150)>=250)){shots.remove(i);continue;}
             if(b.id==6673||b.id==3358&&mission==4&&section==24){
@@ -810,6 +859,11 @@ final class Battle {
             }
             a.time++;
             if(a.dead>0){
+                if(a.id==6474){
+                    a.time=time-a.flashTick;
+                    a.frame=min(182,144+a.time);
+                    continue;
+                }
                 if(a.armored()){
                     Opponents.wreck(this,a);
                     continue;
@@ -833,6 +887,7 @@ final class Battle {
                 continue;
             }
             if(a instanceof Incoming){((Incoming)a).step(this);continue;}
+            if(a.id==6474){Opponents.tick(this,a);continue;}
             if(a.id==3269||a.id==3984||a.id==5257){Bosses.tick(this,a);continue;}
             if(a.boss&&mission==4||a.id==5720||a.id==4838)continue;
             if(city!=null&&city.tick(a))continue;
@@ -872,7 +927,21 @@ final class Battle {
             }
         }
     }
+    void advanceMeter(){
+        if(meter==null)return;
+        if(warning>0){
+            if(meter.dead>0){meter=null;warning=0;return;}
+            if(--warning==50||warning==20)audio.play(47);
+            // Frame 80 replaces the warning with a white flash on the bar.
+            if(warning==1){warning=0;meterFlash=5;}
+        }else{
+            if(meterFlash>0)meterFlash--;
+            if(meterPixels>meterGoal)meterPixels--;
+            else meterPixels=meterGoal;
+        }
+    }
     boolean bossInView(){
+        if(meter!=null)return true;
         for(int i=0;i<actors.size();i++)if(actors.get(i).boss)return true;
         return false;
     }
@@ -958,7 +1027,9 @@ final class Battle {
             art.player(game.sex==0?879:1680,pose,time,px,py-24+torsoOffset(),face,alpha,false,water);
         }
         for(int i=0;i<shots.size();i++){
-            Shot b=shots.get(i);art.draw(b.id,b.frame,b.age,b.x-camX,b.y-camY,1,1,b.rotation(),b.submerged);
+            Shot b=shots.get(i);
+            if(b instanceof Lob)art.lob((Lob)b,camX,camY);
+            else art.draw(b.id,b.frame,b.age,b.x-camX,b.y-camY,1,1,b.rotation(),b.submerged);
         }
         for(int i=0;i<effects.size();i++){
             Effect e=effects.get(i);
@@ -973,16 +1044,8 @@ final class Battle {
             art.draw(row[2],row[5],time,t.x+row[3]-camX,t.y+row[4]-camY);
         }
         game.batch.setTransformMatrix(world.idt());
-        for(int i=0;i<actors.size();i++){
-            Actor a=actors.get(i);
-            if(!a.boss||a.dead>0||mission==4&&a.id!=6763)continue;
-            if(warning>0)art.draw(1924,81-warning,80-warning,165,180);
-            else{
-                art.draw(1904,1,0,5,374);
-                art.draw(1908,1,0,9,378,a.hp/a.max,1,0);
-                art.draw(1919,a.id==6763?5:mission,0,50,380);
-            }
-        }
+        if(warning>0)art.draw(1924,81-warning,80-warning,165,180);
+        else if(meter!=null)art.bossHealth(meter.id==6763?5:mission,meterPixels,meterFlash>0);
         if(arrow>0)art.draw(1899,62-arrow,61-arrow,map.dir==-1?47:544,200,map.dir==-1?-1:1,1,0);
         if(section>1&&time<=116&&warning==0&&!bossInView())art.draw(1902,time,time,5,374);
         art.health(lives,min(200,frontBar),min(200,backBar),damageFlash>0);

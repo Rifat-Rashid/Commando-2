@@ -30,7 +30,7 @@ final class Fortress {
         initializeTiles();
     }
 
-    void dispose(){ b.audio.stop(109); }
+    void dispose(){ b.audio.stop(109);if(section==23)b.audio.stop(93); }
 
     private void initializeTiles() {
         for(int i=0;i<b.map.tiles.size();i++){
@@ -53,7 +53,6 @@ final class Fortress {
                     robot=a;robot.x=145;robot.y=-30;robot.enemy=false;
                 }
                 if(a.id==6560||a.id==6568||a.id==6510||a.id==6534)a.block=true;
-                if(a.id==6474){a.width=104;a.height=120;}
                 if(frame==31)a.enemy=false; // Wait for the bridge ambush trigger.
             }
         }
@@ -149,14 +148,7 @@ final class Fortress {
             if(live(131,3093)||live(131,4508)){hold(0);return false;}
             break;
         case 23:
-            if(live(140,6474)){
-                hold(1770);
-                for(int i=0;i<b.actors.size();i++){
-                    Battle.Actor a=b.actors.get(i);
-                    if(a.id==6474&&a.opponent==null&&a.x>2220)a.x-=2;
-                }
-                return false;
-            }
+            if(live(140,6474))return false;
             break;
         case 24:ascent();return false;
         }
